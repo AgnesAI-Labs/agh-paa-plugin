@@ -1,9 +1,11 @@
 """Appended to the current runner and release verifier for read-only S0 checks."""
 
 _release_status = handle  # release.py, not a remotely installed runner
-# v0.20.0: the S0 scripts and drivers are unchanged. Never install this checkout.
-_S0_CHECKOUT = ('04f05ee3b75d584b5540f5877d9c61f45786b3b1',
-                'ee69f34e18139c9831a4cf0c16437786958e00b9642b6512202878c0527c9180')
+# Historical driver trees are approved for verifying sealed S0 only, never for installation.
+_S0_CHECKOUTS = (
+    ('04f05ee3b75d584b5540f5877d9c61f45786b3b1', 'ee69f34e18139c9831a4cf0c16437786958e00b9642b6512202878c0527c9180'),
+    ('e7f7504bc054f432584f0eb54d95e84194bc95f3', '922d9847a2052eda6d72fa4b80f917aa05f57bc21082fd30c2a8c3ba726b8dbd'),
+)
 
 
 def _original_release(req, workspace):
@@ -14,7 +16,12 @@ def _original_release(req, workspace):
     require(digest(raw) == req['manifestHash'], '原工作区的版本清单与已保存摘要不符。')
     manifest = json.loads(raw)
     archive = manifest['engineHash']
-    checkout = CHECKOUT if archive == req['engineHash'] else _S0_CHECKOUT
+    checkout = CHECKOUT
+    if archive != req['engineHash']:
+        # The authenticated HEAD selects a pin; layout still verifies every byte against it.
+        head = manifest['files']['engine/.git/HEAD'][2]
+        checkout = next((pin for pin in _S0_CHECKOUTS if digest((pin[0] + '\n').encode()) == head), None)
+        require(checkout is not None, '原工作区的引擎版本不受支持。')
     status = _release_status(dict(action='status', owner=req['owner'], release=req['release'],
                                   engineHash=archive, runnerHash=manifest['runnerHash'],
                                   manifestHash=req['manifestHash']), status_checkout=checkout)

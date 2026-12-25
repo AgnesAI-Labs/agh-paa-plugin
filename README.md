@@ -14,7 +14,7 @@ AGH PAA is a plugin for [Agnes Harness (AGH)](https://github.com/AgnesAI-Labs/ag
 
 ## Install
 
-Use a **built plugin `.tgz`** from a trusted maintainer. The GitHub source archive and Git URL are not installable packages. This repository contains the plugin, not the separate PAA engine checkout required for a [full build](#build-from-source).
+Use a **built plugin `.tgz`** from a trusted maintainer or [build it yourself](#build-from-source). The GitHub source archive contains the engine, but neither the archive nor the Git URL is an installable plugin.
 
 | Machine | Requirements for SSH mode |
 | --- | --- |
@@ -24,7 +24,7 @@ Use a **built plugin `.tgz`** from a trusted maintainer. The GitHub source archi
 In **Plugins → Add plugin → Local path**, select the `.tgz` on the AGH host. Review the package and requested permissions before trusting and enabling it. Alternatively, run the following on the host, replacing the example filename:
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.21.1.tgz
+agh plugins add ./agh-paa-plugin-0.21.2.tgz
 ```
 
 ## Run your first benchmark
@@ -64,15 +64,15 @@ L3 is optional. It uses **GSM8K-1319 only**. The offline public catalog provides
 
 ## Build from source
 
-With Node.js ≥ 24.10, you can run these tests from a fresh clone without AGH, a GPU, a model account or the engine:
+With Node.js ≥ 24.10, you can run these tests without building the plugin, installing AGH or connecting a GPU or model account:
 
 ```sh
 node --test test/agh-models.test.mjs test/agh-material.test.mjs
 ```
 
-A full build also requires a **separate Git checkout at `../paa_api`** containing commit `e7f7504bc054f432584f0eb54d95e84194bc95f3`, pinned in [scripts/images.mjs](./scripts/images.mjs). If you do not have access, ask a maintainer for a built package. An exported source folder without Git objects will not work.
+The [PAA engine](./engine/) is included as ordinary source files, based on upstream `e7f7504bc054f432584f0eb54d95e84194bc95f3`. No sibling checkout, submodule, upstream Git credentials or commit history is required. The engine's own README describes standalone use; AGH starts it for you.
 
-On a Unix build host with Git, `tar`, `uv`, npm and pnpm 10.34.5, run from the plugin root:
+Use macOS on Apple silicon or Linux x64 with Git ≥ 2.29, Python ≥ 3.9 (`python3`), `tar`, `uv`, npm and pnpm 10.34.5. Run from the plugin root:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -83,10 +83,12 @@ npm pack
 
 The first build downloads Python runtimes and locked dependencies for all three host platforms. `npm pack` produces `agh-paa-plugin-<version>.tgz`. For host integration checks, also prepare the AGH workspace at `../../agnes-harness`. Run `pnpm run check:activation` after packing, or `pnpm run test:e2e` with the browser dependencies installed.
 
+The drivers need a Git identity for measurement records. [The packager](./scripts/engine.py) creates a new, history-free checkout and verifies its revision and file digest against `CHECKOUT` in [src/release.py](./src/release.py). For engine updates, review the source changes, then update both pins and check compatibility with sealed experiments. Do not copy a working `.git` directory, credentials or run data into `engine/`.
+
 ## Contributing
 
 For bug reports, include the plugin version, AGH Extension API version, host OS, SGLang version, mode or stage, and a minimal reproduction. Redact hostnames, private paths, prompts and logs. Never post keys, tokens, model weights or private datasets. For pull requests, describe the observable change and the checks you ran.
 
 ## License
 
-The plugin is licensed under [Apache-2.0](./LICENSE). The bundled [GSM8K](https://github.com/openai/grade-school-math) test data is covered by [OpenAI's MIT license](./assets/gsm8k/LICENSE). The public catalog snapshot is marked CC0-1.0. Separate engine code, model weights and other dependencies retain their own terms.
+The plugin and included PAA engine are licensed under [Apache-2.0](./LICENSE). The bundled [GSM8K](https://github.com/openai/grade-school-math) test data is covered by [OpenAI's MIT license](./assets/gsm8k/LICENSE). The public catalog snapshot is marked CC0-1.0. Model weights and other dependencies retain their own terms.

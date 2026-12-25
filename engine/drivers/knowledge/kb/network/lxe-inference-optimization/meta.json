@@ -1,0 +1,1249 @@
+{
+ "schema_version": 1,
+ "source_id": "lxe-inference-optimization",
+ "source_url": "https://inference-optimization.lxe.co/",
+ "api_base": "https://inference-optimization.lxe.co",
+ "etag": "W/\"3044-ELBjybrXFekxwvUplydDS73c5kA\"",
+ "last_modified": null,
+ "remote_meta_sha256": "1b0f1db890127d91e25ff3d0affecaaadf0e1f94318ef681b41cb00f9711c55e",
+ "synced_at": "2026-12-22T06:26:52Z",
+ "stale": false,
+ "last_check_status": "updated",
+ "revision": "W/\"3044-ELBjybrXFekxwvUplydDS73c5kA\"",
+ "total": 905,
+ "source_count": 1158,
+ "categories": [
+  {
+   "id": "attention-kernels",
+   "count": 68
+  },
+  {
+   "id": "cpu-kernels",
+   "count": 16
+  },
+  {
+   "id": "gemm-gemv",
+   "count": 71
+  },
+  {
+   "id": "hardware-os",
+   "count": 23
+  },
+  {
+   "id": "kv-cache",
+   "count": 32
+  },
+  {
+   "id": "launch-fusion",
+   "count": 39
+  },
+  {
+   "id": "linear-attention-ssm",
+   "count": 23
+  },
+  {
+   "id": "low-level-gpu",
+   "count": 78
+  },
+  {
+   "id": "methodology",
+   "count": 115
+  },
+  {
+   "id": "model-specific",
+   "count": 26
+  },
+  {
+   "id": "moe",
+   "count": 68
+  },
+  {
+   "id": "multi-gpu",
+   "count": 49
+  },
+  {
+   "id": "numerics",
+   "count": 22
+  },
+  {
+   "id": "offload-memory",
+   "count": 30
+  },
+  {
+   "id": "prefill-batching",
+   "count": 25
+  },
+  {
+   "id": "quant-calibration",
+   "count": 33
+  },
+  {
+   "id": "quant-weights",
+   "count": 56
+  },
+  {
+   "id": "sampling",
+   "count": 15
+  },
+  {
+   "id": "serving-system",
+   "count": 74
+  },
+  {
+   "id": "speculative",
+   "count": 42
+  }
+ ],
+ "source_types": [
+  {
+   "kind": "repository",
+   "count": 237
+  },
+  {
+   "kind": "paper",
+   "count": 226
+  },
+  {
+   "kind": "web_page",
+   "count": 225
+  },
+  {
+   "kind": "pull_request",
+   "count": 197
+  },
+  {
+   "kind": "post",
+   "count": 82
+  },
+  {
+   "kind": "model",
+   "count": 75
+  },
+  {
+   "kind": "issue",
+   "count": 33
+  },
+  {
+   "kind": "dataset",
+   "count": 8
+  },
+  {
+   "kind": "discussion",
+   "count": 2
+  }
+ ],
+ "hardware": [
+  {
+   "name": "H200",
+   "count": 402
+  },
+  {
+   "name": "RTX 3090",
+   "count": 315
+  },
+  {
+   "name": "RTX 5090",
+   "count": 245
+  },
+  {
+   "name": "H100",
+   "count": 145
+  },
+  {
+   "name": "MI325X",
+   "count": 110
+  },
+  {
+   "name": "V100",
+   "count": 101
+  },
+  {
+   "name": "i7-12700K",
+   "count": 100
+  },
+  {
+   "name": "B200",
+   "count": 95
+  },
+  {
+   "name": "NVIDIA GPU",
+   "count": 55
+  },
+  {
+   "name": "MI50",
+   "count": 43
+  },
+  {
+   "name": "Apple M5 Ultra",
+   "count": 40
+  },
+  {
+   "name": "RTX 4090",
+   "count": 38
+  },
+  {
+   "name": "DGX-1",
+   "count": 26
+  },
+  {
+   "name": "RTX PRO 6000",
+   "count": 26
+  },
+  {
+   "name": "NVMe",
+   "count": 24
+  },
+  {
+   "name": "L40S",
+   "count": 23
+  },
+  {
+   "name": "L4",
+   "count": 21
+  },
+  {
+   "name": "A100",
+   "count": 17
+  },
+  {
+   "name": "GB300",
+   "count": 16
+  },
+  {
+   "name": "CPU",
+   "count": 15
+  },
+  {
+   "name": "RTX 3060",
+   "count": 15
+  },
+  {
+   "name": "i7-13700",
+   "count": 14
+  },
+  {
+   "name": "GPU",
+   "count": 13
+  },
+  {
+   "name": "Apple M3 Ultra",
+   "count": 10
+  },
+  {
+   "name": "gfx12",
+   "count": 10
+  },
+  {
+   "name": "H800",
+   "count": 10
+  },
+  {
+   "name": "RTX 5070",
+   "count": 10
+  },
+  {
+   "name": "Apple Silicon",
+   "count": 9
+  },
+  {
+   "name": "B300",
+   "count": 9
+  },
+  {
+   "name": "gfx11",
+   "count": 9
+  },
+  {
+   "name": "NVIDIA Maxwell",
+   "count": 9
+  },
+  {
+   "name": "P100",
+   "count": 9
+  },
+  {
+   "name": "SM 52",
+   "count": 9
+  },
+  {
+   "name": "A40",
+   "count": 8
+  },
+  {
+   "name": "AMD GPU",
+   "count": 8
+  },
+  {
+   "name": "CMP 170HX",
+   "count": 8
+  },
+  {
+   "name": "RTX A4000",
+   "count": 8
+  },
+  {
+   "name": "SM 121",
+   "count": 8
+  },
+  {
+   "name": "DGX Spark",
+   "count": 7
+  },
+  {
+   "name": "H20",
+   "count": 7
+  },
+  {
+   "name": "RTX PRO 5000",
+   "count": 7
+  },
+  {
+   "name": "SM 60",
+   "count": 7
+  },
+  {
+   "name": "Radeon AI PRO R9700",
+   "count": 6
+  },
+  {
+   "name": "RTX A6000",
+   "count": 6
+  },
+  {
+   "name": "A10",
+   "count": 5
+  },
+  {
+   "name": "GB10",
+   "count": 5
+  },
+  {
+   "name": "RTX 2080 Ti",
+   "count": 5
+  },
+  {
+   "name": "Strix Halo",
+   "count": 5
+  },
+  {
+   "name": "GB200",
+   "count": 4
+  },
+  {
+   "name": "MI300X",
+   "count": 4
+  },
+  {
+   "name": "MI355X",
+   "count": 4
+  },
+  {
+   "name": "RTX 3080",
+   "count": 4
+  },
+  {
+   "name": "RTX PRO 4500",
+   "count": 4
+  },
+  {
+   "name": "GH200",
+   "count": 3
+  },
+  {
+   "name": "i9-10900X",
+   "count": 3
+  },
+  {
+   "name": "RTX 5080",
+   "count": 3
+  },
+  {
+   "name": "SM 120",
+   "count": 3
+  },
+  {
+   "name": "AMD RDNA4",
+   "count": 2
+  },
+  {
+   "name": "gfx1200",
+   "count": 2
+  },
+  {
+   "name": "gfx1201",
+   "count": 2
+  },
+  {
+   "name": "Haswell",
+   "count": 2
+  },
+  {
+   "name": "L40",
+   "count": 2
+  },
+  {
+   "name": "MI350X",
+   "count": 2
+  },
+  {
+   "name": "NVIDIA Ampere",
+   "count": 2
+  },
+  {
+   "name": "NVIDIA Turing",
+   "count": 2
+  },
+  {
+   "name": "Radeon 8060S",
+   "count": 2
+  },
+  {
+   "name": "RTX 2060 SUPER",
+   "count": 2
+  },
+  {
+   "name": "RTX 4080",
+   "count": 2
+  },
+  {
+   "name": "RTX 5070 Ti",
+   "count": 2
+  },
+  {
+   "name": "RX 7900 XTX",
+   "count": 2
+  },
+  {
+   "name": "RX 9070 XT",
+   "count": 2
+  },
+  {
+   "name": "Ryzen 5 7600",
+   "count": 2
+  },
+  {
+   "name": "Ryzen 9 9950X",
+   "count": 2
+  },
+  {
+   "name": "SM 75",
+   "count": 2
+  },
+  {
+   "name": "SM 80",
+   "count": 2
+  },
+  {
+   "name": "Xeon 8562Y+",
+   "count": 2
+  },
+  {
+   "name": "Apple M2 Max",
+   "count": 1
+  },
+  {
+   "name": "Apple M5 Max",
+   "count": 1
+  },
+  {
+   "name": "Ascend 950",
+   "count": 1
+  },
+  {
+   "name": "Cascade Lake",
+   "count": 1
+  },
+  {
+   "name": "Comet Lake",
+   "count": 1
+  },
+  {
+   "name": "Core Ultra 7 265",
+   "count": 1
+  },
+  {
+   "name": "Core Ultra 7 270K Plus",
+   "count": 1
+  },
+  {
+   "name": "EPYC",
+   "count": 1
+  },
+  {
+   "name": "EPYC 7443",
+   "count": 1
+  },
+  {
+   "name": "EPYC 7K62",
+   "count": 1
+  },
+  {
+   "name": "EPYC 9V74",
+   "count": 1
+  },
+  {
+   "name": "GTX 980",
+   "count": 1
+  },
+  {
+   "name": "i5-14600K",
+   "count": 1
+  },
+  {
+   "name": "Ice Lake",
+   "count": 1
+  },
+  {
+   "name": "Intel Arc A750",
+   "count": 1
+  },
+  {
+   "name": "Intel Arc Pro B70",
+   "count": 1
+  },
+  {
+   "name": "K20M",
+   "count": 1
+  },
+  {
+   "name": "MI450",
+   "count": 1
+  },
+  {
+   "name": "MI60",
+   "count": 1
+  },
+  {
+   "name": "NVIDIA Blackwell",
+   "count": 1
+  },
+  {
+   "name": "NVIDIA Hopper",
+   "count": 1
+  },
+  {
+   "name": "NVIDIA Pascal",
+   "count": 1
+  },
+  {
+   "name": "NVIDIA Rubin",
+   "count": 1
+  },
+  {
+   "name": "NVIDIA Volta",
+   "count": 1
+  },
+  {
+   "name": "Radeon 780M",
+   "count": 1
+  },
+  {
+   "name": "Radeon VII",
+   "count": 1
+  },
+  {
+   "name": "RTX 2070",
+   "count": 1
+  },
+  {
+   "name": "RTX 3090 Ti",
+   "count": 1
+  },
+  {
+   "name": "RTX 4060 Ti",
+   "count": 1
+  },
+  {
+   "name": "RTX 4070",
+   "count": 1
+  },
+  {
+   "name": "RTX 4070 Laptop",
+   "count": 1
+  },
+  {
+   "name": "RTX 4080 SUPER",
+   "count": 1
+  },
+  {
+   "name": "RTX 5090 Laptop",
+   "count": 1
+  },
+  {
+   "name": "RTX 6000 Ada",
+   "count": 1
+  },
+  {
+   "name": "RTX PRO 2000",
+   "count": 1
+  },
+  {
+   "name": "RX 5700 XT",
+   "count": 1
+  },
+  {
+   "name": "RX 6800",
+   "count": 1
+  },
+  {
+   "name": "RX 6900 XT",
+   "count": 1
+  },
+  {
+   "name": "RX 7900 XT",
+   "count": 1
+  },
+  {
+   "name": "Ryzen 5 5600X",
+   "count": 1
+  },
+  {
+   "name": "Ryzen 7 255",
+   "count": 1
+  },
+  {
+   "name": "Ryzen 9 5950X",
+   "count": 1
+  },
+  {
+   "name": "Ryzen 9 7950X",
+   "count": 1
+  },
+  {
+   "name": "SM 107",
+   "count": 1
+  },
+  {
+   "name": "SM 120f",
+   "count": 1
+  },
+  {
+   "name": "SM 61",
+   "count": 1
+  },
+  {
+   "name": "SM 70",
+   "count": 1
+  },
+  {
+   "name": "SM 90",
+   "count": 1
+  },
+  {
+   "name": "Threadripper PRO 5975WX",
+   "count": 1
+  },
+  {
+   "name": "Xeon 6248",
+   "count": 1
+  },
+  {
+   "name": "Xeon 6980P",
+   "count": 1
+  },
+  {
+   "name": "Xeon 8480+",
+   "count": 1
+  },
+  {
+   "name": "Xeon E5-2697 v4",
+   "count": 1
+  },
+  {
+   "name": "Zen 2",
+   "count": 1
+  },
+  {
+   "name": "Zen 4",
+   "count": 1
+  }
+ ],
+ "models": [
+  {
+   "name": "DeepSeek-V4.1-Flash-1017",
+   "count": 266
+  },
+  {
+   "name": "Muse Spark Open 816B-A42B NVFP4",
+   "count": 238
+  },
+  {
+   "name": "Qwen3.8-27B",
+   "count": 176
+  },
+  {
+   "name": "Muse Spark",
+   "count": 168
+  },
+  {
+   "name": "Qwen4-35B-A3B",
+   "count": 156
+  },
+  {
+   "name": "Qwen3.8-Flash-Next",
+   "count": 147
+  },
+  {
+   "name": "Qwen3.5-0.8B-9B",
+   "count": 98
+  },
+  {
+   "name": "Qwen3.5-4B",
+   "count": 46
+  },
+  {
+   "name": "Qwen3.5-0.8B",
+   "count": 45
+  },
+  {
+   "name": "Qwen3.5-9B",
+   "count": 40
+  },
+  {
+   "name": "Qwen3.5-2B",
+   "count": 36
+  },
+  {
+   "name": "GLM-5.3-Flash (IQ2_S tier)",
+   "count": 26
+  },
+  {
+   "name": "Muse Spark Open 816B-A42B",
+   "count": 25
+  },
+  {
+   "name": "Muse-Glimmer-1.5-30B",
+   "count": 23
+  },
+  {
+   "name": "DeepSeek-V4.1-Flash-1214",
+   "count": 19
+  },
+  {
+   "name": "Mistral-5-Nano-95B-A7B",
+   "count": 19
+  },
+  {
+   "name": "Nanbeige4.3-33B",
+   "count": 19
+  },
+  {
+   "name": "Mistral-5-Flash-422B-A24B",
+   "count": 18
+  },
+  {
+   "name": "Nanbeige4.3-3B",
+   "count": 14
+  },
+  {
+   "name": "Twin-Turbo-709 (Qwen3.8-27B fine-tune)",
+   "count": 13
+  },
+  {
+   "name": "Qwen3",
+   "count": 11
+  },
+  {
+   "name": "Qwen3.6-27B",
+   "count": 9
+  },
+  {
+   "name": "Qwen3.5",
+   "count": 8
+  },
+  {
+   "name": "DeepSeek-V4.1-Flash",
+   "count": 5
+  },
+  {
+   "name": "Haru-4B (Qwen3.5-4B backbone)",
+   "count": 5
+  },
+  {
+   "name": "HyperFlow-H3-Flash-14B",
+   "count": 5
+  },
+  {
+   "name": "MiniMax-H3-31B",
+   "count": 5
+  },
+  {
+   "name": "Qwen3-0.6B",
+   "count": 5
+  },
+  {
+   "name": "DeepSeek-V3",
+   "count": 4
+  },
+  {
+   "name": "LFM3-1.7B",
+   "count": 4
+  },
+  {
+   "name": "DeepSeek-V4-Flash",
+   "count": 3
+  },
+  {
+   "name": "gemma-4-26B-A4B",
+   "count": 3
+  },
+  {
+   "name": "Llama-3.2-1B",
+   "count": 3
+  },
+  {
+   "name": "Qwen3-30B-A3B",
+   "count": 3
+  },
+  {
+   "name": "Qwen3-8B",
+   "count": 3
+  },
+  {
+   "name": "DeepSeek-V4",
+   "count": 2
+  },
+  {
+   "name": "DeepSeek-V4.1",
+   "count": 2
+  },
+  {
+   "name": "Gemma-4-31B",
+   "count": 2
+  },
+  {
+   "name": "GLM5-family (variant not recorded)",
+   "count": 2
+  },
+  {
+   "name": "Kimi K3",
+   "count": 2
+  },
+  {
+   "name": "LFM3-VL-2B",
+   "count": 2
+  },
+  {
+   "name": "Llama-2-7B",
+   "count": 2
+  },
+  {
+   "name": "Muse-Spark-Open-DFlash2",
+   "count": 2
+  },
+  {
+   "name": "Qwen3.5-0.8B-27B",
+   "count": 2
+  },
+  {
+   "name": "Qwen3.5-27B",
+   "count": 2
+  },
+  {
+   "name": "Qwen3.8",
+   "count": 2
+  },
+  {
+   "name": "11 hosted models incl. Claude Opus 5.5",
+   "count": 1
+  },
+  {
+   "name": "Anthropic VLIW take-home",
+   "count": 1
+  },
+  {
+   "name": "any skinny dense GEMM",
+   "count": 1
+  },
+  {
+   "name": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "count": 1
+  },
+  {
+   "name": "B200 QR (GPU MODE)",
+   "count": 1
+  },
+  {
+   "name": "Bespoke-Nimble-9B",
+   "count": 1
+  },
+  {
+   "name": "BigFreakyGoon-9000 Q4_K_M",
+   "count": 1
+  },
+  {
+   "name": "catalog models served by vLLM",
+   "count": 1
+  },
+  {
+   "name": "Claude via Anthropic SDK",
+   "count": 1
+  },
+  {
+   "name": "Cohere 30B MoE",
+   "count": 1
+  },
+  {
+   "name": "Cohere North Mini Code 30B-A3.3B (128 experts top-8, BF16)",
+   "count": 1
+  },
+  {
+   "name": "DeepSeek-R1 (TRT-LLM blog numbers)",
+   "count": 1
+  },
+  {
+   "name": "DeepSeek-R1 (TRT-LLM published)",
+   "count": 1
+  },
+  {
+   "name": "DeepSeek-R1-0528",
+   "count": 1
+  },
+  {
+   "name": "DeepSeek-V3.1",
+   "count": 1
+  },
+  {
+   "name": "DeepSeek-V3.2",
+   "count": 1
+  },
+  {
+   "name": "DFlash2 drafter",
+   "count": 1
+  },
+  {
+   "name": "DFlash2 drafter (serving)",
+   "count": 1
+  },
+  {
+   "name": "Falcon-7B",
+   "count": 1
+  },
+  {
+   "name": "FlashInfer's head dim 128/256 models",
+   "count": 1
+  },
+  {
+   "name": "GEMM shapes from Qwen3.5-9B and Qwen3.6-27B configs (sass-gemm shapes.txt)",
+   "count": 1
+  },
+  {
+   "name": "Gemma 4 (E2B, E4B, 12B, 26B-A4B, 31B)",
+   "count": 1
+  },
+  {
+   "name": "Gemma 4 E4B (local fallback)",
+   "count": 1
+  },
+  {
+   "name": "gemma-4 family",
+   "count": 1
+  },
+  {
+   "name": "GLM-4.7-Flash",
+   "count": 1
+  },
+  {
+   "name": "GLM-5 and DeepSeek-V3.2 (TileRT trace)",
+   "count": 1
+  },
+  {
+   "name": "GLM-5.2",
+   "count": 1
+  },
+  {
+   "name": "GLM-5.3 744B MoE (EXLR8)",
+   "count": 1
+  },
+  {
+   "name": "GLM-5.3-Flash (IQ2_S production tier, EXL3-SC 3.10 bpw candidate)",
+   "count": 1
+  },
+  {
+   "name": "GLM-5.3-Flash (IQ2_S tier, for the copy-lane boundary)",
+   "count": 1
+  },
+  {
+   "name": "GLM-5.3-Flash (IQ2_S tier, mixed down-projection type)",
+   "count": 1
+  },
+  {
+   "name": "GLM-5.3-Flash (IQ3_S tier)",
+   "count": 1
+  },
+  {
+   "name": "GLM-5.3-Flash (Maya/Strata GLM path)",
+   "count": 1
+  },
+  {
+   "name": "GLM-5.3-Flash (Xolotl)",
+   "count": 1
+  },
+  {
+   "name": "gpt-oss-20b",
+   "count": 1
+  },
+  {
+   "name": "Gryphe/Qwen4-35B-A3B-StyleTune",
+   "count": 1
+  },
+  {
+   "name": "Inkling-2-Mini",
+   "count": 1
+  },
+  {
+   "name": "Kimi MoE layer (Mirage example)",
+   "count": 1
+  },
+  {
+   "name": "Kolibri-1 (TensorFold)",
+   "count": 1
+  },
+  {
+   "name": "Krea2-Raw",
+   "count": 1
+  },
+  {
+   "name": "later Parakeet streaming",
+   "count": 1
+  },
+  {
+   "name": "Ling-2.6-1T FP8 (upstream measurement)",
+   "count": 1
+  },
+  {
+   "name": "Llama-2-13B",
+   "count": 1
+  },
+  {
+   "name": "Llama-2-13B-Chat",
+   "count": 1
+  },
+  {
+   "name": "Llama-2-70B / Llama-3.1-70B (published results)",
+   "count": 1
+  },
+  {
+   "name": "Llama-2-7B-Chat",
+   "count": 1
+  },
+  {
+   "name": "Llama-3-8B-Instruct",
+   "count": 1
+  },
+  {
+   "name": "Llama-3.1-8B-Instruct",
+   "count": 1
+  },
+  {
+   "name": "Llama-3.2-1B (megabake)",
+   "count": 1
+  },
+  {
+   "name": "Llama-3.2-1B (tie-pilot-qxw reconstruction)",
+   "count": 1
+  },
+  {
+   "name": "Llama-3.3-70B (throughput branch)",
+   "count": 1
+  },
+  {
+   "name": "llama.cpp-style quantized GEMV/tile kernels (sass-lab oxide ports)",
+   "count": 1
+  },
+  {
+   "name": "LongChat-7B-v1.5",
+   "count": 1
+  },
+  {
+   "name": "MiniCPM-o 4.5",
+   "count": 1
+  },
+  {
+   "name": "Ministral 3",
+   "count": 1
+  },
+  {
+   "name": "Mistral-7B",
+   "count": 1
+  },
+  {
+   "name": "Mistral-7B-v0.2",
+   "count": 1
+  },
+  {
+   "name": "Mixtral (blog)",
+   "count": 1
+  },
+  {
+   "name": "moonshine-streaming-medium Q8_0",
+   "count": 1
+  },
+  {
+   "name": "multitalker-parakeet-streaming-0.6b-v1 Q8_0",
+   "count": 1
+  },
+  {
+   "name": "Muse-Spark-Open-816B-A42B-NVFP4 real checkpoint",
+   "count": 1
+  },
+  {
+   "name": "Nanbeige (EXL3 projections)",
+   "count": 1
+  },
+  {
+   "name": "Nanbeige4.2-3B (candidate draft)",
+   "count": 1
+  },
+  {
+   "name": "Nanbeige4.2-3B-DSpark",
+   "count": 1
+  },
+  {
+   "name": "Nanbeige4.3-33B (dense Llama-style GQA)",
+   "count": 1
+  },
+  {
+   "name": "Nanbeige4.3-33B (dense Llama-style, GQA)",
+   "count": 1
+  },
+  {
+   "name": "Nanbeige4.3-33B (dense Llama-style, GQA; primitive-ai/Nanbeige4.3-33B-NVFP4)",
+   "count": 1
+  },
+  {
+   "name": "Nanbeige4.3-33B (EXL3 2.5 bpw)",
+   "count": 1
+  },
+  {
+   "name": "Nanbeige4.3-33B (primitive-ai/Nanbeige4.3-33B-NVFP4)",
+   "count": 1
+  },
+  {
+   "name": "Nanbeige4.3-33B (target)",
+   "count": 1
+  },
+  {
+   "name": "nemotron-speech-streaming-en-0.6b (Q8_0 GGUF via transcribe.cpp)",
+   "count": 1
+  },
+  {
+   "name": "nemotron-speech-streaming-en-0.6b (Q8_0 GGUF)",
+   "count": 1
+  },
+  {
+   "name": "nemotron-speech-streaming-en-0.6b Q8_0",
+   "count": 1
+  },
+  {
+   "name": "OpenUncensored/Qwen4-35B-A3B-Uncensored",
+   "count": 1
+  },
+  {
+   "name": "OrcaRouter Qwen3.8-Flash-Next Uncensored IQ3_XXS (huihui refusal vector)",
+   "count": 1
+  },
+  {
+   "name": "OrcaRouter-Qwen3.8-Flash-Next-Uncensored-ModelOpt-NVFP4",
+   "count": 1
+  },
+  {
+   "name": "orcarouter/Qwen4-35B-A3B-abliterated-GGUF",
+   "count": 1
+  },
+  {
+   "name": "other Bullet Train library models",
+   "count": 1
+  },
+  {
+   "name": "Pocket Model small Qwen bases",
+   "count": 1
+  },
+  {
+   "name": "pocket-engine kernel set",
+   "count": 1
+  },
+  {
+   "name": "pocket-engine MXFP8/bf16 GEMMs (9b.gateup shape)",
+   "count": 1
+  },
+  {
+   "name": "Qwen3-235B",
+   "count": 1
+  },
+  {
+   "name": "Qwen3-4B",
+   "count": 1
+  },
+  {
+   "name": "Qwen3.5-0.8B-4B",
+   "count": 1
+  },
+  {
+   "name": "Qwen3.5-122B",
+   "count": 1
+  },
+  {
+   "name": "Qwen3.5-35B-A3B",
+   "count": 1
+  },
+  {
+   "name": "Qwen3.6",
+   "count": 1
+  },
+  {
+   "name": "SmolLM",
+   "count": 1
+  },
+  {
+   "name": "Swift-1.5 Qwen3.8-27B MTP fine-tune (2x3080 runs)",
+   "count": 1
+  },
+  {
+   "name": "synthetic Qwen3.8-Flash-Next packs (qfnx)",
+   "count": 1
+  },
+  {
+   "name": "synthetic Qwen3ForCausalLM target + DFlash2DraftModel drafter",
+   "count": 1
+  },
+  {
+   "name": "tiny Muse Spark checkpoint on TP4",
+   "count": 1
+  },
+  {
+   "name": "UIUC-SSAIL/Qwen3-8B-Markov-b16",
+   "count": 1
+  },
+  {
+   "name": "ukisai/Swift-Qwen4-35B-A3B",
+   "count": 1
+  },
+  {
+   "name": "unknown",
+   "count": 1
+  },
+  {
+   "name": "whisper-large-v3-turbo Q8_0",
+   "count": 1
+  },
+  {
+   "name": "{'Muse Spark challenge model (bf16_proj board': 'qkv'}, pooler, unpooler, router, o)",
+   "count": 1
+  },
+  {
+   "name": "{'Muse Spark Open (kernel challenge boards': 'decode_layer'}, MoE, attention, bf16_proj, prefill)",
+   "count": 1
+  },
+  {
+   "name": "{'Muse Spark Open 816B-A42B NVFP4 (Muse Spark challenge model': 'decode_layer'}, prefill_layer, bf16_proj boards; serving verify graph)",
+   "count": 1
+  },
+  {
+   "name": "{'Muse Spark Open 816B-A42B NVFP4 (Open Kernel Challenge boards': 'decode_layer'}, moe_w4a16, attention_decode, bf16_proj, prefill_layer)",
+   "count": 1
+  }
+ ],
+ "catalog_sha256": "6d1bad95395f9d5ab66ad96293d7bf36061d3a223bb23ca2352e0c6e1c014320",
+ "catalog_count": 905
+}

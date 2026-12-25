@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAA 推理优化控制台</title>
+  <!-- 修改：更新样式版本地址，确保加载进度换行样式。 -->
+  <!-- 修改：加载本轮 Agent 开发记录的样式。 -->
+  <!-- 修改：加载服务器模型目录输入框样式。 -->
+  <link rel="stylesheet" href="console.css?v=20261222-model-path">
+  <!-- 修改：更新脚本版本地址，确保加载按实际门槛显示的 P2 标签。 -->
+  <!-- 修改：刷新页面时加载本轮 OCR 修正后的脚本。 -->
+  <!-- 更新统一暂停和续跑按钮的脚本缓存 -->
+  <!-- 刷新 S7 补丁交付状态 -->
+  <!-- 修改：刷新新建任务的模型列表脚本缓存。 -->
+  <!-- 修改：展示 Agent 开发进度与运行时补丁。 -->
+  <!-- 修改：加载服务器模型目录的预检和提交逻辑。 -->
+  <!-- 修改：加载 S3 参考资料和适用事实的展示逻辑。 -->
+  <!-- 修改：刷新仅展示公开参考的控制台脚本。 -->
+  <!-- 修改：新建任务仅由 AI 自主研究，补采权限随本次提交生效。 -->
+  <!-- 修改：加载明确提交按需补采授权的表单。 -->
+  <script src="console.js?v=on-demand-capture" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">P</span> PAA<span class="brand-divider"></span><span class="brand-label">推理优化控制台</span></div>
+    <span class="connection" id="connection" role="status">连接中</span>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" aria-labelledby="runs-title">
+      <div class="sidebar-heading">
+        <h2 id="runs-title">实验任务</h2>
+        <button class="primary" id="new-run" type="button">＋ 新建任务</button>
+      </div>
+      <nav class="runs" id="runs" aria-label="实验任务列表"></nav>
+      <p id="runs-empty" class="muted" role="status">正在读取任务…</p>
+      <button class="text-button" id="refresh" type="button">刷新任务列表</button>
+    </aside>
+
+    <main class="main">
+      <p id="notice" class="notice" role="status" hidden></p>
+      <div id="placeholder" class="placeholder"><p>选择一条实验任务查看进度。</p></div>
+      <div id="detail" hidden>
+        <section class="overview" aria-labelledby="model">
+          <div class="run-heading">
+            <div>
+              <p class="eyebrow">PAA 实验</p>
+              <h1 id="model"></h1>
+              <p class="run-id" id="run-id"></p>
+            </div>
+            <!-- API 任务可从详情页删除。 -->
+            <div class="run-controls">
+              <span class="status-pill" id="run-status"></span>
+              <button class="outline" id="delete-run" type="button" hidden>删除任务</button>
+            </div>
+          </div>
+          <!-- 新增：点击阶段仅查看步骤，操作按钮仍控制整个任务。 -->
+          <ol class="stages" id="stages" aria-label="实验阶段"></ol>
+          <!-- 修改：按要求移除交付说明。 -->
+          <section class="stage-detail" id="stage-detail" aria-label="阶段详情"></section>
+          <div class="stage-action" id="stage-action" hidden>
+            <p id="stage-action-copy"></p>
+            <button class="primary" id="start-stage" type="button"></button>
+          </div>
+        </section>
+
+        <div class="detail-grid">
+          <section class="panel measurements" aria-labelledby="measurements-title">
+            <div class="section-heading">
+              <h2 id="measurements-title">S1 基线测量</h2>
+              <span id="report-meta" class="muted"></span>
+            </div>
+            <p id="report-empty" class="muted">基线测量完成后会显示报告。</p>
+            <div id="measurement-content" hidden>
+              <div class="summary">
+                <div><span>启动间波动</span><strong id="noise"></strong></div>
+                <div><span>请求错误</span><strong id="errors"></strong></div>
+                <div><span>GSM8K 正确题数</span><strong id="quality"></strong></div>
+              </div>
+              <table>
+                <thead><tr><th scope="col">指标</th><th scope="col">P1 参考负载</th><th scope="col">P2 压测</th></tr></thead>
+                <tbody id="metrics"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel review" aria-labelledby="review-title">
+            <div class="section-heading"><h2 id="review-title">基线验收</h2></div>
+            <p id="review-copy" class="muted"></p>
+            <form id="review-form" hidden>
+              <fieldset>
+                <legend class="sr-only">验收决定</legend>
+                <label class="decision"><input type="radio" name="decision" value="continue" required> <span>接受基线</span></label>
+                <label class="decision"><input type="radio" name="decision" value="stop" required> <span>停止本轮</span></label>
+                <label class="decision"><input type="radio" name="decision" value="reconfigure" required> <span>重新配置</span></label>
+              </fieldset>
+              <label class="field" for="criteria">验收口径或理由</label>
+              <textarea id="criteria" name="criteria" rows="3" maxlength="2000" required placeholder="例如：接受 P1 作为对照，P2 只做压测。"></textarea>
+              <div class="form-footer"><button type="submit" class="primary">提交决定</button></div>
+            </form>
+          </section>
+        </div>
+
+        <section class="panel secondary" id="other-evidence" aria-labelledby="evidence-title" hidden>
+          <div class="section-heading"><h2 id="evidence-title">其他实测</h2></div>
+          <dl id="evidence-items"></dl>
+          <a id="s7-report-link" class="text-button" hidden>查看 S7 验收报告</a>
+          <!-- 新增：与本轮验收结果绑定的补丁下载。 -->
+          <a id="s7-patch-link" class="text-button" hidden>下载 SGLang 补丁</a>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="create-dialog" aria-labelledby="create-title">
+    <form id="create-form">
+      <div class="section-heading"><h2 id="create-title">新建优化任务</h2></div>
+      <!-- 修改：模型和版本来自服务器实际目录，不再写死模型名称。 -->
+      <label class="field" for="create-model">模型与版本</label>
+      <select id="create-model" name="model" required disabled></select>
+      <!-- 新增：仅手动填写时启用，预检与提交共用 model 字段。 -->
+      <div id="create-path-field" hidden>
+        <label class="field" for="create-model-path">实验服务器上的模型绝对路径</label>
+        <input id="create-model-path" type="text" placeholder="/models/MyModel" autocomplete="off" spellcheck="false" required disabled>
+      </div>
+      <p id="model-check" class="muted" role="status"></p>
+      <!-- 新增：根据服务器实际资源提供可选 GPU 数量。 -->
+      <label class="field" for="create-gpus">本次使用几张 GPU</label>
+      <!-- 修改：由用户填写正整数卡数，提交时由后台检查实际资源。 -->
+      <input id="create-gpus" name="gpu_num" type="number" min="1" step="1" value="1" required disabled>
+      <!-- 提交当前协议要求的目标，弹窗只提示下一步。 -->
+      <input type="hidden" name="objective" value="tpot">
+      <!-- 修改：说明研究范围，让用户在提交前决定本轮是否允许自动补采。 -->
+      <p class="muted">AI 会分析本轮耗时，查阅公开知识库，自己编写新补丁，只和原版对比。</p>
+      <label class="decision" for="create-auto-capture">
+        <input id="create-auto-capture" type="checkbox" name="auto_capture" checked>
+        <span>允许自动补采。本次实验缺数据时，AI 可以多次使用本轮 GPU 按需补采，无需再次确认。相同需求复用已有结果。</span>
+      </label>
+      <p class="muted">提交后自动开始测试，关闭页面也会继续运行。</p>
+      <p class="dialog-error" id="create-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="outline" id="cancel-create">取消</button>
+        <button type="submit" class="primary">提交任务</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
+

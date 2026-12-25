@@ -1,0 +1,27 @@
+{
+  "study": "S3/candidates/LT_SMALL_DENSE",
+  "reference_patch": "S3/candidates/LT_SMALL_DENSE/patch.py",
+  "signature_map": "S3/candidates/LT_SMALL_DENSE/signature-map.json",
+  "flag": "CAND_LT_SMALL_DENSE",
+  "op_signature": "lt_small_dense",
+  "m_values": [
+    1,
+    2,
+    4,
+    8,
+    12,
+    16
+  ],
+  "n": 4096,
+  "k": 4096,
+  "pins": {
+    "S3/candidates/LT_SMALL_DENSE/patch.py": "575f9f73c9109025292610d6b128b0fe452600da79d18e4e34f0bad41f343fec",
+    "S3/candidates/LT_SMALL_DENSE/micro.py": "a32cfa0607a7821f81f82a2a3bd29cf45a47721fd54097be7c306abad6e52038",
+    "S3/candidates/LT_SMALL_DENSE/signature-map.json": "9d72a9b56de2f4c1b47baac5ce33a5a8c28325edfd8046fc6477e55d7a82e01b"
+  },
+  "author": "Codex under user authorization",
+  "signature_groups": {
+    "down|linear_out|o|lt_small_dense": "lt_small_dense"
+  },
+  "source_manifest_sha256": "3d17c44c774e0ccc308a3c77994ac0cc4037348c2faf34ced7cb74a6a88516e5"
+}

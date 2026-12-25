@@ -23,8 +23,8 @@ SNAPSHOT = 'drivers/knowledge/kb/network/lxe-inference-optimization/'
 CATALOG_SHA256 = '6d1bad95395f9d5ab66ad96293d7bf36061d3a223bb23ca2352e0c6e1c014320'
 # Detached commit and SHA-256 of `sha256sum` records sorted by tracked path.
 # Unlike a Git status check this includes ignored additions, even under hidden paths.
-CHECKOUT = ('e7f7504bc054f432584f0eb54d95e84194bc95f3',
-            '922d9847a2052eda6d72fa4b80f917aa05f57bc21082fd30c2a8c3ba726b8dbd')
+CHECKOUT = ('32b537b317f2ecea651f7da276f706aa6b789033',
+            'f233244caa96cb8b826d7d9d23e3c5dd2e6d51b5fd0f9e1c8c692c28cb5f3f1a')
 ENGINE_LIMIT = 16 * 1024 * 1024
 RUNNER_LIMIT = 1024 * 1024
 CORRUPT = '部署内容或权限已变化，已保留原版本。请检查远端工作区。'

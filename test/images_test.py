@@ -26,7 +26,7 @@ class ImageTest(unittest.TestCase):
                             'tools', 'schema', 'template', 'vocab.json', 'SPEC.md', 'METHOD_SPEC.md', 'CLOSED_SPEC.md'
                         }, path)
             for path in ('./.git/HEAD', './.git/shallow'):
-                self.assertEqual(image.extractfile(path).read(), b'e7f7504bc054f432584f0eb54d95e84194bc95f3\n')
+                self.assertEqual(image.extractfile(path).read(), b'32b537b317f2ecea651f7da276f706aa6b789033\n')
             self.assertNotIn(b'[remote ', image.extractfile('./.git/config').read())
             self.assertFalse(any(p.startswith(('data/', '.git/logs/', '.git/refs/')) for p in files))
 

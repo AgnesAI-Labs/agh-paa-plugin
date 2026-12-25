@@ -14,7 +14,7 @@ AGH PAA 是 [Agnes Harness（AGH）](https://github.com/AgnesAI-Labs/agnes-harne
 
 ## 安装
 
-请使用可信维护者提供的**已构建插件 `.tgz`**。GitHub 源码压缩包和 Git 仓库地址不能直接用于安装。本仓库包含插件源码，不包含[完整构建](#从源码构建)所需的独立 PAA 引擎仓库。
+请使用可信维护者提供的**已构建插件 `.tgz`**，或[自行构建](#从源码构建)。GitHub 源码压缩包已包含引擎源码，但源码包和 Git 仓库地址不能直接用于安装。
 
 | 机器 | SSH 模式要求 |
 | --- | --- |
@@ -24,7 +24,7 @@ AGH PAA 是 [Agnes Harness（AGH）](https://github.com/AgnesAI-Labs/agnes-harne
 在 **插件 → 添加插件 → 本地路径** 选择 AGH 主机上的 `.tgz`，核对来源和权限后信任并启用。也可以在主机上执行以下命令，将示例文件名替换为实际包名：
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.21.1.tgz
+agh plugins add ./agh-paa-plugin-0.21.2.tgz
 ```
 
 ## 跑通第一次调优
@@ -64,15 +64,15 @@ L3 为可选功能，**仅使用 GSM8K-1319**。公开经验目录供离线检�
 
 ## 从源码构建
 
-只需 Node.js ≥ 24.10，就能在刚克隆的仓库中运行以下测试，无需 AGH、GPU、模型账户或引擎仓库：
+只需 Node.js ≥ 24.10，就能运行以下测试，无需构建插件、安装 AGH、连接 GPU 或配置模型账户：
 
 ```sh
 node --test test/agh-models.test.mjs test/agh-material.test.mjs
 ```
 
-完整构建还需要在 `../paa_api` 放置**独立的 Git 仓库**，其中必须有 [scripts/images.mjs](./scripts/images.mjs) 锁定的提交 `e7f7504bc054f432584f0eb54d95e84194bc95f3`。仅复制源码、不保留 Git 对象无法构建。若没有访问权限，请向维护者索取已构建的安装包。
+仓库已包含 [PAA 引擎源码](./engine/)，基于上游版本 `e7f7504bc054f432584f0eb54d95e84194bc95f3`。不需要同级仓库、子模块、上游 Git 凭据或提交历史。引擎目录的 README 介绍独立部署方式，使用插件时由 AGH 自动启动引擎。
 
-在 Unix 构建机上准备 Git、`tar`、`uv`、npm 和 pnpm 10.34.5，在插件仓库根目录运行：
+在 Apple 芯片的 macOS 或 Linux x64 上准备 Git ≥ 2.29、Python ≥ 3.9（`python3`）、`tar`、`uv`、npm 和 pnpm 10.34.5，在插件仓库根目录运行：
 
 ```sh
 pnpm install --frozen-lockfile
@@ -83,10 +83,12 @@ npm pack
 
 首次构建会下载三种主机平台的 Python 运行时和锁定版本的依赖。`npm pack` 生成 `agh-paa-plugin-<version>.tgz`。如需测试与底座的集成，请另外在 `../../agnes-harness` 准备好 AGH 工作区。打包后运行 `pnpm run check:activation` 检查激活流程，或在安装浏览器依赖后运行 `pnpm run test:e2e`。
 
+驱动需要用 Git 版本标识记录测量环境。[打包脚本](./scripts/engine.py) 会生成不含历史的独立快照，并按 [src/release.py](./src/release.py) 的 `CHECKOUT` 核对版本和全部文件摘要。升级引擎时请先审查源码差异，再更新这两项校验值并检查旧实验的封存兼容性。不要将工作仓库的 `.git`、凭据或实验数据复制到 `engine/`。
+
 ## 参与贡献
 
 反馈问题请附上插件版本、AGH Extension API 版本、主机系统、SGLang 版本、运行模式或阶段和最小复现步骤。请对主机名、内部路径、提示词和日志脱敏，不要上传密钥、令牌、模型权重或私有数据集。提交 PR 时请说明用户可见的变化及已运行的检查。
 
 ## 许可证
 
-插件使用 [Apache-2.0](./LICENSE)。内置的 [GSM8K](https://github.com/openai/grade-school-math) 测试数据遵循 [OpenAI 的 MIT 许可证](./assets/gsm8k/LICENSE)。公开经验目录快照标注为 CC0-1.0。独立引擎、模型权重和其他依赖各自适用其原有条款。
+插件及内置 PAA 引擎使用 [Apache-2.0](./LICENSE)。内置的 [GSM8K](https://github.com/openai/grade-school-math) 测试数据遵循 [OpenAI 的 MIT 许可证](./assets/gsm8k/LICENSE)。公开经验目录快照标注为 CC0-1.0。模型权重和其他依赖各自适用其原有条款。

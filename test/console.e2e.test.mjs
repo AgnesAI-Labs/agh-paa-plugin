@@ -9,7 +9,7 @@ import { build } from 'esbuild'
 const harness = createRequire(new URL('../../../agnes-harness/package.json', import.meta.url))
 const web = createRequire(new URL('../../../agnes-harness/packages/web-client/package.json', import.meta.url))
 const { chromium, expect } = harness('@playwright/test')
-const original = new URL('../../paa_api/api/console/', import.meta.url)
+const original = new URL('../engine/api/console/', import.meta.url)
 const api = '/v1/paa/runs'
 const small = 'Qwen/Qwen3.5-9B'
 const large = 'Qwen/Qwen3.8-27B-NVFP4-RadixArk'

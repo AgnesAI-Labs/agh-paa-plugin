@@ -1,0 +1,246 @@
+{
+  "workload": {
+    "seed": 20261029,
+    "n": 260,
+    "rate": 0.22,
+    "ctx": 131072,
+    "docs": 4,
+    "doc_prefix_max": 65536,
+    "targets": {
+      "buckets": [
+        [
+          1000,
+          4000,
+          0.586
+        ],
+        [
+          4000,
+          32000,
+          0.16
+        ],
+        [
+          32000,
+          128000,
+          0.254
+        ]
+      ],
+      "short_split": 2748,
+      "classes": {
+        "zero": 0.508,
+        "partial": 0.179,
+        "high": 0.312
+      },
+      "token_cov": 0.874,
+      "out_quantiles": [
+        [
+          0,
+          1
+        ],
+        [
+          0.25,
+          38
+        ],
+        [
+          0.5,
+          119
+        ],
+        [
+          0.75,
+          420
+        ],
+        [
+          0.9,
+          1285
+        ],
+        [
+          0.95,
+          2551
+        ]
+      ],
+      "out_mean": 628,
+      "_dropped_buckets": [
+        [
+          128000,
+          256000,
+          0.077
+        ],
+        [
+          256000,
+          317138,
+          0.018
+        ]
+      ],
+      "_renormalized": "原画像 5 档中 >=128K 的两档（合计 9.5%）在 ctx=131072 下装不下。生成器对超上下文请求做 clamp 后 output_len 变负数、out_mean 被污染，因此只保留前 3 档，权重按 0.9050 归一化。此为有意识的假设，S7 报告必须写明。"
+    },
+    "phases": [
+      [
+        "P1",
+        1.0
+      ],
+      [
+        "P2",
+        2.0
+      ]
+    ]
+  },
+  "gates": {
+    "aa_launches": 4,
+    "aa_max_sd": 0.03,
+    "n_min": 4,
+    "n_max": 8,
+    "detect": 0.01,
+    "primary": [
+      [
+        "P1",
+        "tpot_tokw"
+      ],
+      [
+        "P2",
+        "e2e_mean"
+      ]
+    ],
+    "ni": [
+      [
+        "ttft_p50",
+        0.01
+      ],
+      [
+        "ttft_long_p50",
+        0.017
+      ],
+      [
+        "itl_p99_med",
+        0.01
+      ],
+      [
+        "ttft_p95",
+        0.03
+      ]
+    ],
+    "long_input": 32000,
+    "acc_lower_pp": -1.0,
+    "trunc_upper_pp": 1.0,
+    "bootstrap": 10000,
+    "ref_err_ratio": 1.1,
+    "hit_share_min": 0.2,
+    "hit_gain_bound_min": 0.005
+  },
+  "screen": {
+    "top_k": 20,
+    "m_values": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      16,
+      32
+    ],
+    "cliff_ratio": 1.5,
+    "m1_ratio": 2.0
+  },
+  "gpus": "0",
+  "port": 30030,
+  "stack": {
+    "gpu": {
+      "model": "RTX 5090",
+      "count": 1,
+      "l2_mib": 96
+    },
+    "framework": {
+      "name": "sglang",
+      "version": "official v0.5.22 (commit baa9befa3815)"
+    },
+    "versions": {
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "driver": "595.58.03",
+      "flashinfer": "0.7.2",
+      "sglang_kernel": "0.4.10"
+    },
+    "ncu_allowed": false,
+    "model": {
+      "name": "Qwen3.5-9B",
+      "arch": [
+        "hybrid",
+        "gdn",
+        "multimodal"
+      ],
+      "quant": "BF16",
+      "draft": null,
+      "path": "/models/Qwen3.5-9B",
+      "checkpoint_sha256": "REPLACE_WITH_VERIFIED_MODEL_SHA256"
+    },
+    "source": "example",
+    "constraints": {
+      "deploy": "local",
+      "report": "local",
+      "language": "zh-CN"
+    }
+  },
+  "server": {
+    "args": [
+      "--model-path",
+      "/models/Qwen3.5-9B",
+      "--served-model-name",
+      "qwen3.5-9b",
+      "--tp-size",
+      "1",
+      "--kv-cache-dtype",
+      "bf16",
+      "--chunked-prefill-size",
+      "4096",
+      "--page-size",
+      "128",
+      "--mem-fraction-static",
+      "0.85",
+      "--max-running-requests",
+      "16",
+      "--cuda-graph-max-bs-decode",
+      "16",
+      "--chat-template",
+      "/models/Qwen3.5-9B/chat_template.jinja",
+      "--context-length",
+      "131072",
+      "--schedule-conservativeness",
+      "1.2",
+      "--enable-metrics"
+    ],
+    "startup_timeout_s": 2400,
+    "nsys_window_s": null,
+    "env": {
+      "SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN": "1"
+    },
+    "source": "example",
+    "production_listen": {
+      "host": "127.0.0.1",
+      "port": 30030
+    }
+  },
+  "quality": {
+    "max_new_tokens": 512,
+    "concurrency": 8,
+    "rounds_per_arm": 4,
+    "inputs": "/datasets/gsm8k/full-inputs.json",
+    "tasks": "/datasets/gsm8k/full-tasks.json",
+    "grader": "/datasets/gsm8k/grader.py",
+    "input_sha256": "REPLACE_WITH_VERIFIED_INPUT_SHA256"
+  },
+  "name": "example-qwen35-9b",
+  "host": "localhost",
+  "remote_root": "/srv/paa",
+  "remote_env": {
+    "CUDA_HOME": "/usr/local/cuda",
+    "LIBRARY_PATH": "/usr/local/cuda/lib64"
+  },
+  "python": "/opt/paa/venv/bin/python",
+  "sglang": {
+    "path": "/opt/paa/sglang",
+    "pythonpath": "/opt/paa/sglang/python"
+  },
+  "nsys": "/usr/local/bin/nsys",
+  "source": "example"
+}

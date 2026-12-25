@@ -1,0 +1,57 @@
+{
+ "note": "知识包环境字段的受控词表（kb/SPEC.md 第 5 节）。新增取值走 PR，由评审把关；校验脚本只接受表内的值。",
+ "arch": {
+  "sm80": "A100",
+  "sm86": "RTX 30 系列、A10",
+  "sm89": "RTX 40 系列、L40S",
+  "sm90": "H100、H200、H20",
+  "sm100": "B200、GB200",
+  "sm120": "RTX 50 系列、RTX PRO 6000"
+ },
+ "dtype": {
+  "fp32": "",
+  "tf32": "",
+  "bf16": "",
+  "fp16": "",
+  "fp8_e4m3": "",
+  "fp8_e5m2": "",
+  "nvfp4": "FP4 E2M1 + FP8 E4M3 块缩放，块大小 16",
+  "mxfp4": "FP4 E2M1 + E8M0 块缩放，块大小 32",
+  "int8": "",
+  "int4": ""
+ },
+ "quant": {
+  "none": "未量化",
+  "nvfp4_block16": "NVFP4 权重，SGLang --quantization modelopt_fp4",
+  "mxfp4": "MXFP4 权重",
+  "fp8_block128": "FP8 权重，128×128 块缩放",
+  "fp8_per_tensor": "FP8 权重，逐张量缩放",
+  "fp8_per_channel": "FP8 权重，逐通道缩放",
+  "w8a8_int8": "INT8 权重和激活",
+  "int4_awq": "INT4 权重，AWQ",
+  "int4_gptq": "INT4 权重，GPTQ"
+ },
+ "feature": {
+  "cuda_graph": "decode 使用 CUDA Graph",
+  "spec_decode": "开启任意投机解码",
+  "spec_decode:dflash": "DFLASH 投机解码",
+  "spec_decode:eagle": "EAGLE 投机解码",
+  "spec_decode:eagle3": "EAGLE3 投机解码",
+  "radix_cache": "前缀缓存（radix）",
+  "hierarchical_cache": "分层 KV 缓存（hicache）",
+  "chunked_prefill": "分块 prefill",
+  "tp": "张量并行（TP > 1）",
+  "ep": "专家并行（EP > 1）",
+  "dp_attention": "注意力数据并行"
+ },
+ "model_arch": {
+  "dense": "稠密 FFN",
+  "moe": "MoE FFN",
+  "full_attention": "标准注意力层",
+  "sliding_window": "滑窗注意力层",
+  "linear_attention": "线性注意力层",
+  "gdn": "Gated DeltaNet 层",
+  "mla": "MLA 注意力",
+  "hybrid": "多种注意力层混合"
+ }
+}

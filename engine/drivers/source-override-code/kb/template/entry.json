@@ -1,0 +1,79 @@
+{
+  "spec_version": "1.1",
+  "id": "<id>",
+  "title": "<待填写：一句话说明做了什么>",
+  "author": "<待填写：姓名>",
+  "agent": {
+    "tool": "<待填写：codex | claude-code | other | none>",
+    "model": "<待填写：模型名，不知道就删掉这个字段>"
+  },
+  "date": "<待填写：YYYY-MM-DD>",
+  "status": "<待填写：production | merged_off | experimental | abandoned>",
+  "category": "<待填写：dispatch | new_kernel | fusion | precision | runtime>",
+  "framework": {
+    "name": "sglang",
+    "version": "<待填写：版本>",
+    "base": "<待填写：上游 commit 或 分支@commit>"
+  },
+  "hardware": {
+    "gpu": "<待填写：GPU 型号>",
+    "arch": "<待填写：sm120>",
+    "count": 2,
+    "tp": 2
+  },
+  "models": [
+    "<待填写：模型名>"
+  ],
+  "target": {
+    "op": "<待填写：算子或功能名>",
+    "kernels": [],
+    "layers": [],
+    "phase": [
+      "<待填写：prefill | decode | verify | draft | other>"
+    ],
+    "m_ranges": [],
+    "shapes": {},
+    "dtype": {}
+  },
+  "tested": {
+    "kv_dtype": "<待填写：KV 缓存 dtype，取值见 kb/vocab.json 的 dtype；不知道就写 null 并写 unknown.kv_dtype>",
+    "quant": "<待填写：权重量化方法，取值见 kb/vocab.json 的 quant；不知道就写 null 并写 unknown.quant>",
+    "features": [
+      "<待填写：测试时开着的框架特性，取值见 kb/vocab.json 的 feature>"
+    ],
+    "model_arch": [
+      "<待填写：模型结构，取值见 kb/vocab.json 的 model_arch>"
+    ]
+  },
+  "constraints": {
+    "requires": {},
+    "excludes": {},
+    "reason": "<待填写：硬性前提及依据；没有就写“无硬性前提”和理由；不清楚就清空并写 unknown.constraints>"
+  },
+  "tags": [],
+  "switch": {
+    "kind": "<待填写：cli_flag | env | default_on | code_path>",
+    "name": "<待填写：开关名>",
+    "default": false,
+    "production": false
+  },
+  "requires": [],
+  "conflicts": [],
+  "code": [
+    {
+      "path": "code/<待填写：文件名>.patch",
+      "kind": "patch",
+      "applies_to": "<待填写：被改文件相对路径>",
+      "base_sha256": "<待填写：改之前的 sha256>"
+    }
+  ],
+  "correctness": null,
+  "performance": [],
+  "quality": null,
+  "evidence_level": "<待填写：A | B | C>",
+  "limits": [],
+  "abandoned": [],
+  "reproduce": [],
+  "external_files": [],
+  "unknown": {}
+}

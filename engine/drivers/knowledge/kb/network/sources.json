@@ -1,0 +1,24 @@
+{
+ "schema_version": 1,
+ "default": "lxe-inference-optimization",
+ "sources": [
+  {
+   "id": "lxe-inference-optimization",
+   "prefix": "lxe",
+   "name": "Inference Techniques (lxe)",
+   "kind": "lxe_inference_optimization",
+   "url": "https://inference-optimization.lxe.co/",
+   "api_base": "https://inference-optimization.lxe.co",
+   "repo": "https://github.com/lxe/inference-optimization",
+   "license": "CC0-1.0",
+   "enabled": true,
+   "ttl_hours": 24,
+   "snapshot_dir": "lxe-inference-optimization",
+   "meta_endpoint": "/api/meta?include_sources=false",
+   "techniques_endpoint": "/api/techniques",
+   "detail_endpoint": "/api/techniques/{id}",
+   "page_size": 100,
+   "timeout_s": 20
+  }
+ ]
+}

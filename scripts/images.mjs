@@ -6,8 +6,6 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const source = resolve(root, '../paa_api')
-const revision = 'e7f7504bc054f432584f0eb54d95e84194bc95f3'
 const python = '3.12.16'
 const unix = { executable: 'bin/python3.12', site: 'lib/python3.12/site-packages',
   files: ['bin/python', 'bin/python3', 'bin/python3.12', 'lib'] }
@@ -29,21 +27,6 @@ function archive(path, args) {
   execFileSync('tar', ['-czf', path, '--exclude=__pycache__', ...args], {
     env: { ...process.env, COPYFILE_DISABLE: '1' },
   })
-}
-
-// Recreate just the reviewed tree and its commit. Never package the developer checkout,
-// its remotes, untracked files, credentials, databases, logs or earlier history.
-async function engine(stage, path) {
-  const dir = join(stage, 'engine')
-  const git = (cwd, args, input) => execFileSync('git', ['-C', cwd, ...args], { input })
-  git(stage, ['init', '-q', '--template=', dir])
-  const objects = git(source, ['rev-list', '--objects', '--no-object-names', '-1', revision])
-  git(source, ['pack-objects', join(dir, '.git/objects/pack/pack')], objects)
-  await writeFile(join(dir, '.git/shallow'), revision + '\n')
-  await writeFile(join(dir, '.git/HEAD'), revision + '\n')
-  git(dir, ['read-tree', revision])
-  git(dir, ['checkout-index', '--all'])
-  archive(path, ['-C', dir, '.'])
 }
 
 // Derive the read-only UI projection from the exact bytes shipped to the GPU host.
@@ -80,14 +63,17 @@ export async function images() {
   try {
     const inputs = createHash('sha256').update(await readFile(import.meta.filename)).update(await readFile(lock)).digest('hex')
     const manifest = {}
+    // Always validate the vendored files. Only the Python runtimes use the toolchain cache.
+    const engine = join(stage, 'engine.tar.gz')
+    execFileSync('python3', ['-I', '-B', join(root, 'scripts/engine.py'), engine], { stdio: 'inherit' })
+    await rename(engine, join(dist, 'engine.tar.gz'))
     for (const name of ['engine', ...Object.keys(targets)]) {
       const file = `${name}.tar.gz`
       const path = join(dist, file)
       const stamp = join(dist, `${name}.build`)
-      if (!existsSync(path) || !existsSync(stamp) || await readFile(stamp, 'utf8') !== inputs) {
+      if (targets[name] && (!existsSync(path) || !existsSync(stamp) || await readFile(stamp, 'utf8') !== inputs)) {
         const temp = join(stage, file)
-        if (name === 'engine') await engine(stage, temp)
-        else await interpreter(stage, temp, targets[name])
+        await interpreter(stage, temp, targets[name])
         await rename(temp, path)
         await writeFile(stamp, inputs)
       }

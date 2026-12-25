@@ -1,0 +1,37 @@
+{
+ "kind": "closed",
+ "closed_spec_version": "1.0",
+ "id": "<id>",
+ "title": "<待填写：一句话说明关闭了哪个优化方向>",
+ "author": "<待填写：作者>",
+ "date": "<待填写：YYYY-MM-DD>",
+ "status": "closed",
+ "direction": {
+  "op": "<待填写：算子或功能名>",
+  "kernels": [],
+  "phase": ["<待填写：prefill | decode | verify | draft | other>"],
+  "m_ranges": [],
+  "approach": "<待填写：试的是什么做法，写到别人能判断“是不是同一个方向”>"
+ },
+ "environment": {
+  "hardware": {"gpu": "<待填写：GPU 型号>", "arch": "<待填写：sm120>", "count": 2, "tp": 2},
+  "framework": {"name": "sglang", "version": "<待填写：版本>", "base": "<待填写：上游 commit 或 分支@commit>"},
+  "models": ["<待填写：模型名>"],
+  "tested": {
+   "kv_dtype": "<待填写：取值见 kb/vocab.json 的 dtype；不知道写 null 并写 unknown.kv_dtype>",
+   "quant": "<待填写：取值见 kb/vocab.json 的 quant；不知道写 null 并写 unknown.quant>",
+   "features": ["<待填写：测试时开着的框架特性，取值见 kb/vocab.json 的 feature>"],
+   "model_arch": ["<待填写：模型结构，取值见 kb/vocab.json 的 model_arch>"]
+  },
+  "switches": ["<待填写：测试时相关开关及取值，例如 SGLANG_ENABLE_SM120_BA_PAD16=0；没有就写空数组>"],
+  "workload": "<待填写：负载：输入输出长度、并发、是否投机解码、到达方式>"
+ },
+ "measurements": [
+  {"metric": "<待填写：指标>", "workload": "<待填写：这个数字的测试条件>", "unit": "<待填写：单位，没有就删掉>", "baseline": 0, "candidate": 0, "source": "evidence/<待填写：原始结果文件>"}
+ ],
+ "reason": "<待填写：为什么关闭，引用上面的数字>",
+ "reopen_when": ["<待填写：出现什么情况应当重新评估，例如换 GPU、换模型、负载变成某种形态>"],
+ "related": [],
+ "history": [],
+ "unknown": {}
+}

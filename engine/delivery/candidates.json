@@ -1,0 +1,41 @@
+{
+  "LT_SMALL_DENSE": {
+    "commit": "baa9befa381511cd4d56f83980951e5a45fffc6d",
+    "gpu_arch": [
+      "SM120"
+    ],
+    "legacy_gpu": "RTX 5090",
+    "architecture": "qwen3_5",
+    "quant": "BF16",
+    "tp": [
+      1
+    ],
+    "dimensions": {
+      "hidden_size": 4096,
+      "intermediate_size": 12288
+    },
+    "config_sha256": "d0883072e01861ed0b2d47be3c16c36a8e81c224c7ffaa310c6558fb3f932b05",
+    "manifest_sha256": "4cd37f45a6f9bd8ea0084dce3892972447657192d2cf6a8bca53fedaf6623eca",
+    "implementation_sha256": "1c8c8c34995cd3043aa88cabe6affdeac38db93fd18f40a25f82d340970ea302",
+    "candidate_source_sha256": "d1c2f271543f1894bb818e241465805198a7d67acc67450d923b07136b127b77"
+  },
+  "NVFP4_BA64": {
+    "commit": "baa9befa381511cd4d56f83980951e5a45fffc6d",
+    "gpu_arch": [
+      "SM120"
+    ],
+    "legacy_gpu": "RTX 5090",
+    "architecture": "qwen3_5",
+    "quant": "NVFP4",
+    "tp": [
+      2
+    ],
+    "dimensions": {
+      "hidden_size": 5120,
+      "intermediate_size": 17408
+    },
+    "config_sha256": "faacf11431eca3429219d6ae4615d55a218329336d1e69342dae262204fb595e",
+    "manifest_sha256": "af91796525822fc69b20f0d2caf914f9523207e8a30e501dec55e1e0766eed07",
+    "implementation_sha256": "4a84bb4ff479a0dcdf3ecefbe06f231278efffc4a9cbe0157d4f0fab61284671"
+  }
+}

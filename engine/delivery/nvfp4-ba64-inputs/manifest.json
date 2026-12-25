@@ -1,0 +1,28 @@
+{
+  "study": "S3/candidates/NVFP4_BA64",
+  "reference_patch": "S3/candidates/NVFP4_BA64/patch.py",
+  "signature_map": "S3/candidates/NVFP4_BA64/signature-map.json",
+  "flag": "CAND_NVFP4_BA64",
+  "op_signature": "ba64",
+  "m_values": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "n": 64,
+  "k": 5120,
+  "pins": {
+    "S3/candidates/NVFP4_BA64/patch.py": "6f336e6802dd5e34c560d033d9cf84878ba0224a69b195d6bf98c628cad4ad46",
+    "S3/candidates/NVFP4_BA64/micro.py": "0249bfab348fbcd78f6614f4e6fa64c8c458d16439b0a650e7237bdf0d7cfd18",
+    "S3/candidates/NVFP4_BA64/signature-map.json": "7db2e4366f550bc0617fdd0f75c5ee7ef4263e66ec6c798daf780633c41611ea"
+  },
+  "signature_groups": {
+    "nvfp4|ba64": "ba64"
+  },
+  "author": "Codex under user authorization"
+}

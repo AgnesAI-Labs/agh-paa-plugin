@@ -29,21 +29,21 @@ class OldReleaseTest(unittest.TestCase):
     def test_previous_checkout_is_only_trusted_for_the_original_sealed_release(self):
         home = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(patch.dict(os.environ, HOME=str(home)))
-        source = PLUGIN.parent / 'paa_api'
         tree = home / 'engine'
-        revision = '04f05ee3b75d584b5540f5877d9c61f45786b3b1'
+        tree.mkdir()
+        with tarfile.open(PLUGIN / 'dist/engine.tar.gz') as archive:
+            archive.extractall(tree, filter='data')
 
         def git(cwd, *args, data=None):
             return subprocess.check_output(['git', '-C', cwd, *args], input=data)
 
-        # Package only the old commit's objects, independent of the working tree or a saved tgz.
-        git(home, 'init', '-q', '--template=', tree)
-        objects = git(source, 'rev-list', '--objects', '--no-object-names', '-1', revision)
-        git(source, 'pack-objects', tree / '.git/objects/pack/pack', data=objects)
+        # Model an earlier release of the same audited files without distributing
+        # a second copy of the engine or upstream authors' Git metadata.
+        body = git(tree, 'cat-file', 'commit', 'HEAD') + b'previous package\n'
+        revision = git(tree, 'hash-object', '-w', '-t', 'commit', '--stdin', data=body).decode().strip()
         for ref in ('HEAD', 'shallow'):
             (tree / '.git' / ref).write_text(revision + '\n')
-        git(tree, 'read-tree', revision)
-        git(tree, 'checkout-index', '--all')
+        previous = (revision, validator['CHECKOUT'][1])
         paths = sorted(git(tree, 'ls-files', '-z').decode().rstrip('\0').split('\0'))
         active = sha((PLUGIN / 'dist/engine.tar.gz').read_bytes())
         marker = home / 'executed'
@@ -69,6 +69,9 @@ class OldReleaseTest(unittest.TestCase):
         req, workspace, driver = deploy('2' * 64)
         verify = validator['_original_release']
         original = driver.read_bytes()
+        with self.assertRaisesRegex(ValueError, '引擎版本'):
+            verify(req, workspace)
+        self.enterContext(patch.dict(validator, _S0_CHECKOUTS=(*validator['_S0_CHECKOUTS'], previous)))
         verify(req, workspace)
         self.assertEqual(driver.read_bytes(), original)
         driver.write_bytes(original + b'# modified\n')

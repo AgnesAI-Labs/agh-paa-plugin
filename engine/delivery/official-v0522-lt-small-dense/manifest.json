@@ -1,0 +1,20 @@
+{
+  "status": "staged_pending_acceptance",
+  "commit": "baa9befa381511cd4d56f83980951e5a45fffc6d",
+  "candidate_source": {
+    "commit": "baa9befa381511cd4d56f83980951e5a45fffc6d",
+    "clean": false,
+    "merge_in_progress": false,
+    "changed_files": 2,
+    "untracked_files": 2,
+    "dirty_sha256": "7350956d299ba4ec264ca2be094d08bdad02ef26cc6863b25a28f32dac5ae7d1"
+  },
+  "patch_sha256": "34074c6c2feca64b209cb8bc48a6d1e10bbc718834d0e389c0b30cb464f34e80",
+  "files": {
+    "python/sglang/srt/layers/quantization/libffn_down_lt.so": "5ce0638512ac940cf74d57de2ccad78d0da090d6d8918eb2f7db3d2c252a40fe",
+    "python/sglang/srt/layers/quantization/unquant.py": "e3854c286a2d21ed3cb89e486a7c5ea59515e6224b4308bc7d05ada9bdf446d5",
+    "python/sglang/srt/layers/quantization/lt_small_dense.cpp": "524db3e4044e6b378dcf455940187625924e2b616c91c7fe11065d8e6125228e",
+    "python/sglang/srt/layers/quantization/lt_small_dense.py": "b49061d6f51b201aab63fc4292d7badad0886bb32e42677990967f9fb69aad32"
+  },
+  "enabled_by": "CAND_LT_SMALL_DENSE=1"
+}

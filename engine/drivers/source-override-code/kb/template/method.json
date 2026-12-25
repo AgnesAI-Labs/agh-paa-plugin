@@ -1,0 +1,30 @@
+{
+ "kind": "method",
+ "method_spec_version": "1.0",
+ "id": "<id>",
+ "title": "<待填写：一句话说明这个方法用来发现什么>",
+ "author": "<待填写：作者>",
+ "date": "<待填写：YYYY-MM-DD>",
+ "status": "proposed",
+ "stages": ["<待填写：S2 | S3 | S4 | S5 | S6，可多项>"],
+ "phase": [],
+ "applies_when": {
+  "requires": {},
+  "excludes": {},
+  "reason": "<待填写：适用条件的依据；对所有环境都适用就写“无前提”及理由>"
+ },
+ "signals": [
+  {"artifact": "<待填写：在哪个产物里看，例如 S2/kernels.csv>", "look_for": "<待填写：看到什么现象>", "threshold": "<待填写：判断阈值，没有就删掉这一项>"}
+ ],
+ "procedure": ["<待填写：可直接执行的检查步骤，写出命令或工具和产出文件>"],
+ "produces": ["<待填写：dispatch | modify_kernel | new_kernel | fusion | precision | runtime | no_go | measurement_rule | acceptance_rule>"],
+ "pitfalls": ["<待填写：误判与局限，没有就写空数组>"],
+ "evidence": [
+  {"role": "found", "case_id": "<待填写：知识库里的案例 id，没有就写 null>", "report": null, "note": "<待填写：这个案例里方法起了什么作用>"}
+ ],
+ "related": [],
+ "adopted_in": null,
+ "retired_reason": null,
+ "history": [],
+ "unknown": {}
+}
