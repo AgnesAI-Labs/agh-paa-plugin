@@ -9,8 +9,8 @@ Since PAA 0.21.0, the plugin can call a model configured in AGH without an open 
 ## Connect an account
 
 1. Use AGH Extension API `^5.33.0` and configure a model account in AGH. After upgrading, review and grant the plugin's model permission if prompted.
-2. In **服务器环境 → L3 智能助手**, choose **AGH 模型（推荐）**. Select a specific account and model. The list marks the AGH default and accounts with missing credentials. After editing an account in AGH, use **刷新列表**; no restart is needed.
-3. Choose **测试并保存** to verify and save the selection. **测试模型** tests without saving. Each action sends a random challenge to the selected model and may incur a charge. Neither starts an experiment. The assistant and SSH settings are saved separately.
+2. In **Server setup**, open the L3 assistant and choose the recommended AGH model option. Select a specific account and model. The list marks the AGH default and accounts with missing credentials. After editing an account in AGH, refresh the list; no restart is needed.
+3. Test and save the selection, or test the model without saving. Each action sends a random challenge to the selected model and may incur a charge. Neither starts an experiment. The assistant and SSH settings are saved separately.
 
 OpenCode compatibility mode uses a separate DeepSeek key and `deepseek-flash`. Its first managed setup downloads OpenCode from npm to the AGH host. Over SSH it supports review only, not autonomous patch development. Switching modes does not migrate credentials.
 
