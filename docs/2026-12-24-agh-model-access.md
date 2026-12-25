@@ -12,6 +12,8 @@ Since PAA 0.21.0, the plugin can call a model configured in AGH without an open 
 2. In **Server setup**, open the L3 assistant and choose the recommended AGH model option. Select a specific account and model. The list marks the AGH default and accounts with missing credentials. After editing an account in AGH, refresh the list; no restart is needed.
 3. Test and save the selection, or test the model without saving. Each action sends a random challenge to the selected model and may incur a charge. Neither starts an experiment. The assistant and SSH settings are saved separately.
 
+The test checks that the model echoes a short random string. Quotes and common Markdown formatting are accepted. A different code, a refusal or an incomplete reply leaves the saved selection unchanged. This is independent of the SSH connection.
+
 OpenCode compatibility mode uses a separate DeepSeek key and `deepseek-flash`. Its first managed setup downloads OpenCode from npm to the AGH host. Over SSH it supports review only, not autonomous patch development. Switching modes does not migrate credentials.
 
 ## What you authorize
@@ -50,6 +52,8 @@ The estimate includes input bytes, message overhead and reserved output. It is n
 1. 确认 AGH Extension API 满足 `^5.33.0`，并在 AGH 中配置模型账户。升级后若收到提示，请核对并重新授予插件模型调用权限。
 2. 在 **服务器环境 → L3 智能助手** 选择 **AGH 模型（推荐）**，指定账户和模型。列表会标出底座默认模型及缺少凭据的账户。在 AGH 修改账户后点击 **刷新列表** 即可，无需重启。
 3. 点击 **测试并保存** 验证并保存选择。**测试模型** 只验证、不保存。两种操作都会向所选模型发送随机校验码，可能产生费用，但不会启动实验。助手配置与 SSH 连接分开保存。
+
+测试要求模型原样返回一段短随机文本，允许引号、代码块等常见格式。错码、拒答或回复不完整时，原有配置保持不变。此测试不依赖 SSH 连接。
 
 OpenCode 兼容模式单独配置 DeepSeek 密钥，使用 `deepseek-flash`。首次托管配置时会从 npm 下载 OpenCode 到 AGH 主机。SSH 模式下仅支持复核，不支持自主开发补丁。切换模式不会迁移凭据。
 

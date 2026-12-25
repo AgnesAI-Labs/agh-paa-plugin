@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomInt } from 'node:crypto'
 import timers from 'node:timers/promises'
 import { MaterialError, runMaterial } from './agh-material.js'
 
@@ -63,6 +63,16 @@ function checked(result) {
     throw new ModelError(invalid)
   }
   return result.text
+}
+
+// Only unwrap a standalone answer. A refusal quoting the prompt is not a successful echo.
+function matchesProbe(reply, code) {
+  const answer = reply.trim().replace(/^(?:校验码|验证码|测试码|code|verification code)\s*[:：]\s*/iu, '')
+  if (answer === code) return true
+  const fenced = /^```(?:text|plaintext)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i.exec(answer)
+  if (fenced) return fenced[1].trim() === code
+  return [['`', '`'], ['**', '**'], ['"', '"'], ["'", "'"], ['“', '”']]
+    .some(([left, right]) => answer === left + code + right)
 }
 
 function catalog(entries) {
@@ -153,9 +163,14 @@ export function registerModels(ctx) {
         }
       }
       if (kind === 'probe') {
-        const nonce = randomBytes(16).toString('hex')
-        const reply = await ask({ system: '只返回用户提供的校验码原文。', text: nonce })
-        if (reply.trim() !== nonce) throw new ModelError('模型未正确返回测试校验码，未保存配置。')
+        const code = `PAA-${randomInt(100_000_000, 1_000_000_000)}`
+        const reply = await ask({
+          system: '这是一次文本回显测试。只输出用户指定的最后一行，不要添加解释、引号或 Markdown。',
+          text: `请原样复制下一行，包括 PAA- 前缀：\n${code}`,
+        })
+        if (!matchesProbe(reply, code)) {
+          throw new ModelError('模型已响应，但回复与本次测试码不匹配。未保存配置，请重新测试或更换模型。')
+        }
         return model
       }
       return runMaterial(job, model, ask, idle?.progress)

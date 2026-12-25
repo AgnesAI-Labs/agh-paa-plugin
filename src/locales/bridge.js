@@ -322,7 +322,7 @@ export default {
   'AGH 后台模型不可用，请检查底座版本、插件信任和模型账户。': 'AGH background model unavailable. Check the AGH version, plugin trust settings and model account.',
   '无效的模型任务。': 'Invalid model task.',
   '模型或服务器配置已变化，本轮已停止。': 'Model or server settings changed. This round stopped.',
-  '模型未正确返回测试校验码，未保存配置。': 'The model did not return the correct test code. Settings were not saved.',
+  '模型已响应，但回复与本次测试码不匹配。未保存配置，请重新测试或更换模型。': 'The model responded, but the reply did not match this test code. Settings were not saved. Test again or choose a different model.',
 
   // OpenCode and DeepSeek
   '请填写有效的 DeepSeek API Key（以 sk- 开头）。': 'Enter a valid DeepSeek API key starting with sk-.',

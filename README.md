@@ -30,17 +30,17 @@ The **AGH host** runs the AGH daemon. It may be a different machine from the one
 **Git installation** (requires Git). Run on the AGH host:
 
 ```sh
-agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.23.0'
+agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.23.1'
 ```
 
 The first request that needs the local engine downloads only the host's [Python 3.12 runtime](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/tag/runtime-v1). The workbench shows progress. The plugin checks the size and SHA-256 against [pinned values](./runtime-lock.json) before extraction and checks the interpreter before use. The cache under `AGH_HOME/data/paa/python/` (`py/` on Windows) survives plugin upgrades with the same runtime digest. This does not install Python on your GPU server.
 
 If the download fails, check HTTPS access to `github.com`, `release-assets.githubusercontent.com` and `objects.githubusercontent.com`, then refresh the affected view. Only reads resume automatically. If a submission was blocked during setup, submit it again after setup completes.
 
-**Offline installation**. Download [the full plugin package](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.23.0/agh-paa-plugin-0.23.0.tgz) and compare its SHA-256 with `SHA256SUMS` on the same release. Transfer it to the AGH host. Select it in **Plugins → Add plugin → Local path** or run:
+**Offline installation**. Download [the full plugin package](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.23.1/agh-paa-plugin-0.23.1.tgz) and compare its SHA-256 with `SHA256SUMS` on the same release. Transfer it to the AGH host. Select it in **Plugins → Add plugin → Local path** or run:
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.23.0.tgz
+agh plugins add ./agh-paa-plugin-0.23.1.tgz
 ```
 
 The full package includes all three host runtimes. GitHub's automatic source archives and the individual runtime archives are not offline plugin packages. SSH, model calls and optional OpenCode installation still require access to their respective endpoints.

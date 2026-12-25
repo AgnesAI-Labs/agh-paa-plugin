@@ -76,7 +76,8 @@ try {
   wire = await startWireCapture(({ messages }) => {
     const content = messages.at(-1).content
     const prompt = Array.isArray(content) ? content.map(part => part.text).join('') : content
-    return { text: prompt.match(/[a-f0-9]{32}$/)?.[0] ?? 'invalid probe' }
+    const code = prompt.match(/PAA-\d{9}$/)?.[0]
+    return { text: code ? `\`\`\`text\n${code}\n\`\`\`` : 'invalid probe' }
   })
   const api = 'openai-completions'
   const baseUrl = wire.baseUrl(api)

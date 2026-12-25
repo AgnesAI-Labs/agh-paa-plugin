@@ -3876,12 +3876,12 @@ async function installInference(dir, managed = false) {
 }
 
 // src/agh-channel.js
-import { randomBytes as randomBytes2, timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 
 // src/agh-models.js
-import { randomBytes } from "node:crypto";
+import { randomInt } from "node:crypto";
 import timers from "node:timers/promises";
 
 // src/agh-material.js
@@ -4158,6 +4158,13 @@ function checked(result) {
   }
   return result.text;
 }
+function matchesProbe(reply, code) {
+  const answer = reply.trim().replace(/^(?:校验码|验证码|测试码|code|verification code)\s*[:：]\s*/iu, "");
+  if (answer === code) return true;
+  const fenced = /^```(?:text|plaintext)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i.exec(answer);
+  if (fenced) return fenced[1].trim() === code;
+  return [["`", "`"], ["**", "**"], ['"', '"'], ["'", "'"], ["\u201C", "\u201D"]].some(([left, right]) => answer === left + code + right);
+}
 function catalog(entries) {
   return entries.filter((item) => modelId(item.route) && modelId(item.model)).map((item) => {
     const { route: route2, model: model2, api, contextWindow, maxOutputTokens } = item;
@@ -4256,9 +4263,15 @@ function registerModels(ctx) {
           }
         };
         if (kind === "probe") {
-          const nonce = randomBytes(16).toString("hex");
-          const reply = await ask({ system: "\u53EA\u8FD4\u56DE\u7528\u6237\u63D0\u4F9B\u7684\u6821\u9A8C\u7801\u539F\u6587\u3002", text: nonce });
-          if (reply.trim() !== nonce) throw new ModelError("\u6A21\u578B\u672A\u6B63\u786E\u8FD4\u56DE\u6D4B\u8BD5\u6821\u9A8C\u7801\uFF0C\u672A\u4FDD\u5B58\u914D\u7F6E\u3002");
+          const code = `PAA-${randomInt(1e8, 1e9)}`;
+          const reply = await ask({
+            system: "\u8FD9\u662F\u4E00\u6B21\u6587\u672C\u56DE\u663E\u6D4B\u8BD5\u3002\u53EA\u8F93\u51FA\u7528\u6237\u6307\u5B9A\u7684\u6700\u540E\u4E00\u884C\uFF0C\u4E0D\u8981\u6DFB\u52A0\u89E3\u91CA\u3001\u5F15\u53F7\u6216 Markdown\u3002",
+            text: `\u8BF7\u539F\u6837\u590D\u5236\u4E0B\u4E00\u884C\uFF0C\u5305\u62EC PAA- \u524D\u7F00\uFF1A
+${code}`
+          });
+          if (!matchesProbe(reply, code)) {
+            throw new ModelError("\u6A21\u578B\u5DF2\u54CD\u5E94\uFF0C\u4F46\u56DE\u590D\u4E0E\u672C\u6B21\u6D4B\u8BD5\u7801\u4E0D\u5339\u914D\u3002\u672A\u4FDD\u5B58\u914D\u7F6E\uFF0C\u8BF7\u91CD\u65B0\u6D4B\u8BD5\u6216\u66F4\u6362\u6A21\u578B\u3002");
+          }
           return model2;
         }
         return runMaterial(job, model2, ask, idle?.progress);
@@ -4278,7 +4291,7 @@ function registerModels(ctx) {
 
 // src/agh-channel.js
 async function openChannel({ selection, invoke, current, reserve }, lifetime) {
-  const token = randomBytes2(32).toString("hex");
+  const token = randomBytes(32).toString("hex");
   const bearer = Buffer.from(`Bearer ${token}`);
   const server = createServer(async (req, res) => {
     const auth = Buffer.from(req.headers.authorization ?? "");
@@ -8202,7 +8215,7 @@ function preflightPath(model2, count) {
 }
 
 // src/datasets.js
-import { createDecipheriv, randomBytes as randomBytes3 } from "node:crypto";
+import { createDecipheriv, randomBytes as randomBytes2 } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 
@@ -8311,8 +8324,8 @@ function datasetStore(db) {
     const now = Date.now();
     for (const [id, pending] of uploads) if (pending.until <= now) uploads.delete(id);
     if (uploads.size >= maxPending) uploads.delete(uploads.keys().next().value);
-    const token = randomBytes3(16).toString("hex");
-    const secret = randomBytes3(32);
+    const token = randomBytes2(16).toString("hex");
+    const secret = randomBytes2(32);
     uploads.set(token, { secret, until: now + expires, chunks: [] });
     return { token, key: secret.toString("base64") };
   }
@@ -8356,7 +8369,7 @@ function datasetStore(db) {
 
 // src/opencode-run.js
 import { spawn as spawn2 } from "node:child_process";
-import { randomBytes as randomBytes4 } from "node:crypto";
+import { randomBytes as randomBytes3 } from "node:crypto";
 import { once as once2 } from "node:events";
 import { lstat as lstat5, mkdtempDisposable, readFile as readFile5, realpath } from "node:fs/promises";
 import { createServer as createServer2 } from "node:http";
@@ -8588,7 +8601,7 @@ async function runOpenCode({ binary, key, args: args2, cwd, signal, onTool }) {
       signal ??= new AbortController().signal;
       signal.throwIfAborted();
       const home = __using(_stack, await mkdtempDisposable(join9(tmpdir(), "paa-oc-")), true);
-      const token = randomBytes4(32).toString("hex");
+      const token = randomBytes3(32).toString("hex");
       let reached = false;
       let failed2 = false;
       const server = createServer2(async (req, res) => {
@@ -8634,7 +8647,7 @@ async function runOpenCode({ binary, key, args: args2, cwd, signal, onTool }) {
 }
 
 // src/opencode-vault.js
-import { createCipheriv, createDecipheriv as createDecipheriv2, randomBytes as randomBytes5 } from "node:crypto";
+import { createCipheriv, createDecipheriv as createDecipheriv2, randomBytes as randomBytes4 } from "node:crypto";
 import { closeSync, constants as constants2, fstatSync, lstatSync, mkdirSync, openSync, readFileSync as readFileSync2, rmSync, writeFileSync } from "node:fs";
 import { join as join10 } from "node:path";
 var valid = (text2) => /^sk-[A-Za-z0-9_-]{12,256}$/.test(text2);
@@ -8663,8 +8676,8 @@ function challenges() {
       const now = Date.now();
       for (const [token2, item] of pending) if (item.expires <= now) discard(token2);
       if (pending.size >= 8) discard(pending.keys().next().value);
-      const token = randomBytes5(16).toString("hex");
-      const secret = randomBytes5(32);
+      const token = randomBytes4(16).toString("hex");
+      const secret = randomBytes4(32);
       pending.set(token, { secret, expires: now + 10 * 60 * 1e3, revision });
       return { token, key: secret.toString("base64") };
     },
@@ -8718,10 +8731,10 @@ function readKey(db, state, id) {
 }
 function wrap(state, key) {
   mkdirSync(join10(state, ".credentials"), { recursive: true, mode: 448 });
-  const id = randomBytes5(16).toString("hex");
-  const secret = randomBytes5(32);
+  const id = randomBytes4(16).toString("hex");
+  const secret = randomBytes4(32);
   try {
-    const iv = randomBytes5(12);
+    const iv = randomBytes4(12);
     const cipher = createCipheriv("aes-256-gcm", secret, iv);
     cipher.setAAD(Buffer.from(`paa:deepseek:${id}`));
     const sealed = Buffer.concat([iv, cipher.update(key, "utf8"), cipher.final(), cipher.getAuthTag()]);
@@ -9957,7 +9970,7 @@ var bridge_default = {
   "AGH \u540E\u53F0\u6A21\u578B\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5\u5E95\u5EA7\u7248\u672C\u3001\u63D2\u4EF6\u4FE1\u4EFB\u548C\u6A21\u578B\u8D26\u6237\u3002": "AGH background model unavailable. Check the AGH version, plugin trust settings and model account.",
   "\u65E0\u6548\u7684\u6A21\u578B\u4EFB\u52A1\u3002": "Invalid model task.",
   "\u6A21\u578B\u6216\u670D\u52A1\u5668\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u672C\u8F6E\u5DF2\u505C\u6B62\u3002": "Model or server settings changed. This round stopped.",
-  "\u6A21\u578B\u672A\u6B63\u786E\u8FD4\u56DE\u6D4B\u8BD5\u6821\u9A8C\u7801\uFF0C\u672A\u4FDD\u5B58\u914D\u7F6E\u3002": "The model did not return the correct test code. Settings were not saved.",
+  "\u6A21\u578B\u5DF2\u54CD\u5E94\uFF0C\u4F46\u56DE\u590D\u4E0E\u672C\u6B21\u6D4B\u8BD5\u7801\u4E0D\u5339\u914D\u3002\u672A\u4FDD\u5B58\u914D\u7F6E\uFF0C\u8BF7\u91CD\u65B0\u6D4B\u8BD5\u6216\u66F4\u6362\u6A21\u578B\u3002": "The model responded, but the reply did not match this test code. Settings were not saved. Test again or choose a different model.",
   // OpenCode and DeepSeek
   "\u8BF7\u586B\u5199\u6709\u6548\u7684 DeepSeek API Key\uFF08\u4EE5 sk- \u5F00\u5934\uFF09\u3002": "Enter a valid DeepSeek API key starting with sk-.",
   "\u8BF7\u901A\u8FC7 HTTPS \u6216 localhost \u8BBF\u95EE AGH \u540E\u518D\u63D0\u4EA4\u5BC6\u94A5\u3002": "Access AGH over HTTPS or localhost before submitting the key.",

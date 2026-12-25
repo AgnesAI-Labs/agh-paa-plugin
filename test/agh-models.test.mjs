@@ -17,6 +17,7 @@ const ok = text => ({ status: 'ok', finishReason: 'stop', text })
 const unsent = { status: 'failed', reason: 'adapter-error', dispatch: 'not-sent', code: 'TRANSPORT',
   retryable: true, replayed: false }
 const drain = () => new Promise(resolve => setImmediate(resolve))
+const probeCode = call => call.messages[0].content[0].text.split('\n').at(-1)
 
 function native(t, invoke, list = async () => [account]) {
   let shutdown
@@ -32,7 +33,7 @@ test('native catalog refresh never exposes credentials or silently follows a cha
   const calls = []
   const models = native(t, async call => {
     calls.push(call)
-    return ok(call.messages[0].content[0].text)
+    return ok(probeCode(call))
   }, async () => entries)
   assert.deepEqual(await models.list(t.signal), [account])
   const probe = () => models.invoke(target, { kind: 'probe' }, t.signal)
@@ -41,8 +42,8 @@ test('native catalog refresh never exposes credentials or silently follows a cha
   entries = [next, { ...account, default: false }]
   assert.equal((await probe()).default, undefined)
   assert.deepEqual(calls.map(x => x.target), [target, target])
-  const nonces = calls.map(c => c.messages[0].content[0].text)
-  assert.match(nonces[0], /^[a-f0-9]{32}$/)
+  const nonces = calls.map(probeCode)
+  assert.match(nonces[0], /^PAA-\d{9}$/)
   assert.notEqual(nonces[0], nonces[1])
   assert.ok(!JSON.stringify(calls).includes('secret'))
   entries = [next, { ...account, unavailable: 'no-credential' }]
@@ -52,10 +53,35 @@ test('native catalog refresh never exposes credentials or silently follows a cha
   assert.equal(calls.length, 2)
 })
 
+test('probe accepts standalone formatted echoes but not refusals, other codes or incomplete output', async t => {
+  const replies = [
+    code => ok(`  "${code}"\n`), code => ok(`“${code}”`), code => ok(`'${code}'`),
+    code => ok(`校验码：\`${code}\``), code => ok(`Code: **${code}**`),
+    code => ok(`\`\`\`text\r\n${code}\r\n\`\`\``), code => ok(`\`\`\`\n${code}\n\`\`\``),
+  ]
+  const invalid = [
+    code => ok(`无法处理 ${code}`), code => ok(`${code}0`), code => ok(code.slice(0, -1)),
+    code => ok(code.replace(/\d/, '0')), code => ok(`${code}\n${code}`),
+    code => ok(`\`\`\`\n${code}\nnot verified\n\`\`\``),
+  ]
+  for (const [answer, failure] of [
+    ...replies.map(reply => [reply, null]), ...invalid.map(reply => [reply, /不匹配/]),
+    [code => ({ ...ok(code), finishReason: 'length' }), /截断/],
+    [code => ({ ...ok(code), status: 'refused' }), /用量/],
+    [() => ok(''), /完整/],
+  ]) {
+    const invoke = t.mock.fn(async call => answer(probeCode(call)))
+    const pending = native(t, invoke).invoke(target, { kind: 'probe' }, t.signal)
+    if (failure) await assert.rejects(pending, failure)
+    else assert.deepEqual(await pending, account)
+    assert.equal(invoke.mock.callCount(), 1)
+  }
+})
+
 test('probe rejects forged success; review rejects clipped PASS, incomplete calls and unrecorded usage', async t => {
   let reply = ok('PASS')
   const models = native(t, async () => reply)
-  await assert.rejects(models.invoke(target, { kind: 'probe' }, t.signal), /校验码/)
+  await assert.rejects(models.invoke(target, { kind: 'probe' }, t.signal), /不匹配/)
   const ask = () => models.invoke(target, review, t.signal)
   assert.equal(await ask(), 'PASS')
   for (const [fields, error] of [

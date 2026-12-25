@@ -30,17 +30,17 @@ AGH PAA 是 [Agnes Harness（AGH）](https://github.com/AgnesAI-Labs/agnes-harne
 **Git 安装**（需要 Git）。在 AGH 主机上执行：
 
 ```sh
-agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.23.0'
+agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.23.1'
 ```
 
 首次调用本地引擎时，插件只下载 AGH 主机对应的 [Python 3.12 运行时](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/tag/runtime-v1)，工作台显示进度。插件按[内置清单](./runtime-lock.json)核对大小和 SHA-256 后再解压，使用前还会校验解释器。缓存位于 `AGH_HOME/data/paa/python/`（Windows 为 `py/`），升级插件时只要运行时摘要不变就可复用。这个过程不会在 GPU 服务器上安装 Python。
 
 下载失败时，请检查 AGH 主机能否通过 HTTPS 访问 `github.com`、`release-assets.githubusercontent.com` 和 `objects.githubusercontent.com`，然后刷新对应页面重试。只有查询会自动继续。如果提交操作因运行时尚未就绪而被拦截，请等待准备完成后重新提交。
 
-**离线安装**。下载[完整插件包](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.23.0/agh-paa-plugin-0.23.0.tgz)，按同一发布页的 `SHA256SUMS` 核对文件摘要，传到 AGH 主机。在 **插件 → 添加插件 → 本地路径** 选择该文件，或执行：
+**离线安装**。下载[完整插件包](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.23.1/agh-paa-plugin-0.23.1.tgz)，按同一发布页的 `SHA256SUMS` 核对文件摘要，传到 AGH 主机。在 **插件 → 添加插件 → 本地路径** 选择该文件，或执行：
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.23.0.tgz
+agh plugins add ./agh-paa-plugin-0.23.1.tgz
 ```
 
 完整包内置三个平台的运行时。GitHub 自动生成的源码压缩包和单独的运行时压缩包都不是离线插件包。SSH、模型调用以及可选的 OpenCode 安装仍需访问各自的服务。

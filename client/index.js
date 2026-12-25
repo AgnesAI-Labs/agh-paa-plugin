@@ -1440,7 +1440,7 @@ var bridge_default = {
   "AGH \u540E\u53F0\u6A21\u578B\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5\u5E95\u5EA7\u7248\u672C\u3001\u63D2\u4EF6\u4FE1\u4EFB\u548C\u6A21\u578B\u8D26\u6237\u3002": "AGH background model unavailable. Check the AGH version, plugin trust settings and model account.",
   "\u65E0\u6548\u7684\u6A21\u578B\u4EFB\u52A1\u3002": "Invalid model task.",
   "\u6A21\u578B\u6216\u670D\u52A1\u5668\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u672C\u8F6E\u5DF2\u505C\u6B62\u3002": "Model or server settings changed. This round stopped.",
-  "\u6A21\u578B\u672A\u6B63\u786E\u8FD4\u56DE\u6D4B\u8BD5\u6821\u9A8C\u7801\uFF0C\u672A\u4FDD\u5B58\u914D\u7F6E\u3002": "The model did not return the correct test code. Settings were not saved.",
+  "\u6A21\u578B\u5DF2\u54CD\u5E94\uFF0C\u4F46\u56DE\u590D\u4E0E\u672C\u6B21\u6D4B\u8BD5\u7801\u4E0D\u5339\u914D\u3002\u672A\u4FDD\u5B58\u914D\u7F6E\uFF0C\u8BF7\u91CD\u65B0\u6D4B\u8BD5\u6216\u66F4\u6362\u6A21\u578B\u3002": "The model responded, but the reply did not match this test code. Settings were not saved. Test again or choose a different model.",
   // OpenCode and DeepSeek
   "\u8BF7\u586B\u5199\u6709\u6548\u7684 DeepSeek API Key\uFF08\u4EE5 sk- \u5F00\u5934\uFF09\u3002": "Enter a valid DeepSeek API key starting with sk-.",
   "\u8BF7\u901A\u8FC7 HTTPS \u6216 localhost \u8BBF\u95EE AGH \u540E\u518D\u63D0\u4EA4\u5BC6\u94A5\u3002": "Access AGH over HTTPS or localhost before submitting the key.",
