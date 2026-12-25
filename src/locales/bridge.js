@@ -166,6 +166,12 @@ export default {
   '自动复核会将实测摘要、候选材料发给 DeepSeek；本机 Linux 开发还可能发送相关代码。': 'Automatic reviews send measurement summaries and candidate materials to DeepSeek. Local Linux development may also send relevant code.',
 
   // Service and session errors
+  'Python 运行时校验失败，未启动引擎。请重新下载或使用可信的完整离线安装包。': 'Python runtime verification failed. The engine did not start. Download again or use a trusted full offline package.',
+  'Python 运行时下载失败。请检查 AGH 主机能否访问 GitHub Releases，刷新重试或安装完整离线包。': 'Python runtime download failed. Check access to GitHub Releases from the AGH host. Refresh to retry or install the full offline package.',
+  'Python 运行时安装失败，请检查 AGH 数据目录权限、磁盘空间和解压工具。': 'Python runtime installation failed. Check AGH data directory permissions, free disk space and the archive extraction tool.',
+  '本机 Python 运行时缓存异常，已停止启动。请管理员检查 AGH 数据目录中的运行时缓存。': 'Startup blocked. Ask an administrator to check the Python runtime cache in the AGH data directory.',
+  '运行时准备记录已失效，请刷新重试。': 'The runtime preparation status has expired. Refresh to retry.',
+  '正在准备本机 Python 运行时，本次操作未执行。请等待安装完成后重新提交。': 'Preparing the local Python runtime. No action was performed. Submit again after installation finishes.',
   '内置 PAA 支持 Windows x64、Apple 芯片 Mac 和 Linux x86-64（glibc）。': 'Bundled PAA supports Windows x64, Macs with Apple silicon and Linux x86-64 (glibc).',
   '内置 PAA 启动失败，请检查插件安装包、AGH 数据目录权限及剩余空间。': 'Bundled PAA failed to start. Check the plugin package, AGH data directory permissions and available disk space.',
   '内置 PAA 连接中断，请刷新重试。': 'Lost connection to bundled PAA. Refresh and try again.',

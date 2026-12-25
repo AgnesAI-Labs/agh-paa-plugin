@@ -1,8 +1,9 @@
 /.tools/
 /.venv/
 /node_modules/
-/dist/
-/client/index.js
+/dist/*
+!/dist/index.js
+!/dist/engine.tar.gz
 /*.tgz
 .env*
 .DS_Store

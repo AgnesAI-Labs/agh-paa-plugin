@@ -173,6 +173,18 @@ button:enabled:active { filter: brightness(.94); }
   margin: 12px var(--gutter) 0;
   box-shadow: var(--shadow);
 }
+#runtime-progress {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 9px var(--gutter);
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+#runtime-progress progress { flex: 1; min-width: 110px; height: 8px; accent-color: var(--accent); }
 .work-page, .layout {
   --gap: clamp(14px, 1.6cqi, 20px);
   --space: clamp(15px, 1.9cqi, 24px);

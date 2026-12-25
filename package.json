@@ -1,16 +1,19 @@
 {
   "name": "@agh/paa-plugin",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "engines": { "node": ">=24.10" },
+  "engines": { "node": ">=24.10", "agh": ">=0.1.0 <0.2.0" },
   "packageManager": "pnpm@10.34.5",
   "exports": { ".": "./dist/index.js", "./package.json": "./package.json" },
   "files": ["dist/index.js", "dist/engine.tar.gz", "dist/darwin-arm64.tar.gz", "dist/linux-x64.tar.gz", "dist/win32-x64.tar.gz", "client/index.js", "client/agnes.client.json", "assets/gsm8k/full-tasks.json", "assets/gsm8k/plan.json", "assets/gsm8k/LICENSE"],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test test/bridge.test.mjs test/opencode*.test.mjs test/agh*.test.mjs && node scripts/test-python.mjs",
+    "build:market": "node scripts/build.mjs --market",
+    "prepack": "node scripts/check-pack.mjs",
+    "test:runtime": "node --test test/runtime.test.mjs",
+    "test": "node --test test/runtime.test.mjs test/bridge.test.mjs test/opencode*.test.mjs test/agh*.test.mjs && node scripts/test-python.mjs",
     "test:e2e": "node --test test/*.e2e.test.mjs",
     "check:activation": "node --import tsx scripts/check-activation.mjs"
   },
@@ -31,7 +34,7 @@
           "healthPath": "/health", "listeners": [], "startupTimeoutMs": 30000, "shutdownTimeoutMs": 5000,
           "apiVersion": "1.0.0", "requires": []
         }],
-        "network": ["127.0.0.1", "registry.npmjs.org", "api.deepseek.com"],
+        "network": ["127.0.0.1", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "registry.npmjs.org", "api.deepseek.com"],
         "exec": ["tar", "python3.12", "git", "ssh", "node", "opencode", "tar.exe", "python.exe", "ssh.exe", "node.exe", "opencode.exe"],
         "filesystem": { "read": ["data/paa/*"], "write": ["data/paa/*"] },
         "services": [
@@ -118,11 +121,11 @@
     "metadata": {
       "displayName": "AGH PAA",
       "summary": "SGLang inference optimization workbench for PAA.",
-      "description": "Includes PAA, GSM8K-1319, an offline public reference catalog and Python 3.12 for Windows x64, Apple Silicon and Linux x86-64 (glibc). Tune SGLang on Linux GPUs over OpenSSH. Select an AGH model for background review and patch drafts without opening a conversation, or use OpenCode with your DeepSeek API key.",
+      "description": "Run PAA on SGLang over SSH with GSM8K-1319 and an offline reference catalog. Git installs download a verified Python runtime on first use for Apple silicon Macs, Linux x64 or Windows x64. The full offline package includes all three. Use an AGH model or your own DeepSeek key with OpenCode.",
       "locales": { "zh-CN": {
         "displayName": "AGH 推理优化",
         "summary": "SGLang 推理优化实验工作台。",
-        "description": "内置 PAA、GSM8K-1319、离线公开经验和 Python 3.12，支持 Windows x64、Apple 芯片 Mac 和 Linux x86-64（glibc）。通过 OpenSSH 连接 Linux GPU 服务器调优 SGLang。Windows 需启用 OpenSSH 客户端。可直接选择 AGH 模型在后台复核证据和生成补丁，无需打开会话；也可选用 OpenCode 和自己的 DeepSeek API Key。"
+        "description": "通过 SSH 在 Linux GPU 服务器上调优 SGLang，内置 PAA、GSM8K-1319 和离线公开经验。Git 安装首次使用时按 AGH 主机平台下载并校验 Python 运行时，完整离线包已包含 Apple 芯片 Mac、Linux x64 和 Windows x64 三个平台的运行时。可使用 AGH 模型或配置 DeepSeek 密钥使用 OpenCode。"
       } }
     },
     "provides": ["ui", "service"],

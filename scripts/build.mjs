@@ -2,6 +2,11 @@ import { build } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 import { images } from './images.mjs'
 
+const args = process.argv.slice(2)
+if (args.length && (args.length !== 1 || args[0] !== '--market')) {
+  throw Error('Usage: node scripts/build.mjs [--market]')
+}
+
 const common = {
   absWorkingDir: fileURLToPath(new URL('../', import.meta.url)),
   bundle: true,
@@ -9,7 +14,7 @@ const common = {
   legalComments: 'eof',
 }
 const [{ manifest, catalog }, bridge] = await Promise.all([
-  images(),
+  images({ market: args[0] === '--market' }),
   build({ ...common, entryPoints: ['src/opencode-worker.js'], write: false, platform: 'node', target: 'node24' }),
 ])
 await Promise.all([

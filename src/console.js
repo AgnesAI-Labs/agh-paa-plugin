@@ -1,5 +1,5 @@
 import { formatDate, raw, translate } from "./i18n.js";
-import { savePatch, showReport } from "./transport.js";
+import { read, savePatch, showReport } from "./transport.js";
 import { preflightPath } from "./model.js";
 import { directoryDetails, modelPicker, supportsRunModel } from "./resources.js";
 import { mountExperimentEntry } from "./experiment-entry.js";
@@ -83,6 +83,7 @@ function showEntry() {
   renderEntry(archive);
 }
 let progressTimer, watcher = 0, fresh = false, syncing = false, lastSync = "", pendingList;
+let runtimeFailed = false;
 let stages = [], deleting = false, progressError = "", reportError = "";
 const renderCaptures = mountCaptureHistory($("stage-captures"));
 const automation = mountAutomation($, {...context, request}, post, id => {
@@ -182,14 +183,14 @@ function endpoint(runId, suffix = "") {
   return api + "/" + encodeURIComponent(runId) + suffix;
 }
 
-async function request(path, options) {
+async function request(path, options, query) {
   signal.throwIfAborted();
   if (archive && (path.startsWith(api) || path.startsWith("/agent/"))) {
     if (options) throw Error("历史版本只读。");
     path = `/history/${archive}${path}`;
   }
   try {
-    const result = await send(path, options);
+    const result = await send(path, options, query);
     signal.throwIfAborted();
     return result;
   } catch (error) {
@@ -198,12 +199,15 @@ async function request(path, options) {
   }
 }
 
-// Bound only snapshot reads, never operations that may have run on the server.
-// Match the AGH query deadline even when its browser transport stops responding.
-async function snapshot(path) {
+function snapshot(path) {
+  return request(path, undefined, readSnapshot);
+}
+
+// Bound each AGH query, not the time spent waiting for a runtime installation.
+async function readSnapshot(services, path, revision) {
   let timer;
   try {
-    return await Promise.race([request(path), new Promise((_, reject) => {
+    return await Promise.race([read(services, path, revision), new Promise((_, reject) => {
       timer = setTimeout(() => reject(Error("读取超时")), 30000);
     })]);
   } finally {
@@ -849,7 +853,7 @@ async function loadList(preferredId, current) {
       linked = checkRun(await snapshot(endpoint(id)), id);
       runs.push(linked);
     } catch (error) {
-      if (error.status !== 404 || preferredId) throw error;
+      if (error.runtimeError || error.status !== 404 || preferredId) throw error;
     }
     if (!current()) return;
   }
@@ -873,6 +877,7 @@ async function sync({list = false, preferredId, checkTarget, force = false} = {}
   const version = watcher;
   const current = () => !signal.aborted && isVisible() && watcher === version;
   syncing = true;
+  runtimeFailed = false;
   pendingList = list ? {list, preferredId, checkTarget} : undefined;
   let delay = 3000;
   if (force || list) syncStatus("正在同步");
@@ -906,7 +911,8 @@ async function sync({list = false, preferredId, checkTarget, force = false} = {}
         if (report?.read_error || report?.run_id !== id || !report.evidence) throw Error("报告与实验不符。");
         reportError = "";
         renderReport(report, state.run);
-      } catch {
+      } catch (error) {
+        if (error.runtimeError) throw error;
         if (!current()) return;
         reportError = "报告读取失败，正在重试。";
         renderReport(state.report, state.run);
@@ -917,19 +923,21 @@ async function sync({list = false, preferredId, checkTarget, force = false} = {}
   } catch (error) {
     if (!current()) return;
     delay = 4000;
-    if (error.status === 404 && !pendingList) pendingList = {list: true};
-    progressError = "暂时无法同步，正在重试。";
+    runtimeFailed = Boolean(error.runtimeError);
+    if (!runtimeFailed && error.status === 404 && !pendingList) pendingList = {list: true};
+    progressError = runtimeFailed ? error.message : "暂时无法同步，正在重试。";
     fresh = false;
-    syncStatus("重新连接中", true);
+    syncStatus(runtimeFailed ? "读取失败" : "重新连接中", true);
     if (state.run) renderRun(state.run);
     else {
-      $("runs-empty").textContent = "任务列表读取失败，正在重试。";
+      $("runs-empty").textContent = runtimeFailed ? error.message : "任务列表读取失败，正在重试。";
       canvas?.render({run: null, archive, problem: progressError});
+      if (runtimeFailed) $("placeholder").querySelector("p").textContent = error.message;
     }
   } finally {
     if (current()) {
       syncing = false;
-      if (!document.hidden && (state.id || pendingList) && (!archive || progressError || reportError)) {
+      if (!runtimeFailed && !document.hidden && (state.id || pendingList) && (!archive || progressError || reportError)) {
         progressTimer = setTimeout(() => sync(pendingList), delay);
       }
     }
@@ -1313,7 +1321,7 @@ function show(link) {
   void refresh(link?.id);
 }
 function wake() {
-  if (document.hidden || !isVisible() || syncing || signal.aborted) return;
+  if (document.hidden || !isVisible() || syncing || runtimeFailed || signal.aborted) return;
   if (state.id || pendingList) void sync(pendingList || {force: true});
 }
 document.addEventListener("visibilitychange", () => {

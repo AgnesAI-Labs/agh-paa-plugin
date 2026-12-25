@@ -8,7 +8,7 @@ const hash = /^[a-f0-9]{64}$/
 const reason = '与当前执行环境不共用已验证的 S0 和实验目录。仅可查看记录和下载已有交付物。'
 
 // The browser can select an opaque release, never a local database or an SSH path.
-export function archives(root, owner, optionsFor) {
+export function archives(owner, optionsFor) {
   let catalog, reader
 
   async function discover(config, signal) {
@@ -60,7 +60,7 @@ export function archives(root, owner, optionsFor) {
       const old = reader
       const options = optionsFor(target)
       options.env.PAA_DRIVER = options.env.PAA_SITE_CONFIG = ''
-      reader = { key, runtime: createRuntime({ root, ...options, archive: true }), users: 0 }
+      reader = { key, runtime: createRuntime({ ...options, archive: true }), users: 0 }
       if (old && !old.users) void old.runtime.close()
     }
     const lease = reader

@@ -1,9 +1,11 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
 import { createReadStream, existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { downloadRuntime, RuntimeIntegrityError, verifyArchive } from '../src/runtime-download.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const python = '3.12.16'
@@ -19,11 +21,63 @@ const targets = {
   },
 }
 const dist = join(root, 'dist')
-const tools = join(root, '.tools')
-const uv = existsSync(join(tools, 'bin/uv')) ? join(tools, 'bin/uv') : 'uv'
-const lock = join(root, 'scripts/requirements.lock')
+const lockPath = join(root, 'runtime-lock.json')
+const digestPattern = /^[a-f0-9]{64}$/
 
-const runtimeArchive = join(root, 'scripts/runtime.py')
+function releaseNumber(version) {
+  const match = typeof version === 'string' && /^runtime-v([1-9]\d*)$/.exec(version)
+  if (!match || !Number.isSafeInteger(Number(match[1]))) throw Error('Expected runtime-vN with a positive integer N')
+  return Number(match[1])
+}
+
+export async function runtimeImages() {
+  const lock = JSON.parse(await readFile(lockPath, 'utf8'))
+  releaseNumber(lock.version)
+  if (lock.python !== python || Object.keys(lock.images).length !== Object.keys(targets).length) {
+    throw Error('Unexpected Python version or platform list in runtime-lock.json')
+  }
+  const images = {}
+  for (const [name, target] of Object.entries(targets)) {
+    const image = lock.images[name]
+    if (image?.file !== `${name}.tar.gz` || image.executable !== target.executable ||
+        !Number.isSafeInteger(image.bytes) || image.bytes <= 0 ||
+        typeof image.sha256 !== 'string' || !digestPattern.test(image.sha256) ||
+        typeof image.executableSha256 !== 'string' || !digestPattern.test(image.executableSha256)) {
+      throw Error(`Invalid ${name} pin in runtime-lock.json`)
+    }
+    images[name] = { ...image, version: lock.version }
+  }
+  return images
+}
+
+async function digest(stream) {
+  const hash = createHash('sha256')
+  let bytes = 0
+  for await (const chunk of stream) {
+    bytes += chunk.length
+    hash.update(chunk)
+  }
+  return { bytes, sha256: hash.digest('hex') }
+}
+
+async function checksums(stage, images) {
+  const lines = Object.values(images).map(({ sha256, file }) => `${sha256}  ${file}\n`)
+  await writeFile(join(stage, 'SHA256SUMS'), lines.join(''))
+  await rename(join(stage, 'SHA256SUMS'), join(dist, 'SHA256SUMS'))
+}
+
+async function provision(stage, image) {
+  const path = join(dist, image.file)
+  try {
+    await verifyArchive(path, image)
+    return
+  } catch (error) {
+    if (error.code !== 'ENOENT' && !(error instanceof RuntimeIntegrityError)) throw error
+  }
+  const temp = join(stage, image.file)
+  await downloadRuntime(image, temp, AbortSignal.timeout(10 * 60_000))
+  await rename(temp, path)
+}
 
 // Derive the read-only UI projection from the exact bytes shipped to the GPU host.
 function publicCatalog() {
@@ -40,7 +94,32 @@ function publicCatalog() {
   return { source, license: 'CC0-1.0', items }
 }
 
-async function interpreter(stage, path, { build, platform, site, files }) {
+export async function images({ market }) {
+  const runtimes = await runtimeImages()
+  await mkdir(dist, { recursive: true })
+  const stage = await mkdtemp(join(dist, '.build-'))
+  try {
+    const file = 'engine.tar.gz'
+    const path = join(stage, file)
+    execFileSync('python3', ['-I', '-B', join(root, 'scripts/engine.py'), path], { stdio: 'inherit' })
+    const { sha256 } = await digest(createReadStream(path))
+    await rename(path, join(dist, file))
+    if (!market) {
+      for (const image of Object.values(runtimes)) await provision(stage, image)
+      await checksums(stage, runtimes)
+    }
+    return { manifest: { engine: { file, sha256 }, ...runtimes }, catalog: publicCatalog() }
+  } finally {
+    await rm(stage, { recursive: true, force: true })
+  }
+}
+
+// Only a new release may invoke uv: rebuilding a published archive can change its bytes.
+function interpreter(stage, path, { build, platform, site, files }) {
+  const tools = join(root, '.tools')
+  const uv = existsSync(join(tools, 'bin/uv')) ? join(tools, 'bin/uv') : 'uv'
+  const lock = join(root, 'scripts/requirements.lock')
+  const runtimeArchive = join(root, 'scripts/runtime.py')
   const spec = `cpython-${python}-${build}`
   const installs = join(tools, 'cpython')
   const prefix = join(installs, spec)
@@ -52,34 +131,44 @@ async function interpreter(stage, path, { build, platform, site, files }) {
   execFileSync('python3', ['-I', '-B', runtimeArchive, path, prefix, deps, site, ...files], { stdio: 'inherit' })
 }
 
-export async function images() {
+async function executableDigest(path, executable) {
+  const tar = spawn('tar', ['-xOzf', path, executable], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const [[code], result] = await Promise.all([once(tar, 'close'), digest(tar.stdout)])
+  if (code !== 0 || !result.bytes) throw Error(`Unable to read ${executable} from ${path}`)
+  return result.sha256
+}
+
+async function release(version) {
+  const number = releaseNumber(version)
   await mkdir(dist, { recursive: true })
-  const stage = await mkdtemp(join(dist, '.build-'))
+  // Reserve the staging directory exclusively so two maintainers cannot refresh the same pins.
+  const stage = join(dist, '.runtime-release')
+  await mkdir(stage)
   try {
-    const inputs = createHash('sha256').update(await readFile(import.meta.filename))
-      .update(await readFile(runtimeArchive)).update(await readFile(lock)).digest('hex')
-    const manifest = {}
-    // Always validate the vendored files. Only the Python runtimes use the toolchain cache.
-    const engine = join(stage, 'engine.tar.gz')
-    execFileSync('python3', ['-I', '-B', join(root, 'scripts/engine.py'), engine], { stdio: 'inherit' })
-    await rename(engine, join(dist, 'engine.tar.gz'))
-    for (const name of ['engine', ...Object.keys(targets)]) {
+    const current = JSON.parse(await readFile(lockPath, 'utf8'))
+    if (number <= releaseNumber(current.version)) throw Error(`Choose a runtime version newer than ${current.version}`)
+    const images = {}
+    for (const [name, target] of Object.entries(targets)) {
       const file = `${name}.tar.gz`
-      const path = join(dist, file)
-      const stamp = join(dist, `${name}.build`)
-      if (targets[name] && (!existsSync(path) || !existsSync(stamp) || await readFile(stamp, 'utf8') !== inputs)) {
-        const temp = join(stage, file)
-        await interpreter(stage, temp, targets[name])
-        await rename(temp, path)
-        await writeFile(stamp, inputs)
-      }
-      const digest = createHash('sha256')
-      for await (const chunk of createReadStream(path)) digest.update(chunk)
-      manifest[name] = { file, sha256: digest.digest('hex') }
-      if (targets[name]) manifest[name].executable = targets[name].executable
+      const path = join(stage, file)
+      interpreter(stage, path, target)
+      const { executable } = target
+      images[name] = { file, ...await digest(createReadStream(path)), executable,
+        executableSha256: await executableDigest(path, executable) }
     }
-    return { manifest, catalog: publicCatalog() }
+    const next = join(stage, 'runtime-lock.json')
+    await writeFile(next, JSON.stringify({ version, python, images }, null, 2) + '\n')
+    for (const { file } of Object.values(images)) await rename(join(stage, file), join(dist, file))
+    await checksums(stage, images)
+    await rename(next, lockPath)
   } finally {
     await rm(stage, { recursive: true, force: true })
   }
+}
+
+if (import.meta.main) {
+  if (process.argv.length !== 4 || process.argv[2] !== '--release') {
+    throw Error('Usage: node scripts/images.mjs --release runtime-vN')
+  }
+  await release(process.argv[3])
 }

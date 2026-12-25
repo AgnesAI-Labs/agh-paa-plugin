@@ -6,7 +6,8 @@ import { delimiter, isAbsolute, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { diagnose } from './diagnostics.js'
 import { validDrivePath, validKeyPath, validPosixPath as validPath } from './local-path.js'
-import { createRuntime, storedBusy } from './runtime.js'
+import { createRuntime, hostPython, storedBusy } from './runtime.js'
+import { RuntimeResponse } from './python-runtime.js'
 import { SetupError, SSHError } from './tools.js'
 import { acquireAccess, connectionActions, connectionState } from './connection.js'
 import { managedSite } from './managed.js'
@@ -202,7 +203,7 @@ function profileState(root, profile, actor) {
 // settings page or a delayed approval from overwriting a newer selection.
 export function createSession(actor, models) {
   let profile, root, state, db, datasets, ai, runtime, revision, site, switching = false, writing = 0, closed = false
-  let history
+  let history, interpreter
   let reviewJob, agents, observation
   function settings(profileId) {
     if (closed || !profileId || (profile && profile !== profileId)) throw Error('PAA_PROFILE_MISMATCH')
@@ -224,7 +225,8 @@ export function createSession(actor, models) {
       agents = agentSelection(db, actor, models, Boolean(ai.id()))
       const owner = db.prepare('SELECT owner FROM workspace WHERE id=1').get().owner
       site = managedSite(owner, datasets)
-      history = archives(root, owner, target => engineOptions(state, target))
+      interpreter = hostPython(root)
+      history = archives(owner, target => ({ ...engineOptions(state, target), interpreter }))
     }
     const row = db.prepare('SELECT version, config FROM server WHERE id=1').get()
     const stored = row.config && JSON.parse(row.config)
@@ -305,15 +307,16 @@ export function createSession(actor, models) {
     const { data: saved } = await view(settings(profile))
     return { status: 200, data: { settings: saved, tested } }
   }
-  async function idle(config, signal) {
+  async function idle(config, signal, query = false) {
     // Check the persisted task DB too: a freshly loaded generation may not have
     // started its own API while a driver is still running in the old generation.
     try {
-      if (runtime && await runtime.busy(signal)) return false
+      if (runtime && await runtime.busy(signal, query)) return false
       if ((!runtime || revision !== config.revision) && config.remote && !config.paused &&
-          await storedBusy(root, siteState(state, config), signal)) return false
+          await storedBusy(interpreter, siteState(state, config), signal, query)) return false
     } catch (error) {
       signal.throwIfAborted()
+      if (error instanceof RuntimeResponse) throw error
       throw new SetupError('无法核实本地实验任务是否结束，未切换服务器。', { cause: error })
     }
     return config.paused || !config.managed || !await site.busy(config, signal)
@@ -400,6 +403,7 @@ export function createSession(actor, models) {
       const { path, body } = input
       const config = settings(c.scope.profileId)
       if (path.startsWith('/ai/status/')) return reviewStatus(path.slice('/ai/status/'.length))
+      if (path.startsWith('/runtime/status/')) return interpreter.status(path.slice('/runtime/status/'.length))
       if (input.revision && config.revision !== input.revision) return conflict()
       if (switching) return fail(409, '正在切换服务器，请稍后重试。')
       if (path === '/settings') return view(config)
@@ -452,7 +456,7 @@ export function createSession(actor, models) {
   async function online(config, input, c, send) {
       const { path, method = 'GET', body } = input
       if (path === '/upgrade/status') {
-        return { status: 200, data: { busy: Boolean(writing) || !await idle(config, c.signal) } }
+        return { status: 200, data: { busy: Boolean(writing) || !await idle(config, c.signal, true) } }
       }
       if (path === '/history' || path.startsWith('/history/')) return history.read(config, input, c, send)
       // Before a new installation has verified the sealed site, even opening
@@ -529,7 +533,7 @@ export function createSession(actor, models) {
         const options = engineOptions(state, config)
         // Never delegate a missing AGH account to an unrelated OpenCode found on PATH.
         if (agent.engine === 'agh' && !managed) options.env.PAA_AUTO_DEVELOP = '0'
-        runtime = createRuntime({ root, ...options, review: id ? { state, id } : null, managed })
+        runtime = createRuntime({ interpreter, ...options, review: id ? { state, id } : null, managed })
       }
       if (method !== 'GET') writing++
       try {
@@ -549,6 +553,7 @@ export function createSession(actor, models) {
       try {
         return await dispatch(input, c, send)
       } catch (error) {
+        if (error instanceof RuntimeResponse) return error.output
         if (error instanceof SetupError || error instanceof ModelError) return fail(422, error.message)
         throw error
       }
@@ -559,7 +564,7 @@ export function createSession(actor, models) {
       reviewJob?.controller.abort()
       await reviewJob?.done
       db?.close()
-      await Promise.all([runtime?.close(), history?.close()])
+      await Promise.all([runtime?.close(), history?.close(), interpreter?.close()])
     },
   }
 }

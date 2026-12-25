@@ -18,20 +18,32 @@ AGH PAA 是 [Agnes Harness（AGH）](https://github.com/AgnesAI-Labs/agnes-harne
 
 ## 安装
 
-请使用可信维护者提供的**已构建插件 `.tgz`**，或[自行构建](#从源码构建)。GitHub 源码压缩包已包含引擎源码，但源码包和 Git 仓库地址不能直接用于安装。
+按需下载可选 **Git 安装**；AGH 主机无法访问 GitHub Releases 时，请用**完整离线 `.tgz`**。两种方式都包含 PAA 引擎，无需另起服务，也不用在 AGH 主机上手动安装 Python。
 
 **AGH 主机**是运行 AGH 后台服务的机器，不一定是打开浏览器的电脑。**GPU 服务器**负责运行 SGLang 和执行评测。
 
 | 机器 | SSH 模式要求 |
 | --- | --- |
-| AGH 主机 | AGH Extension API `^5.33.0`（5.x 中的 5.33.0 或更高版本）、Node.js ≥ 24.10 和 OpenSSH 客户端。随包运行时支持 Apple 芯片的 macOS、使用 glibc 的 Linux x64、Windows x64。 |
+| AGH 主机 | AGH Extension API `^5.33.0`（5.x 中的 5.33.0 或更高版本）、Node.js ≥ 24.10、`tar` 和 OpenSSH 客户端。支持 Apple 芯片的 macOS、使用 glibc 的 Linux x64、Windows x64。 |
 | GPU 服务器 | Linux、Git、非交互式 SSH 可直接调用的 `python3` **3.12**、`nvidia-smi`、空闲 NVIDIA GPU、CUDA 版 PyTorch、兼容的 SGLang，以及含 `config.json` 和 `safetensors` 权重的本地模型目录。 |
 
-在 **插件 → 添加插件 → 本地路径** 选择 AGH 主机上的 `.tgz`。也可以在 AGH 主机上执行以下命令，将示例文件名替换为实际包名：
+**Git 安装**（需要 Git）。在 AGH 主机上执行：
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.22.0.tgz
+agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.23.0'
 ```
+
+首次调用本地引擎时，插件只下载 AGH 主机对应的 [Python 3.12 运行时](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/tag/runtime-v1)，工作台显示进度。插件按[内置清单](./runtime-lock.json)核对大小和 SHA-256 后再解压，使用前还会校验解释器。缓存位于 `AGH_HOME/data/paa/python/`（Windows 为 `py/`），升级插件时只要运行时摘要不变就可复用。这个过程不会在 GPU 服务器上安装 Python。
+
+下载失败时，请检查 AGH 主机能否通过 HTTPS 访问 `github.com`、`release-assets.githubusercontent.com` 和 `objects.githubusercontent.com`，然后刷新对应页面重试。只有查询会自动继续。如果提交操作因运行时尚未就绪而被拦截，请等待准备完成后重新提交。
+
+**离线安装**。下载[完整插件包](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.23.0/agh-paa-plugin-0.23.0.tgz)，按同一发布页的 `SHA256SUMS` 核对文件摘要，传到 AGH 主机。在 **插件 → 添加插件 → 本地路径** 选择该文件，或执行：
+
+```sh
+agh plugins add ./agh-paa-plugin-0.23.0.tgz
+```
+
+完整包内置三个平台的运行时。GitHub 自动生成的源码压缩包和单独的运行时压缩包都不是离线插件包。SSH、模型调用以及可选的 OpenCode 安装仍需访问各自的服务。
 
 核对安装包来源和请求的权限后，再信任并启用插件。工作台和待处理的审批卡片跟随 AGH 切换简体中文和英文，无需刷新，不会清空表单或中断实验。日志、模型名、路径和科研产物按原文展示。
 
@@ -97,7 +109,7 @@ L1 和 L2 **只测吞吐量，不评判回答质量**。上线前请用实际业
 
 仓库已包含 [PAA 引擎源码](./engine/)，基于上游版本 `e7f7504bc054f432584f0eb54d95e84194bc95f3`。不需要同级仓库、子模块、上游 Git 凭据或提交历史。
 
-在 Apple 芯片的 macOS 或 Linux x64 上准备 Node.js ≥ 24.10、Git ≥ 2.29、Python ≥ 3.9（`python3`）、`tar`、`uv`、npm 和 pnpm 10.34.5。在插件仓库根目录运行：
+在 Apple 芯片的 macOS 或 Linux x64 上准备 Node.js ≥ 24.10、Git ≥ 2.29、Python ≥ 3.9（`python3`）、`tar`、npm 和 pnpm 10.34.5。在插件仓库根目录运行：
 
 ```sh
 pnpm install --frozen-lockfile
@@ -106,7 +118,13 @@ pnpm test
 npm pack
 ```
 
-首次构建会下载三种主机平台的 Python 运行时和锁定版本的依赖。`npm pack` 生成 `agh-paa-plugin-<version>.tgz`。
+`pnpm run build` 会下载缺失或与锁定摘要不符的平台包。`npm pack` 核对离线包内容是否完整后生成 `agh-paa-plugin-<version>.tgz`。
+
+通过 Git 分发时，`pnpm run build:market` 只构建 `dist/index.js`、`client/index.js` 和 `dist/engine.tar.gz`。这三项产物随源码提交，三个平台的 Python 压缩包不提交到仓库。
+
+### 发布新版本的主机运行时
+
+仅在维护者变更 Python 或其依赖时需要 `uv`。审查 `scripts/requirements.lock` 中的依赖摘要后，用**新版本号**执行 `node scripts/images.mjs --release runtime-v2`。该命令会更新 `runtime-lock.json` 并在 `dist/` 下生成运行时。验证后先将三个平台的压缩包和 `dist/SHA256SUMS` 上传到同名 GitHub Release，再分发依赖新版运行时的插件。不要覆盖已发布的文件。只更新插件时沿用原运行时版本。
 
 ### 分项验证
 

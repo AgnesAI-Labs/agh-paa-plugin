@@ -1,0 +1,27 @@
+{
+  "version": "runtime-v1",
+  "python": "3.12.16",
+  "images": {
+    "darwin-arm64": {
+      "file": "darwin-arm64.tar.gz",
+      "bytes": 21251247,
+      "sha256": "2212ffd228df4370f124d77df3f088cfebeaabfdd2d97918385de0c8a49edef3",
+      "executable": "bin/python3.12",
+      "executableSha256": "2ad0907eef28bbbd3644a81cb95122e8f75ed7c33b2a8abc953f9480b3d1ef95"
+    },
+    "linux-x64": {
+      "file": "linux-x64.tar.gz",
+      "bytes": 38300081,
+      "sha256": "b2c4c779845728baaa79f4496a7dbcde497c4772017d78c46ed06be9a48e50e8",
+      "executable": "bin/python3.12",
+      "executableSha256": "9a073c8d6862d78257f05069dbc1b426903e394403c0666d28a8ed2a33839976"
+    },
+    "win32-x64": {
+      "file": "win32-x64.tar.gz",
+      "bytes": 18680598,
+      "sha256": "3cc2ed84107b5af1ebd2aef78985270d5ffd4753fe4b24e0a52f8992b7821815",
+      "executable": "python.exe",
+      "executableSha256": "480a41649fc676142204482e0d688ddda9bd68048d7e86b43b9ed7e55127dd54"
+    }
+  }
+}

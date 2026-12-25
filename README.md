@@ -18,20 +18,32 @@ AGH PAA is a plugin for [Agnes Harness (AGH)](https://github.com/AgnesAI-Labs/ag
 
 ## Install
 
-Use a **built `.tgz` plugin package** from a trusted maintainer or [build one from source](#build-from-source). The GitHub source archive and Git URL are not installable plugins.
+Choose **Git** for a smaller installation or the **full `.tgz`** if the AGH host cannot reach GitHub Releases. Both include the PAA engine. Neither requires a separate PAA service or a system Python installation on the AGH host.
 
 The **AGH host** runs the AGH daemon. It may be a different machine from the one running your browser. The **GPU server** runs SGLang and the benchmarks.
 
 | Machine | Requirements for SSH mode |
 | --- | --- |
-| AGH host | AGH Extension API `^5.33.0` (5.33.0 or later in 5.x), Node.js ≥ 24.10 and an OpenSSH client. Bundled runtimes support Apple silicon Macs, Linux x64 with glibc and Windows x64. |
+| AGH host | AGH Extension API `^5.33.0` (5.33.0 or later in 5.x), Node.js ≥ 24.10, `tar` and an OpenSSH client. Supported hosts: Apple silicon Macs, Linux x64 with glibc and Windows x64. |
 | GPU server | Linux, Git, Python 3.12 available as `python3` over non-interactive SSH, `nvidia-smi`, an idle NVIDIA GPU, CUDA-enabled PyTorch, a compatible SGLang installation and local `safetensors` weights with `config.json`. |
 
-In **Plugins → Add plugin → Local path**, select the `.tgz` on the AGH host. Alternatively, run this command on that host, substituting your package filename:
+**Git installation** (requires Git). Run on the AGH host:
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.22.0.tgz
+agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.23.0'
 ```
+
+The first request that needs the local engine downloads only the host's [Python 3.12 runtime](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/tag/runtime-v1). The workbench shows progress. The plugin checks the size and SHA-256 against [pinned values](./runtime-lock.json) before extraction and checks the interpreter before use. The cache under `AGH_HOME/data/paa/python/` (`py/` on Windows) survives plugin upgrades with the same runtime digest. This does not install Python on your GPU server.
+
+If the download fails, check HTTPS access to `github.com`, `release-assets.githubusercontent.com` and `objects.githubusercontent.com`, then refresh the affected view. Only reads resume automatically. If a submission was blocked during setup, submit it again after setup completes.
+
+**Offline installation**. Download [the full plugin package](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.23.0/agh-paa-plugin-0.23.0.tgz) and compare its SHA-256 with `SHA256SUMS` on the same release. Transfer it to the AGH host. Select it in **Plugins → Add plugin → Local path** or run:
+
+```sh
+agh plugins add ./agh-paa-plugin-0.23.0.tgz
+```
+
+The full package includes all three host runtimes. GitHub's automatic source archives and the individual runtime archives are not offline plugin packages. SSH, model calls and optional OpenCode installation still require access to their respective endpoints.
 
 Review the package source and requested permissions before trusting and enabling the plugin. The workbench and approval cards follow the AGH language setting. Switching languages preserves drafts and running experiments. Logs, model names, paths and research artifacts stay in their original language.
 
@@ -97,7 +109,7 @@ Use L3 to investigate a performance bottleneck and validate a patch. L3 uses **G
 
 The repository includes the PAA engine source in `engine/`, based on upstream `e7f7504bc054f432584f0eb54d95e84194bc95f3`. You do not need a separate checkout, submodule, upstream credentials or Git history.
 
-Build on an Apple silicon Mac or Linux x64 with Node.js ≥ 24.10, Git ≥ 2.29, Python ≥ 3.9 (`python3`), `tar`, `uv`, npm and pnpm 10.34.5. From the plugin root:
+Build on an Apple silicon Mac or Linux x64 with Node.js ≥ 24.10, Git ≥ 2.29, Python ≥ 3.9 (`python3`), `tar`, npm and pnpm 10.34.5. From the plugin root:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -106,7 +118,13 @@ pnpm test
 npm pack
 ```
 
-The first build downloads Python runtimes and locked dependencies for all three host platforms. `npm pack` produces `agh-paa-plugin-<version>.tgz`.
+`pnpm run build` fetches missing or mismatched platform archives for the pinned release. `npm pack` checks that the offline package is complete before producing `agh-paa-plugin-<version>.tgz`.
+
+For Git distribution, `pnpm run build:market` builds only `dist/index.js`, `client/index.js` and `dist/engine.tar.gz`. Commit those outputs with the source. Do not commit the platform archives.
+
+### Publish a new host runtime
+
+Only maintainers changing Python or its dependencies need `uv`. Review the dependency hashes in `scripts/requirements.lock`, then run `node scripts/images.mjs --release runtime-v2` with a **new** runtime version. This updates `runtime-lock.json` and stages the archives in `dist/`. Verify the builds and publish the three platform archives and `dist/SHA256SUMS` on the matching GitHub release before distributing a plugin that uses those pins. Never replace a published archive. Plugin-only updates reuse the existing runtime release.
 
 ### Run focused checks
 

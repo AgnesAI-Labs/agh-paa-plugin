@@ -176,9 +176,9 @@ async function openConsole(page, host, fixture) {
   })
   await page.goto('http://localhost/console/')
   if (!host) return
-  await page.exposeFunction('queryPaa', async (name, { path }) => {
+  await page.exposeFunction('queryPaa', async (name, { path, revision }) => {
     assert.equal(name, 'paa.console.read')
-    if (fixture.query) return fixture.query(path)
+    if (fixture.query) return fixture.query(path, revision)
     return { status: 200, data: await fixture.read(path) }
   })
   const pending = new Map()
@@ -462,6 +462,86 @@ async function englishPanel(page, selector) {
   })
   assert.deepEqual(remaining, [], selector)
 }
+
+test('Python runtime progress follows AGH language and only replays the blocked GET after readiness', async t => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1250, height: 900 } })
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+  const runtime = { job: '79092a66-938c-48bf-b473-52d5281c3ba0', phase: 'download',
+    platform: 'darwin-arm64', version: 'runtime-v1', received: 25, bytes: 100 }
+  const pending = fields => ({ status: 202, data: { runtime: { ...runtime, ...fields } } })
+  const status = `/runtime/status/${runtime.job}`
+  const revision = 'a'.repeat(64)
+  const reads = [], writes = [], errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  let response = pending({ received: 74 })
+  let list = pending()
+  await openConsole(page, await browserHost(), {
+    query(path, rev) {
+      reads.push([path, rev])
+      if (path === '/settings') return { status: 200, data: { configured: true, mode: 'inherit', revision } }
+      if (path === status) return response
+      if (path === '/v1/gpus' || path === '/v1/models') return pending()
+      if (path === '/knowledge/public') return { status: 200, data: publicKnowledge }
+      if (path === api) return list
+      assert.fail(path)
+    },
+    execute(input) { writes.push(input) },
+  })
+  const banner = page.locator('#runtime-progress')
+  await expect(banner).toContainText('正在为 AGH 主机下载 Python 运行时 · darwin-arm64 · 25%')
+  await switchLanguage(page, 'en')
+  await expect(banner).toContainText('Downloading the Python runtime for the AGH host')
+  await page.clock.fastForward(31000)
+  await expect(banner).toContainText('74%')
+  await expect(page.locator('#placeholder')).not.toContainText('Could not')
+  if (process.env.PAA_SCREENSHOTS) await page.screenshot({ path: `${process.env.PAA_SCREENSHOTS}/runtime-download-en.png` })
+  response = pending({ phase: 'install', received: 100 })
+  await page.clock.fastForward(1000)
+  await expect(banner).toContainText('Installing the Python runtime on the AGH host')
+  await switchLanguage(page, 'zh-CN')
+  await expect(banner).toContainText('正在为 AGH 主机安装 Python 运行时')
+  response = { status: 503, data: { runtimeError: true, detail: '内置 PAA 连接中断，请刷新重试。' } }
+  await page.clock.fastForward(1000)
+  await expect(page.locator('#placeholder')).toContainText(response.data.detail)
+  await expect(banner).toBeHidden()
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.clock.fastForward(60000)
+  assert.deepEqual(reads, [['/settings', undefined], [api, revision], ...Array(3).fill([status, undefined])])
+  reads.length = 0
+
+  await page.locator('#refresh').click()
+  await expect(banner).toContainText('25%')
+  response = { status: 200, data: { ready: true } }
+  list = { status: 200, data: { runs: [] } }
+  await page.clock.fastForward(1000)
+  await expect(page.locator('#placeholder')).toContainText('暂无优化实验')
+  await expect(page.locator('#runs-empty')).toHaveText('还没有实验任务。')
+  await expect(banner).toBeHidden()
+  assert.deepEqual(reads, [['/settings', undefined], [api, revision], [status, undefined], [api, revision]])
+  reads.length = 0
+
+  // Both resource sections need the same runtime. A late poll must not follow
+  // the user into the public knowledge page or replay either retired GET.
+  const late = Promise.withResolvers()
+  response = late.promise
+  await page.locator('#navigation [data-page=resources]').click()
+  await expect(banner).toContainText('25%')
+  await expect.poll(() => reads.length).toBe(3)
+  await page.clock.fastForward(1000)
+  await expect.poll(() => reads.length).toBe(4)
+  await page.locator('#navigation [data-page=knowledge]').click()
+  await expect(banner).toBeHidden()
+  late.resolve(pending({ phase: 'install', received: 100 }))
+  await page.clock.fastForward(2000)
+  await expect(banner).toBeHidden()
+  await expect(page.locator('#notice')).toBeHidden()
+  assert.deepEqual(reads.slice(3), [[status, undefined], ['/knowledge/public', revision]])
+  assert.deepEqual(writes, [])
+  assert.deepEqual(errors, [])
+})
 
 test('AGH language changes preserve the running canvas, open dialog, pending approval and raw report', async t => {
   const browser = await chromium.launch()

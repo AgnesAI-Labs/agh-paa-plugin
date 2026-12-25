@@ -21,9 +21,12 @@ export function mountWorkbench(root, services, signal) {
   const experiments = find('experiments').firstElementChild.content
   const feedback = find('notice')
   const status = find('connection')
+  const progress = find('runtime-progress')
+  const phase = find('runtime-phase')
+  const meter = progress.querySelector('progress')
   const changes = new BroadcastChannel('agh-paa-settings')
   signal.addEventListener('abort', () => changes.close(), { once: true })
-  let config, scope, active, effectPending = false, syncPending = false, navigation = 0
+  let config, scope, active, runtimeJob, effectPending = false, syncPending = false, navigation = 0
   const pages = {}
 
   function notice(message = '', failed = false) {
@@ -52,12 +55,49 @@ export function mountWorkbench(root, services, signal) {
     return page === 'server' ? config?.paused : remotePages.includes(page) && (config?.paused || config?.mode === 'none')
   }
 
-  async function request(path, options) {
+  function clearRuntime() {
+    if (!runtimeJob) return
+    runtimeJob = undefined
+    progress.hidden = true
+    phase.textContent = ''
+  }
+  signal.addEventListener('abort', clearRuntime, { once: true })
+
+  const invalidRuntime = () => Object.assign(Error('无法读取 PAA 服务回执。'), { runtimeError: true })
+
+  // Parallel reads (e.g. GPUs and models) share one status request per tick.
+  async function pollRuntime(runtime, checkCurrent) {
+    const { job } = runtime
+    const path = `/runtime/status/${encodeURIComponent(job)}`
+    let previous
+    while (true) {
+      if (!job || runtime?.job !== job) throw invalidRuntime()
+      const installing = runtime.phase === 'install'
+      const percent = installing ? null : Math.floor(100 * runtime.received / runtime.bytes)
+      const label = installing ? `正在为 AGH 主机安装 Python 运行时 · ${runtime.platform}`
+        : `正在为 AGH 主机下载 Python 运行时 · ${runtime.platform} · ${percent}%`
+      if (label !== previous) {
+        previous = label
+        phase.textContent = label
+        if (installing) meter.removeAttribute('value')
+        else meter.value = percent
+        progress.hidden = false
+      }
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      checkCurrent()
+      const result = await read(services, path)
+      checkCurrent()
+      if (result.status !== 202) return result
+      runtime = result.data?.runtime
+    }
+  }
+
+  async function request(path, options, query = read) {
     signal.throwIfAborted()
     const previous = config?.revision
     const previousScope = scope
     const revision = path === '/settings' ? undefined : previous
-    let result
+    let result, runtimeFailure = false
     if (options) {
       if (effectPending) throw Error('请先完成当前操作的审批。')
       const input = { path, ...options, revision }
@@ -90,7 +130,30 @@ export function mountWorkbench(root, services, signal) {
         if (syncPending) void syncSettings()
       }
     } else {
-      result = await read(services, path, revision)
+      const ticket = navigation
+      result = await query(services, path, revision)
+      if (result.status === 202 && result.data?.runtime) {
+        const checkCurrent = () => {
+          signal.throwIfAborted()
+          if (ticket !== navigation || scope !== previousScope) throw Error('配置已切换，请重新读取。')
+        }
+        checkCurrent()
+        const { runtime } = result.data
+        if (!runtimeJob || runtimeJob.job !== runtime.job) {
+          const done = pollRuntime(runtime, checkCurrent).finally(() => {
+            if (runtimeJob?.done === done) clearRuntime()
+          })
+          runtimeJob = { job: runtime.job, done }
+        }
+        result = await runtimeJob.done
+        checkCurrent()
+        if (result.status >= 400) runtimeFailure = true
+        else {
+          if (result.status !== 200 || result.data?.ready !== true) throw invalidRuntime()
+          result = await query(services, path, revision)
+          if (result.status === 202 && result.data?.runtime) throw invalidRuntime()
+        }
+      }
     }
     signal.throwIfAborted()
     if (previous !== config?.revision || scope !== previousScope) throw Error('配置已切换，请重新读取。')
@@ -99,7 +162,7 @@ export function mountWorkbench(root, services, signal) {
       const detail = typeof data?.detail === 'string' ? data.detail : `请求失败（HTTP ${status}）。`
       if (status === 409 && revision) void syncSettings()
       else if (data?.connection === 'error' && config?.host) recordConnection('error', detail)
-      throw Object.assign(Error(detail), { status })
+      throw Object.assign(Error(detail), { status, runtimeError: runtimeFailure || data?.runtimeError === true })
     }
     if (config?.host && !config.paused) {
       if (path.startsWith('/tune/') || path.startsWith('/l3/') || path === '/datasets/status' || path === '/datasets/deploy') {
@@ -115,6 +178,7 @@ export function mountWorkbench(root, services, signal) {
   async function show(page, id, sync = false) {
     if (effectPending || signal.aborted) return
     const ticket = ++navigation
+    clearRuntime()
     if (sync && active === 'experiments' && page === active) {
       // A refresh is not a navigation. Retire this canvas only on a real target change.
       return pages.experiments.reload(latest => {
@@ -209,14 +273,15 @@ export function mountWorkbench(root, services, signal) {
       pages.setup.reset(value)
     } else pages.setup.connection()
     if (!changed) return false
+    clearRuntime()
     for (const tab of tabs) tab.disabled = Boolean(blocked(tab.dataset.page))
     scope?.abort()
     scope = new AbortController()
     const local = { ...common, openServer: value.managed || !value.configured ? common.openSetup : common.openServer,
       signal: AbortSignal.any([scope.signal, signal]),
-      request(path, options) {
+      request(path, options, query) {
         local.signal.throwIfAborted()
-        return request(path, options)
+        return request(path, options, query)
       } }
     pages.datasets = mountDatasets(find('datasets'), { ...local, isVisible: () => active === 'datasets' })
     if (value.paused || value.mode === 'none') {

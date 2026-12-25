@@ -12,6 +12,8 @@ export default {
   'API 任务': 'API tasks',
   '手动配置': 'Manual setup',
   '读取配置中': 'Loading settings',
+  '正在为 AGH 主机下载 Python 运行时': 'Downloading the Python runtime for the AGH host',
+  '正在为 AGH 主机安装 Python 运行时': 'Installing the Python runtime on the AGH host',
   '已连接（上次检测通过）': 'Connected (last check passed)',
   '待初始化': 'Setup required',
   '待检测': 'Not checked',

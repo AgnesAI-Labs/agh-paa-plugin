@@ -9,7 +9,8 @@ import launcher from './serve.py'
 import history from './history.py'
 import hostBusy from './host_busy.py'
 import windowsDelete from './windows-delete.py'
-import { windows, system32, systemTool, toolEnv } from './host.js'
+import { windows, system32, extract } from './host.js'
+import { pythonRuntime } from './python-runtime.js'
 import { hostRevision, installReviewBridge, workerName } from './opencode-host.js'
 import { binaryPath } from './opencode-install.js'
 import { agentRevision, installAgent } from './agh-host.js'
@@ -20,6 +21,7 @@ const unpack = promisify(execFile)
 const images = PAA_IMAGES
 export const engineImage = images.engine
 const platform = `${process.platform}-${process.arch}`
+export const hostPython = root => pythonRuntime(root, images[platform])
 const privateDir = { recursive: true, mode: 0o700 }
 
 async function installed(target) {
@@ -33,8 +35,8 @@ async function installed(target) {
 
 async function install(root, image, data, signal, adapter) {
   // Leave room for the engine's own hashed lock names under nested Windows profiles.
-  const hash = data ? createHash('sha256').update(image.sha256).update(inferenceRevision)
-    .update(adapter?.revision ?? '').digest('hex') : image.sha256
+  const hash = createHash('sha256').update(image.sha256).update(inferenceRevision)
+    .update(adapter?.revision ?? '').digest('hex')
   const target = join(root, windows ? hash.slice(0, 32) : hash)
   if (await installed(target)) return target
   const archive = fileURLToPath(new URL(image.file, import.meta.url))
@@ -44,15 +46,10 @@ async function install(root, image, data, signal, adapter) {
   await mkdir(root, privateDir)
   const tmp = await mkdtemp(join(root, '.install-'))
   try {
-    const tar = systemTool('tar.exe', '/usr/bin/tar')
-    await unpack(tar, ['-xzf', toNamespacedPath(archive)], {
-      cwd: toNamespacedPath(tmp), signal, env: toolEnv(), windowsHide: true,
-    })
-    if (data) {
-      await installInference(tmp, adapter?.install === installAgent)
-      if (adapter) await adapter.install(tmp)
-      await symlink(data, join(tmp, 'data'), windows ? 'junction' : 'dir')
-    }
+    await extract(archive, tmp, signal)
+    await installInference(tmp, adapter?.install === installAgent)
+    if (adapter) await adapter.install(tmp)
+    await symlink(data, join(tmp, 'data'), windows ? 'junction' : 'dir')
     // Multiple active generations may prepare the same immutable image concurrently.
     try {
       await rename(tmp, target)
@@ -68,9 +65,7 @@ async function install(root, image, data, signal, adapter) {
   }
 }
 
-async function prepare({ root, state, env: overrides, review, managed, archive }, signal) {
-  const image = images[platform]
-  if (!image) throw Error('PAA_UNSUPPORTED_PLATFORM')
+async function prepare({ state, env: overrides, review, managed, archive }, python, signal) {
   if (windows && !system32) throw Error('PAA_WINDOWS_ROOT_INVALID')
   const data = join(state, 'data')
   await mkdir(data, privateDir)
@@ -95,7 +90,6 @@ async function prepare({ root, state, env: overrides, review, managed, archive }
     env.PAA_RUNS_ROOT = toNamespacedPath(join(state, 'runs'))
     await mkdir(env.PAA_RUNS_ROOT, privateDir)
   }
-  const runtime = await install(join(root, windows ? 'py' : 'python'), image, null, signal)
   const adapter = managed ? { revision: agentRevision, install: installAgent }
     : review ? { revision: hostRevision, install: installReviewBridge } : null
   const cwd = await install(join(state, windows ? 'e' : 'engine'), images.engine, data, signal, adapter)
@@ -116,7 +110,6 @@ async function prepare({ root, state, env: overrides, review, managed, archive }
     Object.assign(env, { PAA_OPENCODE_BIN: binaryPath(review.state), PAA_REVIEW_NODE: process.execPath,
       PAA_REVIEW_STATE: review.state, PAA_REVIEW_ID: review.id, PAA_REVIEW_WORKER: join(cwd, workerName) })
   }
-  const python = join(runtime, image.executable)
   const paths = [dirname(python)]
   if (windows) paths.push(join(system32, 'OpenSSH'), system32)
   if (env.PATH) paths.push(env.PATH)
@@ -127,7 +120,7 @@ async function prepare({ root, state, env: overrides, review, managed, archive }
 
 // A fresh plugin generation may have no running engine. Starting the API just
 // to check for work could mark queued tasks failed during store.init().
-export async function storedBusy(root, state, signal) {
+export async function storedBusy(interpreter, state, signal, query = false) {
   const database = join(state, 'data', 'tasks.db')
   try {
     await lstat(database)
@@ -135,15 +128,14 @@ export async function storedBusy(root, state, signal) {
     if (error.code === 'ENOENT') return false
     throw error
   }
-  const image = images[platform]
-  const python = await install(join(root, windows ? 'py' : 'python'), image, null, signal)
+  const python = await interpreter.get(signal, query)
   const script = `${hostBusy}
 import sqlite3, sys
 from pathlib import Path
 database = Path(sys.argv[1])
 db = sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)
 print(int(host_busy(database, db)))`
-  const { stdout } = await unpack(toNamespacedPath(join(python, image.executable)),
+  const { stdout } = await unpack(toNamespacedPath(python),
     ['-I', '-B', '-S', '-X', 'utf8', '-c', script, database], { signal, windowsHide: true, timeout: 8000 })
   if (!/^[01]$/.test(stdout.trim())) throw Error('PAA_BUSY_UNKNOWN')
   return stdout.trim() === '1'
@@ -154,9 +146,9 @@ export function createRuntime(options) {
   const lifetime = new AbortController()
   let current
 
-  async function boot(instance) {
+  async function boot(instance, executable) {
     const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(20000)])
-    const { python, cwd, env } = await prepare(options, signal)
+    const { python, cwd, env } = await prepare(options, executable, signal)
     signal.throwIfAborted()
     if (windows && env.PAA_SSH_TARGET) {
       // Inherited configuration bypasses the settings form. Only the SSH key is local.
@@ -217,8 +209,8 @@ export function createRuntime(options) {
   }
 
   return {
-    async busy(signal) {
-      if (!current?.child) return storedBusy(options.root, options.state, signal)
+    async busy(signal, query = false) {
+      if (!current?.child) return storedBusy(options.interpreter, options.state, signal, query)
       const { origin, token } = await current.ready
       const response = await fetch(origin + '/internal/busy', {
         headers: { Authorization: `Bearer ${token}` }, signal, redirect: 'error',
@@ -228,11 +220,12 @@ export function createRuntime(options) {
     },
     async request(path, init) {
       lifetime.signal.throwIfAborted()
-      if (!images[platform]) throw Error('PAA_UNSUPPORTED_PLATFORM')
+      const executable = current ? null : await options.interpreter.get(init.signal, init.method === 'GET')
+      lifetime.signal.throwIfAborted()
       if (!current) {
         const instance = {}
         current = instance
-        instance.ready = boot(instance).catch(error => {
+        instance.ready = boot(instance, executable).catch(error => {
           if (current === instance) current = undefined
           throw Error('PAA_START_FAILED', { cause: error })
         })

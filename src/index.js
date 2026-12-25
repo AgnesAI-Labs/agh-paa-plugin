@@ -75,7 +75,7 @@ function route({ path, method = 'GET', key, body }) {
       }
       return route({ path: query })
     }
-    if (/^\/ai\/status\/[a-f0-9-]{36}$/.test(path)) return
+    if (/^\/(?:ai|runtime)\/status\/[a-f0-9-]{36}$/.test(path)) return
     if (/^\/agent\/attempt\/\d{8}-api-[a-f0-9]{24}\/[1-5]$/.test(path)) return
     if (/^\/tune\/(?:list(?:\?offset=[1-9]\d{0,8})?|resources|status\/[a-f0-9]{32})$/.test(path)) return
     if (/^\/v1\/tasks\?limit=(?:[1-9]\d?|100)(?:&offset=[1-9]\d{0,8})?$/.test(path)) return
