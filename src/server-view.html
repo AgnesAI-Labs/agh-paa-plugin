@@ -1,0 +1,65 @@
+<section class="server-view">
+  <header class="page-head">
+    <div>
+      <h1>服务器配置</h1>
+      <p class="muted">先测试 SSH 连接，再检查实验环境。保存后，工作台才会切换服务器。</p>
+    </div>
+    <button class="secondary" data-action="reload">重新加载配置</button>
+  </header>
+  <section class="server-current panel-card">
+    <div>
+      <h2>当前生效</h2>
+      <p data-active></p>
+      <p class="muted" data-root></p>
+    </div>
+    <div>
+      <strong data-opencode></strong>
+      <p class="muted">在「服务器环境 → L3 智能助手」可复用 AGH 已有模型账户，或明确选择 OpenCode 兼容模式。助手配置与 SSH 连接分开保存。</p>
+    </div>
+  </section>
+  <fieldset class="server-editor panel-card">
+    <div class="server-row">
+      <h2>连接方式</h2>
+      <span data-draft></span>
+      <button class="text-button" data-action="discard">放弃修改</button>
+    </div>
+    <div class="server-modes">
+      <label><input type="radio" name="server-mode" value="ssh"> 远程 SSH</label>
+      <label><input type="radio" name="server-mode" value="inherit"> 继承启动环境</label>
+    </div>
+    <p class="muted" data-inherit hidden>保存将移除工作台的 SSH 配置，恢复 AGH 启动时的 PAA 环境变量。若启动环境未指定 SSH，将使用本机环境。此处不能指定本地执行命令。</p>
+    <div data-ssh>
+      <h2>1 · 连接 GPU 服务器</h2>
+      <p class="muted" data-ssh-help></p>
+      <div class="server-fields server-login">
+        <label class="field">主机地址或 SSH 别名<input name="host" placeholder="gpu-prod" required pattern="\S+" autocomplete="off" spellcheck="false"></label>
+        <label class="field">用户名（选填）<input name="user" placeholder="使用 SSH 默认用户" autocomplete="off" spellcheck="false"></label>
+        <label class="field">端口<input name="port" type="number" min="1" max="65535" required></label>
+        <label class="field server-wide">私钥路径（选填）<input name="key" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      </div>
+      <p class="muted">只填写 AGH 主机上的绝对路径，不上传私钥。不要粘贴密码或密钥内容。留空时使用默认 SSH 配置或 SSH Agent。</p>
+      <button class="secondary" data-action="connect">测试连接</button>
+      <div data-connect role="status"></div>
+      <h2>2 · 配置远程实验环境</h2>
+      <p class="muted">以下均为远程 Linux 服务器上以 / 开头的绝对路径，不支持 ~ 或环境变量。目录示例仅供参考。</p>
+      <div class="server-fields">
+        <label class="field">实验驱动入口<input name="driver" required pattern="/.*/source-override-code/bin/run\.py|/source-override-code/bin/run\.py" title="请输入以 /source-override-code/bin/run.py 结尾的绝对路径" placeholder="/srv/paa/drivers/source-override-code/bin/run.py" spellcheck="false"></label>
+        <label class="field">站点配置文件<input name="site" required pattern="/.+" title="请输入远程绝对路径" placeholder="/srv/paa/config/site.json" spellcheck="false"></label>
+        <label class="field">参考实验目录（已封存 S0）<input name="reference" required pattern="/.+" title="请输入远程绝对路径" placeholder="/srv/paa/reference" spellcheck="false"></label>
+        <label class="field">任务根目录（可写）<input name="runs" required pattern="/.+" title="请输入远程绝对路径" placeholder="/srv/paa/runs" spellcheck="false"></label>
+      </div>
+      <p class="muted">远端需预装 Linux、Python 3.12、Git、NVIDIA 驱动、CUDA、PyTorch、SGLang 源码和 Nsight Systems，并准备两套实验驱动、模型权重、分词器与评测数据。请保留 PAA 随附的公开经验目录，L3 会离线检索其中的经验以生成候选方案。</p>
+      <p class="server-limit">OpenCode 在 SSH 上仅支持复核。新建深度优化实验请在「服务器环境」初始化托管 SSH 工作区、启用 L3 并配置 AGH 模型。</p>
+      <button class="secondary" data-action="check">检查环境</button>
+      <div data-check role="status"></div>
+    </div>
+    <footer class="server-row">
+      <button class="primary" data-action="save">保存配置</button>
+      <span class="muted">切换前请先结束正在运行的任务。测试和检查不会保存修改。</span>
+    </footer>
+  </fieldset>
+  <div class="server-row" data-feedback hidden>
+    <p role="status"></p>
+    <button class="secondary" data-action="gpu" hidden>查看 GPU 资源</button>
+  </div>
+</section>

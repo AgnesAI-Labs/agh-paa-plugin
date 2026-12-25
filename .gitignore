@@ -1,7 +1,25 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+/engine/
+/.tools/
+/.venv/
+/node_modules/
+/dist/
+/client/index.js
+/*.tgz
+.env*
+.DS_Store
+__pycache__/
+.pytest_cache/
+*.pyc
+*.pem
+*.key
+id_ed25519*
+*.db
+*.db-*
+*.sqlite*
+/data/
+/runs/
 
-# dependencies
-/node_modules
+# Repository tooling
 /.pnp
 .pnp.*
 .yarn/*
@@ -9,39 +27,17 @@
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
-
-# testing
 /coverage
-
-# next.js
 /.next/
 /out/
-
-# production
 /build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
-
-# local env files
-.env*.local
-.env
-
-# vercel
 .vercel
-
-# typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# cache
 .cache
 .eslintcache
 .turbo

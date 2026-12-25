@@ -1,0 +1,283 @@
+<section class="setup-view">
+  <header class="page-head">
+    <h1>服务器环境</h1>
+    <button class="secondary" data-go="openServer">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
+      高级手动配置
+    </button>
+  </header>
+  <div class="setup-grid">
+  <aside class="setup-side">
+    <section class="panel-card target-card" aria-label="SSH 连接管理">
+      <div class="target-art">
+        <svg aria-hidden="true" viewBox="0 0 176 132" fill="none">
+          <defs>
+            <linearGradient id="case" x1="0" x2="1" y1="0" y2="0">
+              <stop stop-color="#6F99FF"/><stop offset=".56" stop-color="#4267E5"/>
+              <stop offset=".57" stop-color="#2A44B2"/><stop offset="1" stop-color="#587AFF"/>
+            </linearGradient>
+            <linearGradient id="lid" x1="0" x2="1" y1="0" y2="1">
+              <stop stop-color="#fff"/><stop offset="1" stop-color="#9AB9FF"/>
+            </linearGradient>
+            <g id="rack">
+              <path d="M45 37v13q0 3 4 5l48 21q5 2 10 0l36-18q4-2 4-5V40" fill="url(#case)"/>
+              <path d="m49 33 36-17q5-2 10 0l48 20q8 4 0 8l-36 18q-5 2-10 0L49 41q-8-4 0-8Z" fill="url(#lid)" stroke="#ECF4FF" stroke-width="1.4"/>
+              <path d="m54 49 17 7" stroke="#253FAD" stroke-width="4" stroke-linecap="round"/>
+              <path d="m55 49.5 7 3" stroke="#A2FFF7" stroke-width="2" stroke-linecap="round"/>
+              <path d="m85 62 1 0.4m4 1.7 1 .4" stroke="#DBF7FF" stroke-width="2.7" stroke-linecap="round"/>
+              <path d="m116 63 22-11" stroke="#779BFF" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 3"/>
+            </g>
+          </defs>
+          <g stroke="#8CAAFA" stroke-width="1.25" opacity=".62">
+            <path d="m0 96 24-12 28 12 35-17m-74 45 43-22 28 12 29-15m-21 39 42-21v-13l44-22M12 67l43 18m84-19 42-20M56 34 29 22"/>
+            <circle cx="24" cy="84" r="2"/><circle cx="134" cy="117" r="2"/><circle cx="29" cy="22" r="2"/>
+          </g>
+          <path d="m38 83 50-26 70 31-54 31Z" fill="#365BE4" opacity=".16"/>
+          <use href="#rack" y="37"/><use href="#rack" y="18.5"/><use href="#rack"/>
+          <path d="m79 38 15-7 19 8-15 8Z" fill="#5377E4" stroke="white" stroke-width="2"/>
+          <path d="m89 38 5-2 7 3-5 3Z" fill="white"/>
+        </svg>
+        <h2>当前服务器</h2>
+        <strong data-host></strong>
+        <p data-current></p>
+        <code data-release hidden></code>
+      </div>
+      <div class="connection-panel" data-connection hidden>
+        <p class="muted" data-connection-help></p>
+        <p data-connection-detail hidden></p>
+        <div class="setup-row">
+          <button type="button" class="primary" data-change="reconnect" hidden>重新连接</button>
+          <button type="button" class="secondary" data-change="disconnect">断开连接</button>
+          <button type="button" class="text-button" data-change="delete" aria-describedby="delete-help" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16m-11 0V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>删除配置
+          </button>
+        </div>
+        <p id="delete-help" class="muted" data-delete-help>仅移除 SSH 配置，保留私钥、助手、评测数据和远程文件。</p>
+        <p class="muted" data-upgrade-hint hidden>插件的远端组件已更新。原记录可在深度优化和 API 任务中只读查看。重新检测并初始化后，会核对能否沿用 S0。</p>
+        <button class="text-button" type="button" data-upgrade-check>升级前检查任务</button>
+        <p class="muted" data-upgrade-result aria-live="polite"></p>
+      </div>
+      <p class="muted" data-ssh-help></p>
+    </section>
+    <section class="panel-card setup-guide" aria-label="配置进度">
+      <h2>配置进度</h2>
+      <ol>
+        <li><button type="button" data-jump="login"><i>1</i>服务器配置<small></small></button></li>
+        <li><button type="button" data-jump="report"><i>2</i>环境检测<small></small></button></li>
+        <li><button type="button" data-jump="workspace"><i>3</i>初始化工作区<small></small></button></li>
+        <li><button type="button" data-jump="l3"><i>4</i>L3 环境向导<small></small></button></li>
+      </ol>
+      <button type="button" class="text-button" data-jump="agent">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5ZM19 2v5m-2.5-2.5h5"/></svg>
+        配置 L3 智能助手
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+    </section>
+  </aside>
+  <div class="setup-editor">
+  <form class="panel-card" autocomplete="off" spellcheck="false">
+    <fieldset>
+      <div class="setup-row">
+        <h2 class="setup-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>SSH 连接</h2>
+        <span class="draft-label" hidden>草稿未生效</span>
+        <button type="button" class="text-button" data-reset>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.4 10a8 8 0 1 1 1.2 7"/></svg>恢复生效配置
+        </button>
+      </div>
+      <div class="setup-fields setup-login">
+        <label><span>主机地址或 SSH 别名 <b aria-hidden="true">*</b></span><input name="host" required maxlength="253" pattern="\S+" placeholder="例如 gpu-prod"></label>
+        <label><span>用户名 <small>选填</small></span><input name="user" maxlength="64" placeholder="SSH 默认用户"></label>
+        <label>端口<input name="port" type="number" required min="1" max="65535" value="22"></label>
+        <label class="span-full"><span>私钥路径 <small>选填</small></span><input name="key" autocapitalize="off" aria-describedby="key-help"></label>
+      </div>
+      <p class="muted field-hint" id="key-help">填写 AGH 主机上的绝对路径，留空使用默认 SSH 配置或 SSH Agent。不要粘贴私钥或密码。</p>
+      <div class="setup-row paths-heading">
+        <h2 class="setup-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></svg>推理环境</h2>
+        <span class="muted">远程 Linux 绝对路径，留空自动检测</span>
+      </div>
+      <div class="setup-fields">
+        <label>SGLang Python 路径<input name="python" pattern="/.+" maxlength="512" title="请输入远程绝对路径" placeholder="/opt/sglang/bin/python"></label>
+        <label>模型目录或其父目录<input name="modelPath" pattern="/.+" maxlength="512" title="请输入远程绝对路径" placeholder="/data/models"></label>
+        <label class="span-full">SGLang 源码目录<input name="sourcePath" pattern="/.+" maxlength="512" aria-describedby="source-help" placeholder="/srv/sglang"></label>
+      </div>
+      <p class="muted field-hint" id="source-help">可填仓库根目录或 python 子目录。调优和 L3 冒烟会运行其中的代码，请只使用可信源码。</p>
+      <section class="setup-links" data-grants hidden>
+        <div class="setup-row">
+          <strong>本次检测已授权的仓库外路径</strong>
+          <button type="button" class="text-button" data-revoke>清除草稿授权</button>
+        </div>
+        <code></code>
+        <p class="muted">修改任一输入项会清除草稿授权。只有重新初始化后才会替换生效配置。</p>
+      </section>
+      <details>
+        <summary>高级路径 <span>仅 L3 深度实验需要</span></summary>
+        <p class="muted">已有站点可手动填写远程绝对路径，不支持 ~ 或环境变量。首次配置请留空站点与参考实验，初始化工作区后使用第 4 步向导。任务根目录留空使用工作区，指定时会在其下按用户和部署版本分目录。</p>
+        <div class="setup-fields">
+          <label>站点配置文件<input name="site" pattern="/.+" maxlength="512" placeholder="/srv/paa/site.json"></label>
+          <label>参考实验目录（已封存 S0）<input name="reference" pattern="/.+" maxlength="512" placeholder="/srv/paa/reference"></label>
+          <label>可写任务根目录<input name="runs" pattern="/.+" maxlength="410" placeholder="/srv/paa/runs"></label>
+        </div>
+      </details>
+    </fieldset>
+    <div class="setup-row setup-submit">
+      <button class="primary" type="submit">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M3 12h5l2-4 4 8 2-4h5"/></svg>检测环境
+      </button>
+      <span class="muted">只读检测，不切换服务器</span>
+      <button class="text-button" type="button" data-go="openKB">查看公开经验</button>
+    </div>
+  </form>
+  <p role="status" hidden></p>
+  </div>
+  </div>
+  <section class="panel-card" data-report hidden>
+    <div class="setup-row"><h2 class="setup-title" tabindex="-1"><span>2</span>环境检测</h2><strong data-version></strong></div>
+    <p class="muted" data-target></p>
+    <p data-source hidden></p>
+    <section class="setup-links" data-links hidden>
+      <strong></strong>
+      <p data-counts></p>
+      <ol class="muted" aria-label="软链接示例"></ol>
+    </section>
+    <section class="setup-links" data-source-issue hidden>
+      <strong></strong>
+      <p data-reason></p>
+      <p>源码导入目录：<code data-import></code></p>
+      <p>软链接：<code data-link></code></p>
+      <p>指向：<code data-link-target></code></p>
+      <p class="muted" data-advice></p>
+      <button class="secondary" data-approve-link>授权此路径并重新检测</button>
+    </section>
+    <p class="muted" data-benchmark></p>
+    <div data-checks></div>
+    <div class="setup-inventory">
+      <section><h3>GPU · 空闲 / 总显存</h3><div data-gpus></div></section>
+      <section><h3>运行中的 SGLang 服务</h3><div data-services></div></section>
+      <section><h3>本地模型</h3><div data-models></div></section>
+    </div>
+    <div class="setup-row workspace-heading"><h2 class="setup-title" tabindex="-1"><span>3</span>初始化工作区</h2><strong data-deployment></strong></div>
+    <p class="muted" data-workspace></p>
+    <div data-deploy-checks></div>
+    <p class="muted">远端仅写入 ~/.agh/paa/，创建隔离的 venv，部署随插件版本发布的 PAA 驱动、运行器和公开经验目录。不会修改全局 pip 环境或现有服务，也不安装 GPU 驱动、CUDA 或 SGLang。</p>
+    <div class="setup-row"><button class="primary" data-install>初始化并使用</button><span class="muted" data-install-note></span></div>
+  </section>
+  <section class="panel-card l3-wizard" data-l3 aria-label="L3 环境初始化向导">
+    <div class="setup-row">
+      <h2 class="setup-title" tabindex="-1"><span>4</span>L3 环境初始化向导</h2>
+      <span class="muted">选填</span>
+      <button type="button" class="secondary" data-toggle aria-expanded="false" aria-controls="l3-body" disabled>打开 L3 向导</button>
+    </div>
+    <p class="muted" data-hint></p>
+    <div id="l3-body" hidden>
+      <div class="setup-row">
+        <strong data-server></strong>
+        <button type="button" class="text-button" data-reload>刷新状态与资源</button>
+      </div>
+      <p data-message aria-live="polite" hidden></p>
+      <fieldset data-inputs hidden>
+        <p class="muted">在服务器准备干净的官方 SGLang v0.5.22 Git 源码（baa9befa3815）、对应虚拟环境和 Nsight Systems（nsys）。若未固定源码或解释器，请回到第 1 步填写源码目录和虚拟环境的 bin/python，重新检测并初始化。向导不会安装依赖。</p>
+        <p data-environment></p>
+        <div class="setup-fields">
+          <label>服务器模型<select name="model" required></select></label>
+          <label>冒烟服务端口<input type="number" name="l3Port" required min="1024" max="65535" value="30030"></label>
+          <label>nsys 可执行文件（选填）<input name="nsys" maxlength="512" placeholder="留空自动查找，如 /opt/nsight/bin/nsys" spellcheck="false" autocomplete="off"></label>
+        </div>
+        <p class="muted">L3 固定使用随插件提供的 GSM8K-1319 标准题集与评测协议，不使用上传的业务请求。</p>
+        <div role="group" aria-label="实验显卡">
+          <strong>实验显卡 · 仅使用勾选的空闲卡</strong>
+          <div data-cards></div>
+        </div>
+        <p class="muted" data-availability></p>
+        <div class="setup-row">
+          <button type="button" class="secondary" data-l3-check disabled>同步 GSM8K 并检查依赖与启动参数</button>
+          <span class="muted">AGH 审批后通过 SSH 同步题集，校验后复用已有副本。向导会优先从推理虚拟环境的 bin 目录查找并执行 ninja --version，找不到可执行文件时再查系统路径。请仅使用可信环境。此步不启动模型。</span>
+        </div>
+      </fieldset>
+      <div data-results></div>
+      <section class="setup-links" data-preview hidden>
+        <strong>核对站点与启动参数</strong>
+        <code data-plan></code>
+        <p class="muted">确认后将在远程工作区生成 site.json、冻结评测输入并启动临时 SGLang 服务。冒烟占用所选 GPU，发送 41 个请求，不是完整 1319 题评测。通过后仍需单独确认封存。</p>
+        <button type="button" class="primary" data-start>确认 GSM8K（1319 题）、所选显卡与启动参数，执行 41 请求冒烟</button>
+      </section>
+      <section class="setup-links" data-job hidden>
+        <strong data-step aria-live="polite"></strong>
+        <code data-evidence></code>
+        <p data-reason hidden></p>
+        <button type="button" class="secondary" data-retry hidden>重新选择资源</button>
+        <p class="muted" data-confirm hidden>启用后将替换当前 L3 站点与参考实验，不会自动提交深度实验。封存 S0 无需配置 AI 自动复核。</p>
+        <button type="button" class="primary" data-activate hidden>确认封存 S0 并启用 L3</button>
+      </section>
+    </div>
+  </section>
+  <section class="panel-card" data-ai aria-label="L3 智能助手">
+    <div class="setup-row">
+      <h2 class="setup-title" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5ZM19 2v5m-2.5-2.5h5"/></svg>L3 智能助手</h2>
+      <strong data-ai-status></strong>
+    </div>
+    <p class="muted">无需先连接 GPU 服务器。L1 / L2 调优和 S0 初始化不需要智能助手。切换引擎须明确保存，失败时不会改用其他引擎。</p>
+    <fieldset>
+      <div class="setup-fields agent-fields" data-engine-choice>
+        <label>助手引擎
+          <select data-engine>
+            <option value="agh">AGH 模型（推荐）</option>
+            <option value="opencode">OpenCode（兼容模式）</option>
+          </select>
+        </label>
+        <fieldset id="agent-picker">
+          <label>AGH 模型
+            <select data-agent-model autocomplete="off" aria-describedby="agent-info" disabled></select>
+          </label>
+          <button type="button" class="secondary" data-agent-refresh>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>刷新列表
+          </button>
+        </fieldset>
+      </div>
+      <fieldset data-managed-ai>
+        <p id="agent-info" class="muted" aria-live="polite" hidden></p>
+        <p data-owner-note class="muted" hidden>仅 AGH 所有者可查看模型列表、测试和保存模型或审批自主开发补丁。</p>
+        <p data-legacy-default hidden>旧版默认模型未记录具体账户。测试并保存当前默认模型后，旧实验可在原站点按此模型继续。</p>
+        <p>直接使用 AGH 已配置的模型账户，无需填写密钥。保存后固定使用所选线路和模型，不跟随 AGH 默认设置变化。</p>
+        <p class="muted">测试和保存都会调用模型，费用记入 AGH 账户。自动复核会向所选模型发送实验摘要和候选信息；自主开发需在新建实验时另行授权。</p>
+        <div class="setup-row">
+          <button type="button" class="secondary" data-agent-test disabled>测试模型</button>
+          <button type="button" class="primary" data-agent-save disabled>测试并保存</button>
+        </div>
+      </fieldset>
+      <fieldset data-compatibility hidden>
+        <p>OpenCode 可在同机 Linux 上自主开发；SSH 模式仅支持复核。SSH 上新建深度优化实验请使用 AGH 模型。切换引擎不会测试或修改已保存的密钥。</p>
+        <div class="setup-row" data-switch>
+          <button type="button" class="primary" data-opencode-save>切换到 OpenCode</button>
+          <span class="muted">切换后可配置 DeepSeek 密钥。</span>
+        </div>
+        <fieldset data-legacy>
+          <p>托管 OpenCode 固定使用 DeepSeek 的 <code>deepseek-flash</code>。首次测试或保存密钥时，AGH 会从 npm 官方仓库下载 OpenCode，安装到 AGH 主机的私有目录。</p>
+          <p class="muted">保存前会自动测试连接，每次测试都会调用模型，可能产生费用。自动复核会将实验摘要和候选方案信息发送给 DeepSeek。SSH 模式不向 GPU 服务器发送密钥。本机 Linux 自动开发还可能发送源码。</p>
+          <div class="setup-fields ai-fields">
+            <label>DeepSeek API Key<input type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
+            <div class="setup-row">
+              <button type="button" class="secondary" data-test disabled>测试连接</button>
+              <button type="button" class="primary" data-save disabled>保存配置</button>
+              <button type="button" class="text-button" data-remove hidden>移除密钥</button>
+            </div>
+          </div>
+        </fieldset>
+      </fieldset>
+    </fieldset>
+    <p data-message aria-live="polite" hidden></p>
+  </section>
+  <section class="setup-levels" aria-label="调优能力">
+    <article class="panel-card">
+      <h2>参数调优（L1/L2）</h2>
+      <p class="muted">L1 比较运行参数，L2 比较执行策略。需要本地模型和空闲 GPU，不自动改写在线配置。</p>
+      <p data-tune-note></p>
+      <button class="secondary" data-go="openTune" disabled>进入参数调优</button>
+    </article>
+    <article class="panel-card">
+      <h2>深度优化（L3）</h2>
+      <p class="muted">L3 需要已验证的站点、封存的 S0 和可写任务目录。可复用公开经验和已有候选，或授权 AGH 分析热点、编写补丁。实测前默认逐版人工审批，也可仅为本次实验开启自动审批。</p>
+      <p data-deep-note></p>
+      <button class="secondary" data-go="openResources" disabled>选择实验资源</button>
+    </article>
+  </section>
+</section>

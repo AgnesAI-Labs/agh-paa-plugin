@@ -1,0 +1,445 @@
+import html from './task-view.html'
+import { preflightPath } from './model.js'
+import { directoryDetails, modelPicker } from './resources.js'
+import { captureAuthorization, mountCaptureChoice, mountCaptureHistory } from './automation-view.js'
+import { historyPages } from './history-pages.js'
+
+const tasks = '/v1/tasks'
+const validId = /^t_[a-f0-9]{12}$/
+const working = new Set(['queued', 'running', 'needs_human'])
+const statuses = {
+  queued: '排队中', running: '运行中', needs_human: '待审批', succeeded: '优化成功',
+  succeeded_no_gain: '完成 · 未获收益', failed: '执行失败', cancelled: '已取消',
+}
+const stages = {
+  queued: '等待启动', preparing: '准备与基线', profiling: '性能分析', screening: '候选筛选',
+  developing: '开发与验证', validating: '性能与质量验收', reporting: '生成报告', finished: '已结束',
+}
+const decisions = {
+  approve: '批准', continue: '接受基线并继续', accept: '确认并继续', reject: '驳回并结束', stop: '停止任务',
+}
+const results = { done: '已完成', pass: '通过', fail: '未通过' }
+const label = (map, key) => Object.hasOwn(map, key) ? map[key] : key
+const percent = value => `${Math.round(value * 1000) / 10}%`
+
+function element(tag, text) {
+  const node = document.createElement(tag)
+  node.textContent = text ?? '—'
+  return node
+}
+
+function table(title, headings, rows) {
+  const node = document.createElement('table')
+  node.createCaption().textContent = title
+  const header = node.createTHead().insertRow()
+  for (const heading of headings) header.append(element('th', heading))
+  const body = node.createTBody()
+  for (const cells of rows) {
+    const row = body.insertRow()
+    cells.forEach((value, i) => row.append(element(i ? 'td' : 'th', value)))
+  }
+  return node
+}
+
+function renderReport($, { metrics, changes, image_ref, note }) {
+  const report = $('report')
+  report.replaceChildren()
+  $('overall').textContent = metrics?.overall || ''
+  for (const [title, group] of [['主目标', metrics?.primary], ['非劣指标', metrics?.non_inferior]]) {
+    const rows = Object.entries(group ?? {}).map(([name, metric]) => [
+      name, Number.isFinite(metric.change_pct) ? `${metric.change_pct}%` : '—', metric.verdict,
+    ])
+    if (rows.length) report.append(table(title, ['指标', '变化', '判定'], rows))
+  }
+  if (metrics?.noise_margin != null) report.append(element('p', `噪声容限：${metrics.noise_margin}`))
+  if (changes?.length) {
+    report.append(table('候选变更', ['候选', '阶段', '结果'], changes.map(change =>
+      [change.candidate, change.stage, label(results, change.result)])))
+  }
+  if (image_ref) report.append(element('p', `镜像：${image_ref}`))
+  if (!report.childElementCount) report.append(element('p', '暂无指标或候选变更。'))
+  $('report-note').textContent = note || ''
+}
+
+function setupCreate($, { request, signal }, submit, canCreate) {
+  const form = $('create')
+  const model = $('model')
+  const path = $('model-path')
+  const picker = modelPicker(model, path)
+  const gpus = $('gpus')
+  const check = $('check')
+  const recheck = $('recheck')
+  const send = $('submit')
+  const capture = mountCaptureChoice($('auto-capture'), $('capture-hint'))
+  let sequence = 0
+  let timer
+  let checked
+
+  function invalidate() {
+    clearTimeout(timer)
+    checked = null
+    send.disabled = true
+    return ++sequence
+  }
+  function close() {
+    invalidate()
+    form.hidden = true
+    $('new').setAttribute('aria-expanded', 'false')
+  }
+  function preflight(delay = 0) {
+    const ticket = invalidate()
+    const invalid = picker.validate()
+    const id = picker.value()
+    const count = gpus.valueAsNumber
+    recheck.textContent = '重新预检'
+    recheck.disabled = true
+    check.dataset.state = ''
+    if (invalid) {
+      check.textContent = invalid
+      return
+    }
+    if (!Number.isSafeInteger(count) || count < 1) {
+      check.textContent = 'GPU 张数须为正整数。'
+      return
+    }
+    check.textContent = '正在检查权重和可用 GPU…'
+    timer = setTimeout(async () => {
+      try {
+        const info = await request(preflightPath(id, count))
+        if (signal.aborted || ticket !== sequence) return
+        if (!info.ready || info.busy) throw Error(info.reason || '当前没有足够的可用 GPU。')
+        checked = { model: id, gpu_num: count }
+        check.dataset.state = 'ready'
+        check.textContent = `预检通过 · ${count} 张 GPU。${directoryDetails(id, info)}`
+        send.disabled = false
+      } catch (error) {
+        if (signal.aborted || ticket !== sequence) return
+        check.dataset.state = 'error'
+        check.textContent = error.message
+      } finally {
+        if (!signal.aborted && ticket === sequence) recheck.disabled = false
+      }
+    }, delay)
+  }
+  async function loadModels() {
+    const ticket = invalidate()
+    const current = () => !signal.aborted && ticket === sequence
+    gpus.disabled = recheck.disabled = true
+    check.dataset.state = ''
+    check.textContent = '正在获取服务器模型…'
+    await picker.load(request, current)
+    if (!current()) return
+    gpus.disabled = false
+    preflight()
+  }
+  $('new').onclick = () => {
+    if (!canCreate()) return
+    if (!form.hidden) return close()
+    capture.reset()
+    form.hidden = false
+    $('new').setAttribute('aria-expanded', 'true')
+    void loadModels()
+  }
+  $('close').onclick = close
+  model.onchange = () => preflight()
+  path.oninput = () => preflight(350)
+  gpus.oninput = () => preflight(350)
+  recheck.onclick = () => preflight()
+  form.onsubmit = event => {
+    event.preventDefault()
+    if (form.hidden || !checked || !canCreate() || checked.model !== picker.value() || checked.gpu_num !== gpus.valueAsNumber) return
+    const body = { ...checked, objective: 'tpot', base_image: 'sglang:baseline', budget_minutes: $('budget').valueAsNumber,
+      ...capture.payload() }
+    invalidate()
+    check.dataset.state = ''
+    check.textContent = '再次提交前，请先核对最近任务并重新预检。'
+    void submit(tasks, { method: 'POST', body: JSON.stringify(body) })
+  }
+  signal.addEventListener('abort', invalidate, { once: true })
+  return close
+}
+
+export function mountTasks(panel, context) {
+  const { request, settings, signal, openServer, openRun, isVisible } = context
+  panel.innerHTML = html
+  const $ = name => panel.querySelector(`#task-${name}`)
+  const list = $('list')
+  const history = $('history'), release = $('release'), more = $('more')
+  let versions = [], archive
+  const readOnly = () => Boolean(archive || settings().upgradeRequired)
+  const canCreate = () => settings().configured && !readOnly()
+  const closeCreate = setupCreate($, context, submit, canCreate)
+  const pages = historyPages(async path => {
+    const data = await request(path)
+    if (!Array.isArray(data.tasks) || data.tasks.some(row => !validId.test(row.task_id))) throw Error('任务列表格式无效。')
+    return data
+  }, 'tasks', 'task_id', row => working.has(row.status))
+  const renderCaptures = mountCaptureHistory($('captures'))
+  let rows = []
+  let selected
+  let current
+  let reviewKey
+  let pending = false
+  let version = 0
+  let timer
+
+  function message(text, error = false) {
+    $('message').textContent = text
+    $('message').dataset.error = String(error)
+    $('message').hidden = !text
+  }
+  function access() {
+    history.hidden = !settings().managed
+    $('offline').hidden = Boolean(settings().configured) || readOnly()
+    $('new').hidden = !canCreate()
+    $('readonly').hidden = !readOnly()
+    $('readonly').textContent = archive ? `历史版本只读，无法新建、审批或取消任务。${archive.reason}`
+      : settings().upgradeRequired ? '当前工作区仍使用旧版运行器，任务只读。请在「服务器环境」升级工作区后再操作。' : ''
+  }
+  history.onclick = async () => {
+    history.disabled = release.disabled = true
+    message('')
+    try {
+      const { releases } = await request('/history')
+      if (signal.aborted) return
+      if (!Array.isArray(releases) || releases.some(item => !/^[a-f0-9]{64}$/.test(item.release))) throw Error('历史版本列表格式无效。')
+      versions = releases
+      const options = versions.map(item => {
+        const option = new Option(`历史版本 · ${item.release.slice(0, 12)}（只读）`, item.release)
+        option.title = item.release
+        return option
+      })
+      // Refreshing the catalog must never switch an open archive to the writable target.
+      if (archive) {
+        const match = versions.find(item => item.release === archive.release)
+        if (match) archive = match
+        else {
+          const missing = new Option(`已不可用 · ${archive.release.slice(0, 12)}`, archive.release)
+          missing.disabled = true
+          options.push(missing)
+        }
+      }
+      release.replaceChildren(new Option('当前工作区', ''), ...options)
+      release.value = archive?.release || ''
+      $('versions').hidden = false
+      $('history-info').textContent = versions.length ? `共 ${versions.length} 个历史版本` : '暂无历史版本。'
+      history.textContent = '刷新历史版本'
+      access()
+    } catch (error) {
+      if (!signal.aborted) message(`无法读取历史版本：${error.message}`, true)
+    } finally {
+      history.disabled = release.disabled = false
+    }
+  }
+  release.onchange = () => {
+    if (pending) {
+      release.value = archive?.release || ''
+      return
+    }
+    archive = versions.find(item => item.release === release.value)
+    closeCreate()
+    pages.reset()
+    rows = []
+    selected = current = reviewKey = undefined
+    $('detail').hidden = $('review').hidden = more.hidden = true
+    $('empty').hidden = false
+    $('empty').textContent = '正在读取任务…'
+    list.scrollTop = 0
+    message('')
+    access()
+    renderList()
+    void load()
+  }
+  function renderList() {
+    // The list is newest first. Keep buttons and keyboard focus during progress updates.
+    if (list.children.length > rows.length || rows.some((row, i) => list.children[i] && list.children[i].value !== row.task_id)) {
+      list.replaceChildren()
+    }
+    let busy = false
+    rows.forEach((row, i) => {
+      let button = list.children[i]
+      if (!button) {
+        button = document.createElement('button')
+        button.className = 'run-button'
+        button.value = row.task_id
+        button.append(element('strong', row.model), document.createElement('span'), element('small', row.task_id),
+          element('time', new Date(row.created_at * 1000).toLocaleString('zh-CN')))
+        button.onclick = () => {
+          if (selected === row.task_id || pending) return
+          message('')
+          void load(row.task_id)
+        }
+        list.append(button)
+      }
+      const active = row.task_id === selected
+      button.setAttribute('aria-current', String(active))
+      const data = active && current ? current : row
+      if (data.status === 'queued' || data.status === 'running') busy = true
+      button.dataset.status = data.status
+      const summary = `${label(statuses, data.status)} · ${label(stages, data.stage)} · ${percent(data.progress)}`
+      if (button.children[1].textContent !== summary) button.children[1].textContent = summary
+    })
+    $('busy').hidden = !busy
+    $('count').textContent = `已加载 ${rows.length} 条`
+  }
+  function renderReview(task) {
+    const options = !readOnly() && task.status === 'needs_human' ? task.options : null
+    const key = options?.length && JSON.stringify([task.task_id, task.stage, task.reason, options])
+    if (key === reviewKey) return
+    reviewKey = key
+    $('review').hidden = !key
+    $('note').value = ''
+    if (!key) return
+    $('decision').replaceChildren(new Option('请选择决定', ''), ...options.map(value =>
+      new Option(label(decisions, value), value)))
+  }
+  function renderDetail(task) {
+    current = task
+    $('empty').hidden = true
+    $('detail').hidden = false
+    $('name').textContent = task.model
+    $('id').textContent = task.task_id
+    $('status').textContent = label(statuses, task.status)
+    $('status').dataset.status = task.status
+    $('stage').textContent = label(stages, task.stage)
+    $('percent').textContent = percent(task.progress)
+    $('progress').value = task.progress
+    const seconds = task.elapsed_seconds
+    const facts = $('facts')
+    facts.replaceChildren()
+    function fact(name, value) {
+      const item = document.createElement('div')
+      item.append(element('dt', name), element('dd', value))
+      facts.append(item)
+    }
+    fact('优化目标', task.objective.toUpperCase())
+    const permission = captureAuthorization(task)
+    if (permission) fact('创建时自动补采', permission)
+    renderCaptures(`${archive?.release || ''}/${task.task_id}`, task.capture_history)
+    fact('已用时间', `${Math.floor(seconds / 3600)} 时 ${Math.floor(seconds / 60) % 60} 分 ${seconds % 60} 秒`)
+    if (task.current_operator) fact('当前算子', task.current_operator)
+    $('reason').hidden = !task.reason
+    $('reason').textContent = task.reason || ''
+    $('cancel').hidden = readOnly() || !working.has(task.status)
+    $('run').hidden = !task.run_id
+    $('run').title = task.run_id || ''
+    renderReview(task)
+    renderReport($, task)
+    renderList()
+  }
+  async function load(id, mode = 'refresh') {
+    if (pending || signal.aborted) return
+    clearTimeout(timer)
+    const ticket = ++version
+    const stale = () => signal.aborted || ticket !== version
+    const endpoint = archive ? `/history/${archive.release}${tasks}` : tasks
+    $('refresh').disabled = more.disabled = true
+    $('error').hidden = true
+    try {
+      if (!id) {
+        const append = mode === 'more'
+        const result = await pages.load(`${endpoint}?limit=100`, () => !stale(), append)
+        if (stale()) return
+        const previous = rows.length
+        rows = result.items
+        more.hidden = !result.hasMore
+        if (append) {
+          renderList()
+          list.children[previous]?.scrollIntoView({ block: 'nearest' })
+          return
+        }
+        id = rows.find(row => row.task_id === selected)?.task_id ?? rows[0]?.task_id
+      }
+      if (id !== selected || !id) {
+        selected = id
+        current = null
+        reviewKey = null
+        $('detail').hidden = true
+        $('empty').hidden = false
+        $('empty').textContent = id ? '正在读取任务详情…' : archive ? '此历史版本没有 API 任务。' : '暂无简化任务。实验页创建的实验不会列在这里。'
+      }
+      renderList()
+      if (!id || (mode === 'poll' && current && !working.has(current.status))) return
+      const task = await request(`${endpoint}/${id}`)
+      if (stale()) return
+      if (task.task_id !== id) throw Error('任务详情与选择不符，请刷新。')
+      renderDetail(task)
+      // Live task snapshots already carry all measurements. Read the final report once settled.
+      if (!working.has(task.status)) {
+        const report = await request(`${endpoint}/${id}/report`)
+        if (stale()) return
+        if (report.task_id !== id) throw Error('任务报告与选择不符，请刷新。')
+        renderReport($, report)
+      }
+    } catch (error) {
+      if (stale()) return
+      $('error').textContent = error.message
+      $('error').hidden = false
+      if (!current) $('empty').textContent = '未能读取任务，请刷新重试。'
+    } finally {
+      if (!stale()) {
+        $('refresh').disabled = more.disabled = false
+        if (!archive && rows.some(row => working.has(row.task_id === selected && current ? current.status : row.status))) {
+          timer = setTimeout(() => { if (isVisible()) void load(null, 'poll') }, 10000)
+        }
+      }
+    }
+  }
+  async function submit(path, options) {
+    if (pending || signal.aborted || readOnly()) return
+    pending = true
+    ++version
+    clearTimeout(timer)
+    panel.inert = true
+    message('正在等待操作回执…')
+    try {
+      const result = await request(path, options)
+      if (signal.aborted) return
+      if (!validId.test(result.task_id) || (path !== tasks && result.task_id !== selected)) throw Error('回执中的任务编号无效，请核对最近任务。')
+      if (path === tasks) {
+        closeCreate()
+        selected = result.task_id
+        current = null
+        $('detail').hidden = true
+        list.scrollTop = 0
+        message(`任务 ${selected} 已提交。`)
+      } else {
+        renderDetail(result)
+        message(result.status === 'cancelled' ? '已取消任务，停止后续推进。' : '审批决定已提交。')
+      }
+    } catch (error) {
+      if (!signal.aborted) message(error.message, true)
+    } finally {
+      pending = false
+      panel.inert = false
+      if (!signal.aborted) await load()
+    }
+  }
+  $('review').onsubmit = event => {
+    event.preventDefault()
+    const decision = $('decision').value
+    if (readOnly() || current?.status !== 'needs_human' || !current.options?.includes(decision)) return
+    const params = new URLSearchParams({ decision })
+    const note = $('note').value.trim()
+    if (note) params.set('note', note)
+    const path = `${tasks}/${selected}/approve?${params}`
+    if (path.length > 2048) return message('审批备注编码后超出请求长度，请缩短备注。', true)
+    void submit(path, { method: 'POST' })
+  }
+  $('cancel').onclick = () => {
+    if (!readOnly() && working.has(current?.status)) void submit(`${tasks}/${selected}`, { method: 'DELETE' })
+  }
+  $('run').onclick = () => { if (current?.run_id) openRun(current.run_id, archive?.release) }
+  if (settings().host && !settings().configured) {
+    $('offline').querySelector('p').textContent = 'SSH 服务器已配置。可查看已有任务，启用 L3 后才能新建任务。'
+    $('server').textContent = '查看深度优化状态'
+    $('server').onclick = () => openRun()
+  } else $('server').onclick = () => openServer()
+  $('refresh').onclick = () => load()
+  more.onclick = () => load(null, 'more')
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+  return () => {
+    access()
+    if (!$('refresh').disabled) void load()
+  }
+}

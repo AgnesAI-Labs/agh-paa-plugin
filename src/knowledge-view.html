@@ -1,0 +1,39 @@
+<section class="kb-view">
+  <header class="page-head">
+    <div>
+      <h1>公开经验</h1>
+      <p class="muted">L3 深度实验会离线检索随插件提供的经验，生成候选方案。这里仅展示摘要。</p>
+    </div>
+    <button type="button" class="secondary" id="kb-setup">
+      前往环境初始化
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+    </button>
+  </header>
+  <p class="notice" id="kb-message" role="status"></p>
+  <button type="button" class="secondary" id="kb-retry" hidden>重新读取</button>
+  <section class="panel-card" id="kb-detail" aria-labelledby="kb-count" hidden>
+    <header class="kb-heading">
+      <h2 id="kb-count"></h2>
+      <span class="muted">来源：Inference Techniques (lxe) · <span id="kb-license"></span></span>
+    </header>
+    <div class="kb-toolbar">
+      <div class="kb-filter" role="search">
+        <label><span class="sr-only">经验分类</span><select id="kb-category" aria-controls="kb-items"></select></label>
+        <label class="kb-search">
+          <span class="sr-only">搜索公开经验</span>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+          <input type="search" id="kb-query" placeholder="搜索标题、摘要或 ID" aria-controls="kb-items">
+        </label>
+      </div>
+      <div class="kb-pager">
+        <span class="muted" id="kb-range" role="status"></span>
+        <div>
+          <button type="button" class="secondary" id="kb-prev" aria-controls="kb-items">上一页</button>
+          <button type="button" class="secondary" id="kb-next" aria-controls="kb-items">下一页</button>
+        </div>
+      </div>
+    </div>
+    <ol id="kb-items" aria-label="公开经验条目"></ol>
+    <p class="muted" id="kb-empty" hidden>没有匹配的经验，请更换分类或搜索词。</p>
+  </section>
+</section>

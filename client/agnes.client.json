@@ -1,0 +1,10 @@
+{
+  "client": {
+    "id": "paa-workbench",
+    "entry": "./index.js",
+    "lifetime": "profile",
+    "supportsAdditiveUi": true,
+    "homeEntries": [{ "id": "paa-workbench", "placement": "primary" }],
+    "services": ["paa.console.read", "paa.console.execute"]
+  }
+}

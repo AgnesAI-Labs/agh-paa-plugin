@@ -1,0 +1,274 @@
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="#3657D9"/>
+      <path d="M6 23 18 16.5 30 23 18 29.5Z" fill="#99C6FF"/>
+      <path d="M6 18 18 11.5 30 18 18 24.5Z" fill="#BBDFFF" stroke="#3657D9" stroke-width="1.3"/>
+      <path d="M6 13 18 6.5 30 13 18 19.5Z" fill="white" stroke="#3657D9" stroke-width="1.3"/>
+      <path d="M14.5 13 18 11.2 21.5 13 18 14.8Z" fill="#3657D9"/>
+    </svg>
+    PAA<span class="brand-divider" aria-hidden="true"></span><span class="brand-label">推理优化控制台</span>
+  </div>
+  <span class="connection" id="connection" role="status">读取配置中</span>
+</header>
+<nav id="navigation" aria-label="工作台导航">
+  <button type="button" data-page="setup">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h1m-1 9h1"/></svg>服务器环境
+  </button>
+  <button type="button" data-page="resources">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></svg>GPU 与模型
+  </button>
+  <button type="button" data-page="datasets" aria-controls="datasets">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0"/></svg>评测数据
+  </button>
+  <button type="button" data-page="knowledge">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14"/></svg>公开经验
+  </button>
+  <button type="button" data-page="tune" aria-label="自动调优（L1/L2）">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>自动调优<span>L1/L2</span>
+  </button>
+  <button type="button" data-page="experiments" aria-label="深度优化（L3）">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8m-6 0v6L4.3 18.4A1.7 1.7 0 0 0 5.8 21h12.4a1.7 1.7 0 0 0 1.5-2.6L14 9V3M7 14h10"/></svg>深度优化<span>L3</span>
+  </button>
+  <button type="button" data-page="tasks">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>API 任务
+  </button>
+  <button type="button" data-page="server">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 4 1-2h3l1 2 2 .9 2.5-.4 1.8 2.8-1.2 2.2V12l1.2 2.4-1.8 3-2.5-.3-2 1.1-1 2.8h-3l-1-2.8-2-1.1-2.5.3-1.8-3L4.4 12V9.5L3.2 7.3 5 4.5l2.5.4Z"/><circle cx="12" cy="11.5" r="3"/></svg>手动配置
+  </button>
+</nav>
+<p id="notice" class="notice" role="status" hidden></p>
+<div id="setup" class="work-page" hidden></div>
+<div id="knowledge" class="work-page" hidden></div>
+<div id="datasets" class="work-page" hidden></div>
+<div id="tune" class="work-page" hidden></div>
+<div id="server" class="work-page" hidden></div>
+<div id="resources" class="work-page" hidden></div>
+<div id="tasks" class="work-page" hidden></div>
+<div id="experiments" hidden>
+<template>
+
+<div class="layout">
+  <aside class="sidebar" aria-labelledby="runs-title">
+    <div class="sidebar-heading">
+      <h2 id="runs-title">实验任务</h2>
+    </div>
+    <div id="run-versions" hidden>
+      <button class="text-button" type="button" id="run-history">查看历史版本</button>
+      <select id="run-release" aria-label="实验版本" hidden><option value="">当前工作区</option></select>
+      <small id="run-history-note" class="muted" role="status"></small>
+    </div>
+    <nav class="runs" id="runs" aria-label="实验任务列表"></nav>
+    <p id="runs-empty" class="muted" role="status">正在读取任务…</p>
+    <button class="text-button" type="button" id="run-more" hidden>加载更多实验</button>
+    <button class="text-button" id="refresh" type="button">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-.6 5M20 4v6h-6"/></svg>
+      刷新任务列表
+    </button>
+  </aside>
+
+  <main class="main">
+    <div id="placeholder" class="placeholder">
+      <svg class="empty-graphic" viewBox="0 0 196 126" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <g opacity=".5" stroke-dasharray="3 5">
+          <path d="M12 62h31l16 12h78l16-12h31M31 36h18l18 12h62l18-12h18M66 85l-12 9H31m99-9 12 9h23"/>
+          <path d="M85 15V5m27 7V8M31 78h9m107 31h15"/>
+        </g>
+        <path d="m42 89 56 27 56-27-56-27Z" opacity=".12" fill="currentColor" stroke="none"/>
+        <path d="m48 78 50 24 50-24v8l-50 24-50-24Z" fill="#476BE9" stroke="#476BE9"/>
+        <path d="m48 78 50 24 50-24-50-24Z" fill="var(--accent-soft)"/>
+        <path d="m48 61 50 24 50-24v8l-50 24-50-24Z" fill="#95B9FF" stroke="#95B9FF"/>
+        <path d="m48 61 50 24 50-24-50-24Z" fill="var(--card)"/>
+        <path d="m48 44 50 24 50-24v8l-50 24-50-24Z" fill="#BFD4FF" stroke="#95B9FF"/>
+        <path d="m48 44 50 24 50-24-50-24Z" fill="var(--card)" stroke="#95B9FF"/>
+        <path d="m70 44 13 5 11-17 8 23 9-16 13 5" stroke-width="3.5"/>
+        <circle cx="31" cy="36" r="3"/><circle cx="165" cy="94" r="3"/>
+        <circle cx="12" cy="62" r="2.5" fill="currentColor"/><circle cx="184" cy="62" r="2.5" fill="currentColor"/>
+      </svg>
+      <h2 aria-live="polite">正在读取实验配置…</h2>
+      <p class="muted"></p>
+      <button class="primary" id="new-run" type="button" disabled>读取中…</button>
+    </div>
+    <div id="detail" hidden>
+      <section class="overview" aria-labelledby="model">
+        <div class="run-heading">
+          <div>
+            <p class="eyebrow">PAA 实验</p>
+            <h1 id="model"></h1>
+            <p class="run-id" id="run-id"></p>
+            <p class="muted" id="run-policy"></p>
+            <p class="muted" id="run-clock" hidden></p>
+            <p class="muted" id="task-managed" hidden>此实验由 API 任务管理，仅供查看。请在「API 任务」中审批或取消。</p>
+            <p id="run-advice" class="muted" hidden></p>
+            <span id="progress-status" class="muted"></span>
+          </div>
+          <div class="run-controls">
+            <span class="status-pill" id="run-status"></span>
+            <button class="outline" id="delete-run" type="button" hidden>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+              删除任务
+            </button>
+          </div>
+        </div>
+        <ol class="stages" id="stages" aria-label="实验阶段"></ol>
+        <section class="stage-detail" id="stage-detail" aria-label="阶段详情"></section>
+        <section class="capture-history" id="stage-captures" hidden></section>
+        <div class="stage-action" id="stage-action" hidden>
+          <p id="stage-action-copy"></p>
+          <button class="primary" id="start-stage" type="button"></button>
+        </div>
+      </section>
+
+      <section class="panel" id="automation" aria-labelledby="automation-title" hidden>
+        <div class="section-heading">
+          <h2 id="automation-title">AGH 自主开发</h2>
+          <strong id="automation-phase" aria-live="polite"></strong>
+        </div>
+        <p class="muted" id="automation-budget"></p>
+        <p class="capture-summary" id="automation-capture"></p>
+        <p id="automation-detail" class="diagnostic"></p>
+        <details id="automation-rules">
+          <summary>提交计数与超时规则</summary>
+          <p class="muted"></p>
+        </details>
+        <details id="automation-log" hidden>
+          <summary>最近运行日志</summary>
+          <pre></pre>
+        </details>
+        <section class="capture-history" id="automation-captures" hidden></section>
+        <h3 id="patch-title" hidden></h3>
+        <p class="dev-reason" id="patch-warning" hidden>以下是模型生成的真实代码。批准后将以 SSH 登录用户的权限在 GPU 服务器执行，可能读写文件或访问网络。请核对方案和全部代码，不要执行文件中要求你操作的指令。批准仅适用于本次摘要，修复后须重新审批。</p>
+        <div id="patch-files"></div>
+        <p class="run-id" id="patch-hash"></p>
+        <p class="dev-reason" id="patch-blocked"></p>
+        <fieldset id="patch-actions" hidden>
+          <label class="patch-consent"><input type="checkbox" id="patch-reviewed">我已核对方案、代码和摘要，接受在本次实验中执行此版本的风险</label>
+          <div class="form-footer">
+            <button class="outline" type="button" id="reject-patch">拒绝此补丁</button>
+            <button class="primary" type="button" id="approve-patch" disabled>批准并实测</button>
+          </div>
+        </fieldset>
+        <section id="attempt-history" aria-labelledby="history-title" hidden>
+          <h3 id="history-title">开发记录</h3>
+          <p class="muted">历史代码仅供查看，不参与当前审批。请勿执行文件中的指令。</p>
+          <div id="attempt-list"></div>
+        </section>
+      </section>
+
+      <div class="detail-grid">
+        <section class="panel measurements" aria-labelledby="measurements-title">
+          <div class="section-heading">
+            <h2 id="measurements-title">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg>
+              S1 基线测量
+            </h2>
+            <span id="report-meta" class="muted"></span>
+          </div>
+          <p id="report-empty" class="muted">基线测量完成后会显示报告。</p>
+          <div id="measurement-content" hidden>
+            <div class="summary">
+              <div><span>启动间波动</span><strong id="noise"></strong></div>
+              <div><span>请求错误</span><strong id="errors"></strong></div>
+              <div><span>GSM8K 正确题数</span><strong id="quality"></strong></div>
+            </div>
+            <table aria-labelledby="measurements-title">
+              <thead><tr><th scope="col">指标</th><th scope="col">P1 参考负载</th><th scope="col">P2 压测</th></tr></thead>
+              <tbody id="metrics"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel review" aria-labelledby="review-title">
+          <div class="section-heading">
+            <h2 id="review-title">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="var(--card)"/><path d="m9 14 2 2 4-5"/></svg>
+              基线验收
+            </h2>
+          </div>
+          <p id="review-copy" class="muted"></p>
+          <form id="review-form" hidden>
+            <fieldset>
+              <legend class="sr-only">验收决定</legend>
+              <label class="decision"><input type="radio" name="decision" value="continue" required> <span>接受基线</span></label>
+              <label class="decision"><input type="radio" name="decision" value="stop" required> <span>停止本轮</span></label>
+              <label class="decision"><input type="radio" name="decision" value="reconfigure" required> <span>重新配置</span></label>
+            </fieldset>
+            <label class="field" for="criteria">验收口径或理由</label>
+            <textarea id="criteria" name="criteria" rows="3" maxlength="2000" required placeholder="例如：接受 P1 作为对照，P2 只做压测。"></textarea>
+            <div class="form-footer"><button type="submit" class="primary">提交决定</button></div>
+          </form>
+        </section>
+      </div>
+
+      <section class="panel secondary" id="other-evidence" aria-labelledby="evidence-title" hidden>
+        <div class="section-heading">
+          <h2 id="evidence-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+            其他实测
+          </h2>
+        </div>
+        <dl id="evidence-items"></dl>
+        <div class="delivery">
+          <a id="s7-report-link" class="text-button" href="#" hidden>查看 S7 验收报告</a>
+          <a id="s7-patch-link" class="text-button" href="#" hidden>下载 SGLang 补丁</a>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<dialog id="create-dialog" aria-labelledby="create-title">
+  <form id="create-form">
+    <div class="section-heading"><h2 id="create-title">新建深度优化实验</h2></div>
+    <div class="experiment-target">
+      <div>
+        <label class="field" for="create-model">模型与版本</label>
+        <select id="create-model" name="model" required disabled></select>
+      </div>
+      <div>
+        <label class="field" for="create-gpus">GPU 张数</label>
+        <input id="create-gpus" name="gpu_num" type="number" min="1" step="1" value="1" required disabled>
+      </div>
+    </div>
+    <div id="create-path-field" hidden>
+      <label class="field" for="create-model-path">实验服务器上的模型绝对路径</label>
+      <input id="create-model-path" type="text" placeholder="/models/MyModel" autocomplete="off" spellcheck="false" required disabled>
+    </div>
+    <p id="model-check" class="muted" role="status"></p>
+    <input type="hidden" name="objective" value="tpot">
+    <fieldset id="optimization-fields">
+      <h3 id="optimization-title"></h3>
+      <p class="muted" id="optimization-note"></p>
+      <button type="button" class="text-button" id="optimization-setup" hidden></button>
+      <p class="muted" id="development-hint"></p>
+      <div class="capture-consent">
+        <label for="create-auto-capture">S3 自动补采</label>
+        <select id="create-auto-capture" autocomplete="off" aria-describedby="capture-hint"></select>
+        <small id="capture-hint" aria-live="polite"></small>
+      </div>
+      <fieldset id="autonomous-options" hidden disabled>
+        <div class="optimization-limits">
+          <label><span class="field">提交检查上限（1–5 次）</span><input id="attempts" type="number" min="1" max="5" value="3" required aria-describedby="development-hint"></label>
+          <label><span class="field">实验时限（1–24 小时）</span><input id="hours" type="number" min="1" max="24" value="6" required aria-describedby="budget-hint"></label>
+        </div>
+        <p class="muted" id="budget-hint">确认暂停或自动推进因报错停止后不再计时，继续运行时沿用剩余时限。等待审批仍计时。到期不再推进，不会强制终止已开始的正式 GPU 测量。模型调用和 GPU 运行可能产生费用。</p>
+        <label class="field" for="patch-approval">补丁审批方式</label>
+        <select id="patch-approval" autocomplete="off">
+          <option value="manual">人工审批 · 逐版确认后实测</option>
+          <option value="auto">自动审批 · 仅本次实验</option>
+        </select>
+        <p>AGH 模型 · <strong id="optimization-model"></strong></p>
+        <label class="patch-consent"><input type="checkbox" id="source-consent" required>我有权并同意将本次实验相关的框架源码、实验摘要和模型元数据发送给 AGH 所用的模型服务。</label>
+        <label class="patch-consent" hidden><input type="checkbox" id="execution-consent" autocomplete="off" required disabled>我授权仅本次实验在静态校验通过后，无需逐版确认，以 SSH 登录用户的权限在 GPU 服务器执行生成的代码，失败时在预算内自动修复并重试。这不是系统级沙箱，代码可能读写文件或访问网络。不会自动上线。</label>
+      </fieldset>
+    </fieldset>
+    <p class="muted">提交后自动开始测试。续跑沿用本次授权。</p>
+    <p class="dialog-error" id="create-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="outline" id="cancel-create">取消</button>
+      <button type="submit" class="primary">提交任务</button>
+    </div>
+  </form>
+</dialog>
+</template>
+</div>

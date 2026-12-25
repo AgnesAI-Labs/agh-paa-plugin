@@ -1,0 +1,70 @@
+.kb-view {
+  container: knowledge / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+.kb-view .page-head > div { flex: 1 1 420px; }
+.kb-view .notice { margin: 0; }
+#kb-retry { justify-self: start; }
+.kb-heading, .kb-pager, .kb-pager > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.kb-heading .muted { font-size: 12px; }
+.kb-toolbar, .kb-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+}
+.kb-toolbar { padding-block: 16px; border-bottom: 1px solid var(--line); }
+.kb-filter { grid-template-columns: minmax(200px, 32%) minmax(0, 1fr); gap: 10px; }
+.kb-filter label { min-width: 0; }
+.kb-search { position: relative; }
+.kb-search .icon {
+  position: absolute;
+  inset: 50% auto auto 11px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+#kb-query { padding-inline-start: 34px; }
+.kb-pager { gap: 12px; }
+.kb-pager button { padding-inline: 11px; }
+#kb-items li {
+  display: grid;
+  grid-template-columns: clamp(168px, 22%, 230px) minmax(0, 1fr);
+  gap: var(--space);
+  padding-block: 17px;
+  overflow-wrap: anywhere;
+}
+#kb-items li + li { border-top: 1px solid var(--line); }
+#kb-items li:last-child { padding-bottom: 0; }
+.kb-meta { display: grid; align-content: start; gap: 5px; }
+.kb-category { color: var(--accent); font-size: 13px; font-weight: 600; line-height: 22px; }
+.kb-meta code { color: var(--muted); font: 12px/1.55 var(--mono); user-select: all; }
+#kb-items strong { display: block; font-size: 15px; line-height: 22px; }
+#kb-items p {
+  color: color-mix(in srgb, var(--text) 42%, var(--muted));
+  font-size: 13.5px;
+  line-height: 1.65;
+  margin-top: 5px;
+}
+#kb-empty { text-align: center; padding: 32px 0 16px; }
+@container knowledge (max-width: 840px) {
+  .kb-toolbar { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 14px 12px; }
+}
+@container knowledge (max-width: 640px) {
+  #kb-items li { grid-template-columns: minmax(0, 1fr); gap: 5px; padding-top: 14px; }
+  .kb-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; }
+}
+@container knowledge (max-width: 490px) {
+  .kb-filter { grid-template-columns: minmax(0, 1fr); }
+  .kb-pager { gap: 6px; }
+  #kb-range { font-size: 12px; }
+  .kb-pager button { padding-inline: 9px; }
+}

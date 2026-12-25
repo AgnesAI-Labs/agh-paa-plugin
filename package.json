@@ -1,0 +1,131 @@
+{
+  "name": "@agh/paa-plugin",
+  "version": "0.21.1",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=24.10" },
+  "packageManager": "pnpm@10.34.5",
+  "exports": { ".": "./dist/index.js", "./package.json": "./package.json" },
+  "files": ["dist/index.js", "dist/engine.tar.gz", "dist/darwin-arm64.tar.gz", "dist/linux-x64.tar.gz", "dist/win32-x64.tar.gz", "client/index.js", "client/agnes.client.json", "assets/gsm8k/full-tasks.json", "assets/gsm8k/plan.json", "assets/gsm8k/LICENSE"],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/bridge.test.mjs test/opencode*.test.mjs test/agh*.test.mjs && node scripts/test-python.mjs",
+    "test:e2e": "node --test test/*.e2e.test.mjs",
+    "check:activation": "node --import tsx scripts/check-activation.mjs"
+  },
+  "devDependencies": { "esbuild": "0.28.2", "tsx": "4.23.13" },
+  "agnes": {
+    "plugins": [{
+      "id": "ext:agh-paa/main",
+      "export": "main",
+      "apiRange": "^5.33.0",
+      "runtime": "in-process",
+      "inject": ["services", "profileRuntime"],
+      "capabilities": {
+        "ui": true,
+        "store": true,
+        "model": true,
+        "managedServices": [{
+          "id": "paamodels", "scope": "profile", "artifact": { "kind": "in-process" },
+          "healthPath": "/health", "listeners": [], "startupTimeoutMs": 30000, "shutdownTimeoutMs": 5000,
+          "apiVersion": "1.0.0", "requires": []
+        }],
+        "network": ["127.0.0.1", "registry.npmjs.org", "api.deepseek.com"],
+        "exec": ["tar", "python3.12", "git", "ssh", "node", "opencode", "tar.exe", "python.exe", "ssh.exe", "node.exe", "opencode.exe"],
+        "filesystem": { "read": ["data/paa/*"], "write": ["data/paa/*"] },
+        "services": [
+          {
+            "name": "paa.console.read",
+            "scope": "profile",
+            "kind": "query",
+            "inputSchema": {
+              "type": "object", "additionalProperties": false, "required": ["path"],
+              "properties": {
+                "path": { "type": "string", "maxLength": 50000 },
+                "revision": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+              }
+            },
+            "outputSchema": { "type": "object", "required": ["status", "data"], "properties": { "status": { "type": "integer" }, "data": {} } },
+            "timeoutMs": 30000, "maxResultBytes": 1048576
+          },
+          {
+            "name": "paa.console.execute",
+            "scope": "profile",
+            "kind": "effect",
+            "effectPolicy": {
+              "isDestructive": true, "isOpenWorld": true, "requiresApproval": "always",
+              "approvalScopes": [], "replay": "never"
+            },
+            "inputSchema": {
+              "type": "object", "additionalProperties": false, "required": ["method", "path"],
+              "properties": {
+                "method": { "enum": ["POST", "DELETE"] },
+                "path": { "type": "string", "maxLength": 2048 },
+                "revision": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                "key": { "type": "string", "pattern": "^[a-f0-9-]{36}$" },
+                "body": { "type": "object", "maxProperties": 12, "properties": { "payload": { "type": "string", "maxLength": 54652 }, "auto_capture": { "type": "boolean" }, "capture_policy": { "enum": ["on_demand"] } }, "additionalProperties": { "anyOf": [{ "type": "string", "maxLength": 4095 }, { "type": "integer" }] } }
+              }
+            },
+            "outputSchema": { "type": "object", "required": ["status", "data"], "properties": { "status": { "type": "integer" }, "data": {} } },
+            "timeoutMs": 30000, "maxResultBytes": 1048576
+          },
+          {
+            "name": "paamodels.status", "scope": "profile", "kind": "query",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+            "outputSchema": {}, "timeoutMs": 30000, "maxResultBytes": 65536
+          },
+          {
+            "name": "paamodels.configuration", "scope": "profile", "kind": "query",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+            "outputSchema": {}, "timeoutMs": 30000, "maxResultBytes": 65536
+          },
+          {
+            "name": "paamodels.check", "scope": "profile", "kind": "query",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+            "outputSchema": {}, "timeoutMs": 30000, "maxResultBytes": 65536
+          },
+          {
+            "name": "paamodels.retry", "scope": "profile", "kind": "effect",
+            "effectPolicy": { "isDestructive": true, "isOpenWorld": true, "requiresApproval": "always", "approvalScopes": [], "replay": "never" },
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+            "outputSchema": {}, "timeoutMs": 30000, "maxResultBytes": 65536
+          },
+          {
+            "name": "paamodels.reconcile", "scope": "profile", "kind": "effect",
+            "effectPolicy": { "isDestructive": true, "isOpenWorld": true, "requiresApproval": "always", "approvalScopes": [], "replay": "never" },
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+            "outputSchema": {}, "timeoutMs": 30000, "maxResultBytes": 65536
+          },
+          {
+            "name": "paamodels.configure", "scope": "profile", "kind": "effect",
+            "effectPolicy": { "isDestructive": true, "isOpenWorld": true, "requiresApproval": "always", "approvalScopes": [], "replay": "never" },
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+            "outputSchema": {}, "timeoutMs": 30000, "maxResultBytes": 65536
+          }
+        ]
+      },
+      "metadata": {
+        "displayName": "AGH PAA",
+        "summary": "Run SGLang inference optimization experiments through PAA.",
+        "description": "Run the bundled PAA engine and use your AGH model for review and patch drafts.",
+        "locales": { "zh-CN": {
+          "displayName": "AGH 推理优化", "summary": "使用 PAA 测量推理基线、验证候选方案并交付补丁。",
+          "description": "使用 AGH 已配置的模型复核实测证据、生成补丁草稿。自主开发可逐版人工审批，或仅授权本次实验自动实测。"
+        } }
+      }
+    }],
+    "metadata": {
+      "displayName": "AGH PAA",
+      "summary": "SGLang inference optimization workbench for PAA.",
+      "description": "Includes PAA, GSM8K-1319, an offline public reference catalog and Python 3.12 for Windows x64, Apple Silicon and Linux x86-64 (glibc). Tune SGLang on Linux GPUs over OpenSSH. Select an AGH model for background review and patch drafts without opening a conversation, or use OpenCode with your DeepSeek API key.",
+      "locales": { "zh-CN": {
+        "displayName": "AGH 推理优化",
+        "summary": "SGLang 推理优化实验工作台。",
+        "description": "内置 PAA、GSM8K-1319、离线公开经验和 Python 3.12，支持 Windows x64、Apple 芯片 Mac 和 Linux x86-64（glibc）。通过 OpenSSH 连接 Linux GPU 服务器调优 SGLang。Windows 需启用 OpenSSH 客户端。可直接选择 AGH 模型在后台复核证据和生成补丁，无需打开会话；也可选用 OpenCode 和自己的 DeepSeek API Key。"
+      } }
+    },
+    "provides": ["ui", "service"],
+    "clientDescriptors": [{ "rowId": "ext:agh-paa/main", "path": "./client/agnes.client.json" }]
+  }
+}
