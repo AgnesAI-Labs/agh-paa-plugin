@@ -1,5 +1,6 @@
 import template from './datasets-view.html'
 import { prepareUpload } from './dataset-upload.js'
+import { raw } from './i18n.js'
 
 function size(bytes) {
   if (bytes < 1024) return `${bytes} B`
@@ -11,10 +12,11 @@ export function mountDatasets(panel, { signal, request, settings, isVisible, ope
   const get = selector => panel.querySelector(selector)
   const list = get('[data-list]'), file = get('input'), upload = get('[data-upload]'), refresh = get('[data-refresh]')
   const fileName = get('[data-file-name]'), fileSize = get('[data-file-size]')
-  const pickerLabel = fileName.textContent
+  const pickerLabel = '选择 JSON 或 JSONL 文件'
   const message = get('[data-message]'), status = get('[data-status]')
   const config = settings()
   const managed = config.managed && config.ready !== false && !config.paused
+  if (managed) get('[data-target]').translate = false
   get('[data-target]').textContent = managed
     ? `SSH · ${config.user ? config.user + '@' : ''}${config.host}:${config.port} · ${config.workspace}`
     : config.paused ? 'SSH 已断开。可离线管理数据，重新连接后再部署到工作区。'
@@ -32,9 +34,14 @@ export function mountDatasets(panel, { signal, request, settings, isVisible, ope
     node.dataset.error = String(error)
   }
 
+  function receipt(name, text) {
+    notice(message, text)
+    message.prepend(raw(name), ' · ')
+  }
+
   function showFile() {
     const selected = file.files[0]
-    fileName.textContent = selected ? selected.name : pickerLabel
+    fileName.replaceChildren(selected ? raw(selected.name) : pickerLabel)
     fileSize.hidden = !selected
     fileSize.textContent = selected ? `${size(selected.size)} · 重新选择` : ''
   }
@@ -136,17 +143,17 @@ export function mountDatasets(panel, { signal, request, settings, isVisible, ope
         file.value = ''
         showFile()
         render()
-        notice(message, `${result.item.name} · ${result.reused ? '内容相同，已复用本地数据' : '已保存到当前 AGH 配置'}。`)
+        receipt(result.item.name, result.reused ? '内容相同，已复用本地数据。' : '已保存到当前 AGH 配置。')
       } else {
         const result = await request(`/datasets/${action}`, { method: 'POST', body: { datasetId: item.id } })
         if (!current(token)) return
         if (action === 'deploy') {
           deployed.add(result.id)
-          notice(message, `${item.name} · ${result.reused ? '已校验并复用服务器副本' : '已部署到当前工作区'}。`)
+          receipt(item.name, result.reused ? '已校验并复用服务器副本。' : '已部署到当前工作区。')
         } else {
           items = items.filter(row => row.id !== item.id)
           render()
-          notice(message, `${item.name} · 已从本地移除。服务器副本和已有任务均保留。`)
+          receipt(item.name, '已从本地移除。服务器副本和已有任务均保留。')
         }
       }
     } catch (error) {

@@ -93,6 +93,7 @@ export function mountCanvas(root, { signal, isVisible }, title) {
 
 function viewport({ main, surface, scene, footer, signal }) {
   let width, height, x = 0, y = 0, scale = 1, drag, moving = false, frame
+  let adjusted = false
   const hint = el(footer, 'span', '拖动画布 · 滚轮缩放', 'studio-help')
   const tools = el(footer, 'div', null, 'studio-tools')
   tools.setAttribute('role', 'group')
@@ -160,9 +161,18 @@ function viewport({ main, surface, scene, footer, signal }) {
       refresh()
       return
     }
+    // Translated headers and toolbars can wrap to a different height. Keep the
+    // manually chosen scale and center instead of fitting the entire world again.
+    if (adjusted && width === surface.clientWidth && footer.clientWidth && surface.clientHeight) {
+      y += (surface.clientHeight - height) / 2
+      height = surface.clientHeight
+      draw()
+      return
+    }
     fit()
   }
   function fit() {
+    adjusted = false
     if (!footer.clientWidth) {
       width = 0
       scene.style.removeProperty('transform')
@@ -178,6 +188,7 @@ function viewport({ main, surface, scene, footer, signal }) {
     draw()
   }
   function zoom(value, cx = width / 2, cy = height / 2) {
+    adjusted = true
     const next = clamp(value, .25, 2.6)
     x = cx + (x - cx) * next / scale
     y = cy + (y - cy) * next / scale
@@ -185,6 +196,7 @@ function viewport({ main, surface, scene, footer, signal }) {
     draw()
   }
   function locate(event) {
+    adjusted = true
     const r = canvas.getBoundingClientRect()
     x = width / 2 - worldWidth * scale * (event.detail ? (event.clientX - r.left) / r.width : .5)
     y = height / 2 - worldHeight * scale * (event.detail ? (event.clientY - r.top) / r.height : .5)
@@ -212,6 +224,7 @@ function viewport({ main, surface, scene, footer, signal }) {
   }
   surface.onpointermove = event => {
     if (drag?.id !== event.pointerId) return
+    adjusted = true
     x = event.clientX - drag.dx
     y = event.clientY - drag.dy
     draw()

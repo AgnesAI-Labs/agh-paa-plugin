@@ -3,6 +3,7 @@ import { preflightPath } from './model.js'
 import { directoryDetails, modelPicker } from './resources.js'
 import { captureAuthorization, mountCaptureChoice, mountCaptureHistory } from './automation-view.js'
 import { historyPages } from './history-pages.js'
+import { formatDate, raw } from './i18n.js'
 
 const tasks = '/v1/tasks'
 const validId = /^t_[a-f0-9]{12}$/
@@ -22,13 +23,14 @@ const results = { done: '已完成', pass: '通过', fail: '未通过' }
 const label = (map, key) => Object.hasOwn(map, key) ? map[key] : key
 const percent = value => `${Math.round(value * 1000) / 10}%`
 
-function element(tag, text) {
+function element(tag, text, original = false) {
   const node = document.createElement(tag)
+  if (original) node.translate = false
   node.textContent = text ?? '—'
   return node
 }
 
-function table(title, headings, rows) {
+function table(title, headings, rows, resultLabels) {
   const node = document.createElement('table')
   node.createCaption().textContent = title
   const header = node.createTHead().insertRow()
@@ -36,7 +38,10 @@ function table(title, headings, rows) {
   const body = node.createTBody()
   for (const cells of rows) {
     const row = body.insertRow()
-    cells.forEach((value, i) => row.append(element(i ? 'td' : 'th', value)))
+    cells.forEach((value, i) => {
+      const localized = resultLabels && i === 2 && Object.hasOwn(resultLabels, value)
+      row.append(element(i ? 'td' : 'th', localized ? resultLabels[value] : value, !localized))
+    })
   }
   return node
 }
@@ -51,12 +56,20 @@ function renderReport($, { metrics, changes, image_ref, note }) {
     ])
     if (rows.length) report.append(table(title, ['指标', '变化', '判定'], rows))
   }
-  if (metrics?.noise_margin != null) report.append(element('p', `噪声容限：${metrics.noise_margin}`))
+  if (metrics?.noise_margin != null) {
+    const margin = element('p', '噪声容限：')
+    margin.append(raw(metrics.noise_margin))
+    report.append(margin)
+  }
   if (changes?.length) {
     report.append(table('候选变更', ['候选', '阶段', '结果'], changes.map(change =>
-      [change.candidate, change.stage, label(results, change.result)])))
+      [change.candidate, change.stage, change.result]), results))
   }
-  if (image_ref) report.append(element('p', `镜像：${image_ref}`))
+  if (image_ref) {
+    const image = element('p', '镜像：')
+    image.append(raw(image_ref))
+    report.append(image)
+  }
   if (!report.childElementCount) report.append(element('p', '暂无指标或候选变更。'))
   $('report-note').textContent = note || ''
 }
@@ -262,8 +275,9 @@ export function mountTasks(panel, context) {
         button = document.createElement('button')
         button.className = 'run-button'
         button.value = row.task_id
-        button.append(element('strong', row.model), document.createElement('span'), element('small', row.task_id),
-          element('time', new Date(row.created_at * 1000).toLocaleString('zh-CN')))
+        const time = document.createElement('time')
+        time.textContent = formatDate(time, new Date(row.created_at * 1000), 'datetime')
+        button.append(element('strong', row.model, true), document.createElement('span'), element('small', row.task_id, true), time)
         button.onclick = () => {
           if (selected === row.task_id || pending) return
           message('')
@@ -277,7 +291,10 @@ export function mountTasks(panel, context) {
       if (data.status === 'queued' || data.status === 'running') busy = true
       button.dataset.status = data.status
       const summary = `${label(statuses, data.status)} · ${label(stages, data.stage)} · ${percent(data.progress)}`
-      if (button.children[1].textContent !== summary) button.children[1].textContent = summary
+      if (button.dataset.summary !== summary) {
+        button.dataset.summary = summary
+        button.children[1].textContent = summary
+      }
     })
     $('busy').hidden = !busy
     $('count').textContent = `已加载 ${rows.length} 条`
@@ -307,17 +324,17 @@ export function mountTasks(panel, context) {
     const seconds = task.elapsed_seconds
     const facts = $('facts')
     facts.replaceChildren()
-    function fact(name, value) {
+    function fact(name, value, original = false) {
       const item = document.createElement('div')
-      item.append(element('dt', name), element('dd', value))
+      item.append(element('dt', name), element('dd', value, original))
       facts.append(item)
     }
-    fact('优化目标', task.objective.toUpperCase())
+    fact('优化目标', task.objective.toUpperCase(), true)
     const permission = captureAuthorization(task)
     if (permission) fact('创建时自动补采', permission)
     renderCaptures(`${archive?.release || ''}/${task.task_id}`, task.capture_history)
     fact('已用时间', `${Math.floor(seconds / 3600)} 时 ${Math.floor(seconds / 60) % 60} 分 ${seconds % 60} 秒`)
-    if (task.current_operator) fact('当前算子', task.current_operator)
+    if (task.current_operator) fact('当前算子', task.current_operator, true)
     $('reason').hidden = !task.reason
     $('reason').textContent = task.reason || ''
     $('cancel').hidden = readOnly() || !working.has(task.status)

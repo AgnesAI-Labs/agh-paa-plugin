@@ -106,7 +106,7 @@
           <strong>本次检测已授权的仓库外路径</strong>
           <button type="button" class="text-button" data-revoke>清除草稿授权</button>
         </div>
-        <code></code>
+        <code translate="no"></code>
         <p class="muted">修改任一输入项会清除草稿授权。只有重新初始化后才会替换生效配置。</p>
       </section>
       <details>
@@ -142,9 +142,9 @@
     <section class="setup-links" data-source-issue hidden>
       <strong></strong>
       <p data-reason></p>
-      <p>源码导入目录：<code data-import></code></p>
-      <p>软链接：<code data-link></code></p>
-      <p>指向：<code data-link-target></code></p>
+      <p>源码导入目录：<code data-import translate="no"></code></p>
+      <p>软链接：<code data-link translate="no"></code></p>
+      <p>指向：<code data-link-target translate="no"></code></p>
       <p class="muted" data-advice></p>
       <button class="secondary" data-approve-link>授权此路径并重新检测</button>
     </section>
@@ -156,7 +156,7 @@
       <section><h3>本地模型</h3><div data-models></div></section>
     </div>
     <div class="setup-row workspace-heading"><h2 class="setup-title" tabindex="-1"><span>3</span>初始化工作区</h2><strong data-deployment></strong></div>
-    <p class="muted" data-workspace></p>
+    <p class="muted" data-workspace translate="no"></p>
     <div data-deploy-checks></div>
     <p class="muted">远端仅写入 ~/.agh/paa/，创建隔离的 venv，部署随插件版本发布的 PAA 驱动、运行器和公开经验目录。不会修改全局 pip 环境或现有服务，也不安装 GPU 驱动、CUDA 或 SGLang。</p>
     <div class="setup-row"><button class="primary" data-install>初始化并使用</button><span class="muted" data-install-note></span></div>
@@ -170,7 +170,7 @@
     <p class="muted" data-hint></p>
     <div id="l3-body" hidden>
       <div class="setup-row">
-        <strong data-server></strong>
+        <strong data-server translate="no"></strong>
         <button type="button" class="text-button" data-reload>刷新状态与资源</button>
       </div>
       <p data-message aria-live="polite" hidden></p>

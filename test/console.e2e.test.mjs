@@ -27,7 +27,7 @@ const publicKnowledge = {
 }
 const patch = Buffer.from('diff --git a/算子.py b/算子.py\n')
 
-async function browserHost() {
+async function browserHost(initialLanguage = 'zh-CN') {
   const { outputFiles } = await build({
     bundle: true, write: false, platform: 'browser', format: 'iife',
     alias: { react: web.resolve('react'), 'react-dom/client': web.resolve('react-dom/client') },
@@ -39,6 +39,12 @@ async function browserHost() {
         import { apply } from '../client/index.js'
         const entries = new Map()
         const store = value => ({ getSnapshot: () => value, subscribe: () => () => {} })
+        let language = ${JSON.stringify(initialLanguage)}
+        const listeners = new Set()
+        window.setPaaLanguage = next => {
+          language = next
+          listeners.forEach(listener => listener())
+        }
         const scheme = matchMedia('(prefers-color-scheme: dark)')
         const theme = {
           getSnapshot: () => scheme.matches ? 'dark' : 'light',
@@ -49,7 +55,9 @@ async function browserHost() {
         }
         apply({
           theme, availability: store({ lifetime: 'profile', availability: 'active' }),
-          locale: { register: () => () => {} }, effect: setup => setup(),
+          locale: { register: () => () => {}, getSnapshot: () => language,
+            subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) } },
+          effect: setup => setup(),
           homeEntries: { register(entry) { entries.set(entry.id, entry); return () => entries.delete(entry.id) } },
           profile: { services: { query: window.queryPaa, effect: window.executePaa, readOperation: window.readPaa } }
         })
@@ -433,6 +441,164 @@ async function exercise(page, host) {
   assert.deepEqual(errors, [])
   return fixture.writes
 }
+
+async function switchLanguage(page, language) {
+  await page.evaluate(next => window.setPaaLanguage(next), language)
+  await expect(page.locator('[data-theme]').first()).toHaveAttribute('lang', language)
+}
+
+// Read the rendered UI, including accessible names. Raw reports, identifiers
+// and user data can legitimately contain Chinese in either language.
+async function englishPanel(page, selector) {
+  const remaining = await page.locator(selector).evaluate(root => {
+    const result = []
+    for (const node of [root, ...root.querySelectorAll('*')]) {
+      if (node.closest('[translate=no]') || !node.checkVisibility()) continue
+      const labels = ['aria-label', 'title', 'placeholder'].map(key => node.getAttribute(key))
+      for (const child of node.childNodes) if (child.nodeType === Node.TEXT_NODE) labels.push(child.data)
+      for (const label of labels) if (label && /\p{Script=Han}/u.test(label)) result.push(label.trim())
+    }
+    return [...new Set(result)]
+  })
+  assert.deepEqual(remaining, [], selector)
+}
+
+test('AGH language changes preserve the running canvas, open dialog, pending approval and raw report', async t => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const fixture = experiments()
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  const reads = []
+  const { read } = fixture
+  fixture.read = path => {
+    reads.push(path)
+    if (path === `${api}/01/s7/report`) return '运行中'
+    return read(path)
+  }
+  await openConsole(page, await browserHost(), fixture)
+  const progress = page.locator('#run-status')
+  await expect(progress).toContainText('第 4/8 次测试中')
+  const zoom = page.locator('#experiments .studio-zoom')
+  await page.getByRole('button', { name: '放大', exact: true }).click()
+  const before = await zoom.textContent()
+  const configReads = () => reads.filter(path => path === '/settings').length
+  const count = configReads()
+  await switchLanguage(page, 'en')
+  await expect(zoom).toHaveText(before)
+  await expect(progress).toContainText('4/8')
+  await expect(progress).not.toHaveText(/\p{Script=Han}/u)
+  await expect(page.locator('#navigation button')).toHaveText(['Server setup', 'GPUs & models', 'Evaluation data',
+    'Public knowledge', /Auto tuning/, /Deep optimization/, 'API tasks', 'Manual setup'])
+  if (process.env.PAA_SCREENSHOTS) await page.screenshot({ path: `${process.env.PAA_SCREENSHOTS}/deep-en.png` })
+  await englishPanel(page, '#experiments')
+  await selectRun(page, '01')
+  await page.locator('[data-experiment-tab="evidence"]').click()
+  await page.locator('#s7-report-link').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('pre')).toHaveText('运行中')
+  await dialog.getByRole('button', { name: 'Close report' }).click()
+  await page.locator('#new-run').click()
+  await page.locator('#create-model').selectOption(':path')
+  await page.locator('#create-gpus').fill('2')
+  await page.locator('#create-auto-capture').selectOption('on_demand')
+  const path = page.locator('#create-model-path')
+  await path.fill(manual)
+  const submit = page.locator('#create-form [type=submit]')
+  await expect(submit).toBeEnabled()
+  const preflights = fixture.preflights.length
+  await switchLanguage(page, 'zh-CN')
+  await expect(submit).toHaveText('提交任务')
+  await expect(path).toBeFocused()
+  await switchLanguage(page, 'en')
+  await expect(dialog).toBeVisible()
+  await expect(path).toHaveValue(manual)
+  await expect(page.locator('#create-auto-capture')).toHaveValue('on_demand')
+  await expect(page.locator('#create-gpus')).toHaveValue('2')
+  await englishPanel(page, '#create-dialog')
+  assert.equal(fixture.preflights.length, preflights)
+  assert.equal(configReads(), count)
+  assert.equal(fixture.writes.length, 0)
+  fixture.approvalStatus = 'pending'
+  await submit.click()
+  await expect(page.locator('#notice')).toContainText('Needs attention → Plugin requests')
+  await expect(page.locator('#notice')).toContainText('Allow once or Reject')
+  await switchLanguage(page, 'zh-CN')
+  await expect(page.locator('#notice')).toContainText('允许一次')
+  fixture.approvalStatus = 'allowed'
+  await expect(page.locator('#create-error')).toHaveText('重试 1')
+  assert.deepEqual(fixture.writes.map(w => w.body), [{ model: manual, gpu_num: 2, objective: 'tpot',
+    auto_capture: true, capture_policy: 'on_demand' }])
+  assert.deepEqual(errors, [])
+})
+
+test('English startup localizes new pages, field validation and timestamps without changing data', async t => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1200, height: 860 }, timezoneId: 'UTC' })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  const task = { task_id: 't_123456789abc', model: '已完成', status: 'needs_human', stage: 'preparing',
+    progress: 0.1, objective: 'tpot', created_at: 10, elapsed_seconds: 38, options: ['approve', 'reject'] }
+  const host = await browserHost('en')
+  const fixture = experiments()
+  await openConsole(page, host, {
+    read(path) {
+      if (path === '/settings') return { configured: true, mode: 'inherit', port: 22, revision: 'a'.repeat(64) }
+      if (path === '/knowledge/public') return { ...publicKnowledge, items: [{ ...publicKnowledge.items[0], title: '自动调优' }] }
+      if (path === '/datasets') return { items: [builtin] }
+      if (path === '/v1/gpus') return { total_gpus: 1, free_gpus: 1, available_gpus: 1, gpus: [
+        { index: 0, name: 'Test GPU', available: true, supported: true, memory_total_mib: 24000, memory_used_mib: 1600, utilization_pct: 5 }] }
+      if (path === '/v1/tasks?limit=100') return { tasks: [task] }
+      if (path === `/v1/tasks/${task.task_id}`) return task
+      return fixture.read(path)
+    },
+  })
+  const tab = name => page.locator(`#navigation [data-page=${name}]`).click()
+  await tab('setup')
+  const input = page.locator('#setup [name=host]')
+  await input.fill('gpu-test')
+  const key = page.locator('#setup [name=key]')
+  await key.fill('relative')
+  const validity = () => key.evaluate(node => node.validationMessage)
+  assert.match(await validity(), /[A-Za-z]/)
+  assert.doesNotMatch(await validity(), /\p{Script=Han}/u)
+  await switchLanguage(page, 'zh-CN')
+  assert.match(await validity(), /\p{Script=Han}/u)
+  await switchLanguage(page, 'en')
+  await expect(input).toHaveValue('gpu-test')
+  await expect(key).toHaveValue('relative')
+  await expect(key).toBeFocused()
+  if (process.env.PAA_SCREENSHOTS) await page.screenshot({ path: `${process.env.PAA_SCREENSHOTS}/setup-en.png` })
+  await englishPanel(page, '#setup')
+  await tab('server')
+  await expect(page.locator('#server')).toBeVisible()
+  await englishPanel(page, '#server')
+  await tab('resources')
+  await expect(page.locator('#resources')).toContainText('Test GPU')
+  await englishPanel(page, '#resources')
+  await tab('datasets')
+  await expect(page.locator('#datasets')).toContainText('GSM8K')
+  await englishPanel(page, '#datasets')
+  await tab('knowledge')
+  await expect(page.locator('#kb-items')).toContainText('自动调优')
+  await englishPanel(page, '#knowledge')
+  await tab('tasks')
+  const time = page.locator('#task-list time')
+  await expect(time).toContainText('AM')
+  await expect(page.locator('#task-list strong')).toHaveText('已完成')
+  await expect(page.locator('#task-status')).not.toHaveText(/\p{Script=Han}/u)
+  await englishPanel(page, '#tasks')
+  await switchLanguage(page, 'zh-CN')
+  await expect(time).not.toContainText('AM')
+  await expect(page.locator('#task-status')).toHaveText('待审批')
+  await switchLanguage(page, 'en')
+  await expect(time).toContainText('AM')
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert.ok(await page.locator('[data-theme]').first().evaluate(el => el.scrollWidth <= el.clientWidth))
+  assert.deepEqual(errors, [])
+})
 
 test('AGH preserves PAA console actions, review evidence, downloads and retry semantics', async t => {
   const browser = await chromium.launch()
@@ -1301,6 +1467,12 @@ test('SGLang setup invalidates stale drafts, enables tuning without a reference 
   await page.locator('#tune [name=level]').selectOption('L2')
   await switchTheme(page, 'tune', 'dark')
   await expect(page.locator('#tune [name=level]')).toHaveValue('L2')
+  await switchLanguage(page, 'en')
+  await expect(page.locator('#tune [name=level]')).toHaveValue('L2')
+  await expect(page.locator('#tune [data-start]')).not.toHaveText(/\p{Script=Han}/u)
+  await expect(page.locator('#tune [name=level]')).toBeVisible()
+  await englishPanel(page, '#tune')
+  await switchLanguage(page, 'zh-CN')
   await page.locator('#tune [data-start]').click()
   await expect(page.locator('#tune article')).toContainText('+10.00%')
   await expect(page.locator('#tune .studio-sheet')).toBeHidden()
@@ -1309,6 +1481,12 @@ test('SGLang setup invalidates stale drafts, enables tuning without a reference 
   await expect(page.locator('#tune [data-trial="3"]')).toContainText('失败')
   await expect(page.locator('#tune [data-trial="3"]')).not.toContainText('tokens/s')
   await shot('tuning-dark')
+  await switchLanguage(page, 'en')
+  await expect(page.locator('#tune [data-trial="3"]')).not.toHaveText(/\p{Script=Han}/u)
+  await expect(page.locator('#tune article')).toContainText('+10.00%')
+  if (process.env.PAA_SCREENSHOTS) await page.screenshot({ path: `${process.env.PAA_SCREENSHOTS}/tune-en.png` })
+  await englishPanel(page, '#tune')
+  await switchLanguage(page, 'zh-CN')
   await switchTheme(page, 'tune', 'light')
   await expect(page.locator('#tune [data-trial="1"]')).toContainText('110')
   await shot('tuning')

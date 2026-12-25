@@ -1,4 +1,5 @@
 import template from './setup-view.html'
+import { formatDate, raw, validity } from './i18n.js'
 import { keyError, keyHint, validPosixPath } from './local-path.js'
 import { mountL3 } from './l3-view.js'
 import { mountAI } from './opencode-view.js'
@@ -9,6 +10,7 @@ const names = ['host', 'user', 'port', 'key', ...remotePaths]
 function element(tag, text, className) {
   const node = document.createElement(tag)
   node.textContent = text
+  if (tag === 'code') node.translate = false
   if (className) node.className = className
   return node
 }
@@ -63,6 +65,7 @@ export function mountSetup(panel, ctx) {
   }
   const { signal } = ctx
   let base, inspected, busy = false, changing = false, sharedPaths = ''
+  let statusMessage = ''
   const ai = mountAI(find('[data-ai]'), ctx, {
     refresh,
     saved(settings) {
@@ -86,6 +89,7 @@ export function mountSetup(panel, ctx) {
   })
 
   function notify(text = '', error = false) {
+    statusMessage = text
     status.textContent = text
     status.hidden = !text
     status.dataset.error = String(error)
@@ -101,10 +105,10 @@ export function mountSetup(panel, ctx) {
   }
 
   function validatePaths() {
-    fields.key.setCustomValidity(keyError(fields.key.value, base.hostPlatform))
+    validity(fields.key, keyError(fields.key.value, base.hostPlatform))
     for (const name of remotePaths) {
       const input = fields[name]
-      input.setCustomValidity(input.value && !validPosixPath(input.value) ? '请填写规范的 Linux 绝对路径，不含反斜线、重复分隔符或相对路径段。' : '')
+      validity(input, input.value && !validPosixPath(input.value) ? '请填写规范的 Linux 绝对路径，不含反斜线、重复分隔符或相对路径段。' : '')
     }
   }
 
@@ -132,10 +136,11 @@ export function mountSetup(panel, ctx) {
     for (const button of changes) button.disabled = changing || busy || ai.pending
     const help = config.paused ? '已暂停远程访问。重新连接只读校验环境，不会重新部署。'
       : 'SSH 按需连接，断开后保留配置。'
-    find('[data-connection-help]').textContent = `${config.mode === 'inherit' ? '使用启动环境中的 SSH。' : ''}${help}`
+    find('[data-connection-help]').replaceChildren(config.mode === 'inherit' ? '使用启动环境中的 SSH。 ' : '', help)
     const detail = find('[data-connection-detail]')
-    detail.textContent = config.connection === 'error' ? config.connectionDetail || '' : ''
-    detail.hidden = !detail.textContent || status.textContent === detail.textContent
+    const reason = config.connection === 'error' ? config.connectionDetail || '' : ''
+    detail.textContent = reason
+    detail.hidden = !reason || statusMessage === reason
   }
 
   async function changeConnection(action) {
@@ -190,9 +195,11 @@ export function mountSetup(panel, ctx) {
     const config = ctx.settings()
     const changed = dirty() || config.revision !== base.revision
     const host = find('[data-host]')
+    host.translate = !config.host
     host.textContent = config.host || (config.configured ? 'AGH 本机' : '未配置 SSH')
     const currentTarget = find('[data-current]')
-    currentTarget.textContent = config.host ? `${config.user || '默认用户'} · 端口 ${config.port || 22}` : config.configured ? '使用启动环境' : '连接 SGLang 服务器'
+    if (config.host) currentTarget.replaceChildren(config.user ? raw(config.user) : '默认用户', ' · ', `端口 ${config.port || 22}`)
+    else currentTarget.textContent = config.configured ? '使用启动环境' : '连接 SGLang 服务器'
     const release = find('[data-release]')
     release.hidden = !config.release
     release.title = config.release || ''
@@ -246,7 +253,11 @@ export function mountSetup(panel, ctx) {
 
   function item(title, detail, choice) {
     const row = element('div', '', 'setup-item')
-    row.append(element('strong', title), element('p', detail, 'muted'))
+    const heading = element('strong', title || '未知模型')
+    if (title) heading.translate = false
+    const note = element('p', '', 'muted')
+    note.append(...detail)
+    row.append(heading, note)
     if (choice) {
       const button = element('button', '填入路径', 'text-button')
       button.onclick = () => {
@@ -288,26 +299,33 @@ export function mountSetup(panel, ctx) {
 
   function display(result) {
     const { deployment, gpus, services, models, source } = result
-    find('[data-version]').textContent = `SGLang · ${result.version || '未识别版本'}`
-    find('[data-target]').textContent = `Python：${result.python || '未识别'} · 模型：${result.modelPath || '未选择'}`
+    find('[data-version]').replaceChildren('SGLang · ', result.version ? raw(result.version) : '未识别版本')
+    find('[data-target]').replaceChildren('Python：', result.python ? raw(result.python) : '未识别',
+      ' · ', '模型：', result.modelPath ? raw(result.modelPath) : '未选择')
     const detail = find('[data-source]')
     detail.hidden = !source
     if (source) {
       const dirty = source.dirty == null ? '修改状态未知' : source.dirty ? '源码包有修改' : '源码包无修改'
-      detail.textContent = `${source.kind === 'editable' ? '可编辑安装（editable）' : '源码（source）'}：${source.root} · Python 导入目录：${source.pythonPath} · Git：${source.commit || '提交未知'} · ${dirty}`
+      detail.replaceChildren(source.kind === 'editable' ? '可编辑安装（editable）：' : '源码（source）：', raw(source.root),
+        ' · ', 'Python 导入目录：', raw(source.pythonPath), ' · ', 'Git：', source.commit || '提交未知', ' · ', dirty)
     }
     showLinks(find('[data-links]'), source?.links)
     showIssue(result.sourceIssue)
     if (!result.sourceIssue) sharedPaths = source?.sharedPaths || ''
-    find('[data-benchmark]').textContent = `L1 / L2 · ${result.tunable ? '可调优' : '暂不可调优'} · 基准模块：${result.benchmark || '未检测到'}`
+    find('[data-benchmark]').replaceChildren('L1 / L2 · ', result.tunable ? '可调优' : '暂不可调优',
+      ' · ', '基准模块：', result.benchmark ? raw(result.benchmark) : '未检测到')
     showChecks(find('[data-checks]'), result.checks)
-    find('[data-gpus]').replaceChildren(...gpus.map(gpu => item(`#${gpu.index} · ${gpu.name}`, `${gpu.busy ? '占用中' : '空闲'} · ${gpu.freeMiB} / ${gpu.totalMiB} MiB`)))
+    find('[data-gpus]').replaceChildren(...gpus.map(gpu => item(`#${gpu.index} · ${gpu.name}`,
+      [gpu.busy ? '占用中' : '空闲', ` · ${gpu.freeMiB} / ${gpu.totalMiB} MiB`])))
     find('[data-services]').replaceChildren(...services.map(service => {
-      const path = service.sourcePath ? ` · 源码：${service.sourcePath}` : ''
-      return item(service.modelPath || '未知模型', `TP ${service.tp ?? '未知'} · ${service.python || '未识别 Python'}${path}`,
+      const detail = [`TP ${service.tp ?? '未知'}`, ' · ', service.python ? raw(service.python) : '未识别 Python']
+      if (service.sourcePath) detail.push(' · ', '源码：', raw(service.sourcePath))
+      return item(service.modelPath, detail,
         service.modelPath?.startsWith('/') ? service : service.sourcePath && { python: service.python, sourcePath: service.sourcePath })
     }))
-    find('[data-models]').replaceChildren(...models.map(model => item(model.name, `${model.path} · ${model.quant || '量化未知'} · ${model.ready ? '可选' : model.reason || '不可用'}`, model.ready && { modelPath: model.path })))
+    find('[data-models]').replaceChildren(...models.map(model => item(model.name,
+      [raw(model.path), ' · ', model.quant ? raw(model.quant) : '量化未知', ' · ', model.ready ? '可选' : model.reason || '不可用'],
+      model.ready && { modelPath: model.path })))
     find('[data-deployment]').textContent = deployment.ready ? '部署检查通过' : '未部署或需修复'
     find('[data-workspace]').textContent = deployment.workspace || '~/.agh/paa/'
     showChecks(find('[data-deploy-checks]'), deployment.checks)
@@ -361,7 +379,7 @@ export function mountSetup(panel, ctx) {
     try {
       const result = await ctx.request('/upgrade/status')
       probe.textContent = result.busy ? '任务运行中，请暂缓升级插件。先暂停实验或等待任务结束。'
-        : `截至 ${new Date().toLocaleTimeString()}，当前工作区未检测到运行中的任务。升级前请勿启动新任务。`
+        : `截至 ${formatDate(probe, new Date(), 'time')}，当前工作区未检测到运行中的任务。升级前请勿启动新任务。`
     } catch (error) {
       probe.textContent = `未能确认是否空闲，请暂缓升级。${error.message}`
     } finally {

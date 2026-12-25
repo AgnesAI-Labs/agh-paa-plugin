@@ -240,6 +240,7 @@
 .setup-inventory h3 { margin: 0 0 6px; font-size: 14px; }
 .setup-inventory section > div { max-height: 280px; overflow: auto; font-size: 13px; }
 .setup-inventory section > div:empty::before { content: '未检测到'; color: var(--muted); }
+:host([lang=en]) .setup-inventory section > div:empty::before { content: 'Not detected'; }
 .setup-item { padding: 5px 2px; }
 .setup-item + .setup-item { border-top: 1px solid var(--line); }
 .setup-item .text-button { padding-inline: 0; }
@@ -265,6 +266,21 @@
 .l3-wizard [data-results]:empty, .l3-wizard [data-cards]:empty { display: none; }
 .l3-wizard [data-reason] { color: var(--warning); }
 .l3-wizard .setup-links button { justify-self: start; max-width: 100%; }
+:host([lang=en]) .setup-guide li button { white-space: normal; text-align: start; }
+:host([lang=en]) .setup-guide i { flex: none; }
+:host([lang=en]) .setup-guide small { text-align: end; }
+:host([lang=en]) .l3-wizard :is([data-start], [data-l3-check]) {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.4;
+  padding-block: 8px;
+}
+@container setup (min-width: 651px) {
+  :host([lang=en]) .agent-fields { grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); }
+}
+@container setup (max-width: 650px) {
+  :host([lang=en]) .agent-fields { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-height: 800px) {
   .setup-view form fieldset { gap: 9px; }
   .setup-view form .setup-fields { row-gap: 10px; }
@@ -283,6 +299,7 @@
   .setup-guide ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .setup-guide li button { display: grid; justify-items: center; gap: 4px; font-size: 12px; }
   .setup-guide small { margin: 0; }
+  :host([lang=en]) .setup-guide li button, :host([lang=en]) .setup-guide small { text-align: center; }
   .setup-guide li:not(:last-child)::after {
     inset: 11px auto auto calc(50% + 17px);
     width: calc(100% - 34px);

@@ -222,6 +222,19 @@
 #experiments #create-form .dialog-actions .primary { min-width: 112px; }
 #experiments .report-dialog { max-height: 90dvh; }
 
+#experiments:lang(en) #progress-status { white-space: normal; }
+#experiments:lang(en) .dial-hub b { font-size: 25px; text-wrap: balance; }
+#experiments:lang(en) .sequence .step { grid-template-rows: auto 1fr; }
+#experiments:lang(en) .sequence b { align-self: start; text-wrap: balance; }
+#experiments:lang(en) :is(.experiment-target, .optimization-limits) { align-items: end; }
+@container paa (min-width: 741px) {
+  #experiments:lang(en) .dial-lookup { width: max-content; }
+  #experiments:lang(en) .specimen { padding: 18px 22px; }
+  #experiments:lang(en) .specimen h2 { margin-top: 10px; font-size: 21px; }
+  #experiments:lang(en) .specimen p { line-height: 1.5; margin-bottom: 10px; }
+  #experiments:lang(en) .spec-controls { margin-top: 12px; }
+}
+
 @container studio (max-width: 950px) {
   #experiments .studio-ops :is(#refresh, #new-run, #delete-run) { min-height: 32px; padding: 6px 10px; }
   #experiments .sequence { padding: 6px; }
@@ -241,6 +254,7 @@
   .experiment-analysis .dial { width: min(84cqi, 365px); height: auto; aspect-ratio: 600/540; position: relative; margin: 0 auto; left: auto; }
   .dial-hub { gap: 4px; width: 42%; height: 31%; }
   .dial-hub b { font-size: clamp(14px, 4cqi, 20px); }
+  #experiments:lang(en) .dial-hub b { font-size: clamp(13px, 3.5cqi, 17px); }
   .dial-hub small, .dial-hub span { font-size: 11px; }
   .dial-leaders { display: none; }
   .dial-legend { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); }

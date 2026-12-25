@@ -87,7 +87,7 @@
 #task-facts dd { font-weight: 550; margin-top: 3px; }
 #task-reason { margin-top: 16px; padding: 10px 12px; border-radius: 7px; background: var(--canvas); white-space: pre-wrap; font-size: 13px; }
 .task-controls:not(:has(button:not([hidden]))) { display: none; }
-.task-review-fields { grid-template-columns: minmax(160px, 1fr) minmax(0, 2fr); }
+.task-review-fields { grid-template-columns: minmax(204px, 1fr) minmax(0, 2fr); }
 #task-note { resize: vertical; }
 #task-report { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-top: 12px; }
 #task-report p { font-size: 13px; color: var(--muted); }

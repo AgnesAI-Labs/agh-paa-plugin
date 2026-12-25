@@ -159,9 +159,13 @@ try {
   assert.equal(pending.state, 'approval-required')
   const grant = (await host.profileServices.listDecisions(identity)).find(d => d.handle.id === pending.decision.id)
   const warning = grant.request.spec.subject.presentation
-  assert.match(warning.title, /本次实验自动执行/)
-  assert.ok(warning.reviewFields.some(field => /3 版草稿、6 小时.*SSH 用户权限.*不再逐版询问.*重测同一版/.test(field.value)))
-  assert.ok(warning.reviewFields.some(field => field.label === 'S3 自动补采' && /未授权/.test(field.value)))
+  assert.match(warning.title['zh-CN'], /本次实验自动执行/)
+  assert.match(warning.title.en, /GPU/)
+  assert.ok(warning.reviewFields.length <= 16)
+  assert.ok(warning.reviewFields.some(field => /3 版草稿、6 小时.*SSH 用户权限.*不再逐版询问.*重测同一版/.test(field.value['zh-CN']) &&
+    /3.*6.*SSH.*sandbox/.test(field.value.en)))
+  assert.ok(warning.reviewFields.some(field => field.label['zh-CN'] === 'S3 自动补采' && /未授权/.test(field.value['zh-CN']) &&
+    /GPU.*not authorized/.test(field.value.en)))
   await host.profileServices.answerDecision({ handle: grant.handle, revision: grant.revision, commandId: randomUUID(),
     response: { option: 'rejected', value: null } }, identity)
   assert.equal((await submit()).state, 'refused')
@@ -173,8 +177,8 @@ try {
   assert.equal(taskReceipt.state, 'approval-required')
   const taskDecision = (await host.profileServices.listDecisions(identity)).find(d => d.handle.id === taskReceipt.decision.id)
   const taskReview = taskDecision.request.spec.subject.presentation.reviewFields
-  assert.ok(taskReview.some(field => field.label === 'S3 自动补采' && /多次按需补采.*离线分析.*完整回放原版.*不授权执行生成代码/.test(field.value)))
-  assert.ok(taskReview.some(field => /不复用预置补丁/.test(field.value)))
+  assert.ok(taskReview.some(field => field.label['zh-CN'] === 'S3 自动补采' && /多次按需补采.*离线分析.*完整回放原版.*不授权执行生成代码/.test(field.value['zh-CN'])))
+  assert.ok(taskReview.some(field => /不复用预置补丁/.test(field.value['zh-CN'])))
   await host.profileServices.answerDecision({ handle: taskDecision.handle, revision: taskDecision.revision, commandId: randomUUID(),
     response: { option: 'rejected', value: null } }, identity)
   assert.equal((await submitTask()).state, 'refused')
@@ -187,8 +191,8 @@ try {
     assert.equal(receipt.state, 'approval-required', JSON.stringify(receipt))
     const decision = (await host.profileServices.listDecisions(identity)).find(d => d.handle.id === receipt.decision.id)
     const review = decision.request.spec.subject.presentation
-    assert.match(review.title, /删除.*保留实验文件/)
-    assert.ok(review.reviewFields.some(field => field.value.includes(runId)))
+    assert.match(review.title['zh-CN'], /删除.*保留实验文件/)
+    assert.ok(review.reviewFields.some(field => field.value?.includes?.(runId)))
     assert.equal((await query(runs)).data.runs[0].run_id, runId)
     await host.profileServices.answerDecision({ handle: decision.handle, revision: decision.revision, commandId: randomUUID(), response: { option, value: null } }, identity)
     const outcome = await act()

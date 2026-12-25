@@ -94,8 +94,8 @@
         <div class="run-heading">
           <div>
             <p class="eyebrow">PAA 实验</p>
-            <h1 id="model"></h1>
-            <p class="run-id" id="run-id"></p>
+            <h1 id="model" translate="no"></h1>
+            <p class="run-id" id="run-id" translate="no"></p>
             <p class="muted" id="run-policy"></p>
             <p class="muted" id="run-clock" hidden></p>
             <p class="muted" id="task-managed" hidden>此实验由 API 任务管理，仅供查看。请在「API 任务」中审批或取消。</p>
@@ -133,7 +133,7 @@
         </details>
         <details id="automation-log" hidden>
           <summary>最近运行日志</summary>
-          <pre></pre>
+          <pre translate="no"></pre>
         </details>
         <section class="capture-history" id="automation-captures" hidden></section>
         <h3 id="patch-title" hidden></h3>
@@ -257,7 +257,7 @@
           <option value="manual">人工审批 · 逐版确认后实测</option>
           <option value="auto">自动审批 · 仅本次实验</option>
         </select>
-        <p>AGH 模型 · <strong id="optimization-model"></strong></p>
+        <p>AGH 模型 · <strong id="optimization-model" translate="no"></strong></p>
         <label class="patch-consent"><input type="checkbox" id="source-consent" required>我有权并同意将本次实验相关的框架源码、实验摘要和模型元数据发送给 AGH 所用的模型服务。</label>
         <label class="patch-consent" hidden><input type="checkbox" id="execution-consent" autocomplete="off" required disabled>我授权仅本次实验在静态校验通过后，无需逐版确认，以 SSH 登录用户的权限在 GPU 服务器执行生成的代码，失败时在预算内自动修复并重试。这不是系统级沙箱，代码可能读写文件或访问网络。不会自动上线。</label>
       </fieldset>

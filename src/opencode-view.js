@@ -1,4 +1,5 @@
 import { aiAction } from './opencode-client.js'
+import { formatNumber } from './i18n.js'
 
 export function aiStatus(config) {
   const agent = config?.agent
@@ -64,10 +65,9 @@ export function mountAI(panel, ctx, { refresh, saved }) {
       describe(`线路 ${item.route} 的模型 ${item.model} 不可用。请在 AGH 中补充凭据后刷新，或选择其他模型。`, true)
       return
     }
-    const details = [`线路 ${item.route}`, `模型 ${item.model}`]
-    if (item.contextWindow) details.push(`上下文 ${item.contextWindow.toLocaleString()} tokens`)
-    if (item.maxOutputTokens) details.push(`最大输出 ${item.maxOutputTokens.toLocaleString()} tokens`)
-    describe(details.join(' · '))
+    describe(`线路 ${item.route} · 模型 ${item.model}`)
+    if (item.contextWindow) info.append(' · ', `上下文 ${formatNumber(info, item.contextWindow)} tokens`)
+    if (item.maxOutputTokens) info.append(' · ', `最大输出 ${formatNumber(info, item.maxOutputTokens)} tokens`)
   }
 
   async function loadModels() {
@@ -87,6 +87,7 @@ export function mountAI(panel, ctx, { refresh, saved }) {
       const options = models.map((item, i) => {
         const label = [item.default && '默认', `${item.route} / ${item.model}`, item.unavailable && '不可用（缺少凭据）']
         const option = new Option(label.filter(Boolean).join(' · '), String(i))
+        if (!item.default && !item.unavailable) option.translate = false
         option.disabled = Boolean(item.unavailable)
         return option
       })

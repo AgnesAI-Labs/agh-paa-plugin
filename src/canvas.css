@@ -141,7 +141,7 @@
 .studio-tools, .studio-map { background: var(--glass); border: 1px solid var(--line); border-radius: 13px; box-shadow: var(--shadow); padding: 5px; }
 .studio-map { justify-self: end; border-radius: 10px; cursor: crosshair; }
 .studio-map canvas { display: block; width: 128px; height: 50px; }
-.studio-help { color: var(--muted); font-size: 11px; }
+.studio-help { color: var(--muted); font-size: 11px; text-wrap: balance; padding-right: 10px; }
 .studio-tools { gap: 3px; }
 .studio-tools i { height: 18px; border-left: 1px solid var(--control); margin-inline: 5px; }
 .paa-studio .studio-tool { min-width: 34px; min-height: 34px; padding: 0; background: none; color: var(--soft); border: 0; border-radius: 6px; box-shadow: none; }

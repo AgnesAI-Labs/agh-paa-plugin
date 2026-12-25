@@ -4,10 +4,13 @@ import { preflightPath, validModel } from './model.js'
 import { registerModels } from './agh-models.js'
 import { validateAgent, validateRun, validateTask } from './agent-config.js'
 import { connectionActions } from './connection.js'
+import { catalog as messages } from './messages.js'
+import bridge from './locales/bridge.js'
 
 const { services } = agnes.plugins[0].capabilities
 const catalog = PAA_PUBLIC_CATALOG
 const routeBase = 'http://127.0.0.1'
+const english = messages(bridge)
 const runs = '/v1/paa/runs'
 const tasks = '/v1/tasks'
 const reads = new Set(['/settings', '/agent/models', '/ai/key', '/datasets', '/datasets/key', '/datasets/status', '/l3/resources', '/l3/status',
@@ -195,6 +198,42 @@ const labels = {
   executionConsent: '授权本实验自动执行通过检查的补丁',
 }
 
+// The host chooses a language when rendering a decision, including pending
+// decisions. Never bind the viewer's locale to the prepared operation.
+function bilingual(zh, en = english(zh)) {
+  return zh === en ? zh : { 'zh-CN': zh, en }
+}
+
+function approvalFields(fields) {
+  // AGH hides the entire list above 16 rows. Group short request parameters
+  // first, retaining the individual risk statements and full paths.
+  const text = (value, lang) => value[lang] ?? value
+  if (fields.length > 16) {
+    const compact = new Set([labels.objective, labels.gpu_num, labels.budget_minutes, labels.base_image,
+      labels.optimization, labels.attempts, labels.hours, labels.sourceConsent, labels.approval,
+      labels.executionConsent, labels.port, labels.gpu, labels.level, labels.samples])
+    const grouped = fields.filter(f => compact.has(f.label)).slice(0, fields.length - 15)
+    if (grouped.length > 1) {
+      const summary = translate => grouped.map(f => `${translate(f.label)}: ${f.value}`).join(' · ')
+      fields = fields.filter(f => !grouped.includes(f))
+      fields.push({ label: '请求参数', value: bilingual(summary(s => s), summary(english)) })
+    }
+  }
+  const result = {}
+  if (fields.length > 16) {
+    result.additionalFields = fields.splice(15)
+    fields.push({ label: '其他参数', value: bilingual('请展开详情核对所有附加参数。') })
+  }
+  const limit = (value, lang) => {
+    const s = text(value, lang)
+    return s.length <= 512 ? s : s.slice(0, 490) + (lang === 'en' ? '… (see details)' : '…（完整内容见详情）')
+  }
+  result.reviewFields = fields.map(({ label, value }) => ({
+    label: bilingual(label), value: bilingual(limit(value, 'zh-CN'), limit(value, 'en')),
+  }))
+  return result
+}
+
 function presentation(title, input, config, dataset) {
   const localData = input.path.startsWith('/ai/') || ['/agent/test', '/agent/save', '/datasets/upload', '/datasets/remove'].includes(input.path)
   const reviewFields = [
@@ -281,8 +320,17 @@ function presentation(title, input, config, dataset) {
     )
     if (input.path === '/ai/save') reviewFields.push({ label: '后续使用', value: '自动复核会将实测摘要、候选材料发给 DeepSeek；本机 Linux 开发还可能发送相关代码。' })
   }
+  // Localize only authored messages, never a path, model, dataset name or
+  // operator's decision that happens to match a UI label.
+  for (const field of reviewFields) {
+    if (field.label === '内置 PAA 请求' || field.label === 'SSH 目标' ||
+        (field.label === '当前服务器' && config.host)) continue
+    field.value = bilingual(field.value)
+  }
   if (dataset) {
-    reviewFields.push({ label: '评测数据', value: `${dataset.name} · ${dataset.count} 条 · ${dataset.bytes} 字节` })
+    const value = bilingual(`${dataset.name} · ${dataset.count} 条 · ${dataset.bytes} 字节`,
+      `${dataset.name} · ${dataset.count} requests · ${dataset.bytes} bytes`)
+    reviewFields.push({ label: '评测数据', value })
     if (input.path === '/tune/start') {
       title = '同步完整数据集并在所选单卡回放真实请求（不修改在线服务）'
     }
@@ -305,10 +353,7 @@ function presentation(title, input, config, dataset) {
       }
     } else if (Object.hasOwn(labels, key) && value !== '') reviewFields.push({ label: labels[key], value: String(value) })
   }
-  for (const field of reviewFields) {
-    if (field.value.length > 512) field.value = `${field.value.slice(0, 490)}…（完整内容见详情）`
-  }
-  return { title, reviewFields }
+  return { title: bilingual(title), ...approvalFields(reviewFields) }
 }
 
 export const main = {

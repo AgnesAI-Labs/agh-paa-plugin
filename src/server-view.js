@@ -1,4 +1,5 @@
 import template from './server-view.html'
+import { raw, validity } from './i18n.js'
 import { keyError, keyHint, validPosixPath } from './local-path.js'
 import { aiStatus } from './opencode-view.js'
 
@@ -58,8 +59,10 @@ export function mountServer(panel, { request, signal, settings, onSaved, openRes
     const source = value?.mode === 'ssh' ? 'SSH' : '继承启动环境'
     find('[data-active]').textContent = !value ? '尚未读取配置' : value.mode === 'none' ? '未配置 SSH · 未继承启动环境'
       : `${source} · ${target}${value.paused ? ' · 已断开' : value.configured ? '' : ' · 尚未配置完整'}`
-    find('[data-root]').textContent = value?.runs ? `任务目录：${value.runs}` : ''
-    find('[data-opencode]').textContent = `AGH 主机 · ${aiStatus(value)}`
+    const root = find('[data-root]')
+    if (value?.runs) root.replaceChildren('任务目录：', raw(value.runs))
+    else root.replaceChildren()
+    find('[data-opencode]').replaceChildren('AGH 主机', ' · ', aiStatus(value))
   }
 
   function changed() {
@@ -97,13 +100,13 @@ export function mountServer(panel, { request, signal, settings, onSaved, openRes
     else sshMode.checked = true
     for (const name of sshFields) {
       fields[name].value = value?.[name] || (name === 'port' ? '22' : '')
-      fields[name].setCustomValidity('')
+      validity(fields[name], '')
     }
     const hint = keyHint(value?.hostPlatform)
     fields.key.placeholder = hint.placeholder
     fields.key.title = hint.title
     find('[data-ssh-help]').textContent = hint.help
-    fields.key.setCustomValidity(keyError(fields.key.value, value?.hostPlatform))
+    validity(fields.key, keyError(fields.key.value, value?.hostPlatform))
     clearResults()
     refresh()
   }
@@ -114,23 +117,23 @@ export function mountServer(panel, { request, signal, settings, onSaved, openRes
     const body = login ? {} : { mode: 'ssh' }
     for (const name of login ? connectionFields : sshFields) {
       const input = fields[name]
-      input.setCustomValidity('')
+      validity(input, '')
       if (name === 'host' && !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,252}$/.test(input.value)) {
         try {
           if (!input.value.includes(':') || !new URL(`http://[${input.value}]`).hostname.endsWith(']')) throw TypeError()
         } catch {
-          input.setCustomValidity('请输入主机名或 IP，不含用户名、协议、端口或方括号。')
+          validity(input, '请输入主机名或 IP，不含用户名、协议、端口或方括号。')
         }
       }
       if (name === 'user' && input.value && !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}$/.test(input.value)) {
-        input.setCustomValidity('请输入有效的 SSH 用户名。')
+        validity(input, '请输入有效的 SSH 用户名。')
       }
       if (['site', 'driver', 'reference', 'runs'].includes(name) && input.value && !validPosixPath(input.value)) {
-        input.setCustomValidity('请填写规范的绝对路径，不含反斜线、重复分隔符或相对路径段。')
+        validity(input, '请填写规范的绝对路径，不含反斜线、重复分隔符或相对路径段。')
       }
-      if (name === 'key') input.setCustomValidity(keyError(input.value, current.hostPlatform))
+      if (name === 'key') validity(input, keyError(input.value, current.hostPlatform))
       if (name === 'runs' && input.value.replace(/\/$/, '') === body.reference.replace(/\/$/, '')) {
-        input.setCustomValidity('任务根目录与参考实验目录必须不同。')
+        validity(input, '任务根目录与参考实验目录必须不同。')
       }
       if (!input.reportValidity()) return null
       body[name] = name === 'port' ? input.valueAsNumber : input.value
@@ -184,7 +187,7 @@ export function mountServer(panel, { request, signal, settings, onSaved, openRes
   }
 
   editor.addEventListener('input', event => {
-    if (event.target === fields.key) fields.key.setCustomValidity(keyError(fields.key.value, current.hostPlatform))
+    if (event.target === fields.key) validity(fields.key, keyError(fields.key.value, current.hostPlatform))
     clearResults()
     refresh()
   }, { signal })

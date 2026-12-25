@@ -13,6 +13,7 @@ export function mountExperimentCanvas(root, context, $, { inspectStage, startSta
   const { scene, dock, ops, drawer } = canvas
   const layout = root.querySelector('.layout')
   const sync = $('progress-status')
+  const subtitle = canvas.heading.parentElement.querySelector('p')
   canvas.heading.parentElement.querySelector('.studio-badge').after(sync)
   const placeholder = $('placeholder'), create = $('new-run')
   const tabBar = el(drawer, 'div', null, 'experiment-tabs')
@@ -53,6 +54,7 @@ export function mountExperimentCanvas(root, context, $, { inspectStage, startSta
   card.dataset.map = 'var(--control)'
   const label = el(card, 'div', null, 'spec-label')
   const model = el(label, 'strong'), mode = el(label, 'span')
+  model.translate = false
   const capture = el(label, 'span', null, 'capture-activity')
   const title = el(card, 'h2'), copy = el(card, 'p', null, 'diagnostic')
   const proof = el(card, 'div', null, 'proof')
@@ -103,9 +105,10 @@ export function mountExperimentCanvas(root, context, $, { inspectStage, startSta
     const method = run.task_managed ? 'API 任务 · 只读' : agent?.mode === 'autonomous' ? `${automation} · ${policy}` : automation ||
       (run.candidate_policy === 'research_only' ? '自主研究' : run.s3?.development ? '候选开发' : run.control ? '自动推进' : '逐阶段确认')
     const gpus = Array.isArray(run.gpus) ? run.gpus.join(', ') : run.gpus
-    mode.textContent = [gpus != null && gpus !== '' && `GPU ${gpus}`, method, submissions].filter(Boolean).join('  /  ')
-    capture.textContent = stage?.code === 'S3' ? captureActivity(run) : ''
-    capture.hidden = !capture.textContent
+    mode.textContent = [gpus != null && gpus !== '' && `GPU ${gpus}`, method, submissions].filter(Boolean).join(' / ')
+    const activity = stage?.code === 'S3' ? captureActivity(run) : ''
+    capture.textContent = activity
+    capture.hidden = !activity
     const closed = run.status === 'candidate_closed'
     const result = patchLabel ? (runtime ? '运行时补丁可下载' : 'SGLang 补丁可下载')
       : delivery?.status === 'awaiting_build' ? '报告完成，暂无匹配补丁'
@@ -167,12 +170,13 @@ export function mountExperimentCanvas(root, context, $, { inspectStage, startSta
     sync.hidden = !run
     placeholder.hidden = Boolean(run)
     const host = config.host || (config.configured ? '本机环境' : '服务器环境')
+    subtitle.translate = !config.host || !run || Boolean(data.archive)
     if (run) {
       renderSummary(view)
       renderStages(data.stages, data.status)
       renderDial(view)
       canvas.update(data.readOnly ? '只读' : problem ? '待核对' : data.badge, problem ? 'warn' : data.readOnly ? 'idle' : data.tone,
-        [host, data.archive && `历史版本 ${data.archive.slice(0, 12)}`, run.run_id].filter(Boolean).join('  /  '))
+        [host, data.archive && `历史版本 ${data.archive.slice(0, 12)}`, run.run_id].filter(Boolean).join(' / '))
     } else {
       if (problem && (config.configured || data.archive)) {
         placeholder.querySelector('h2').textContent = '暂时无法读取实验任务'
@@ -182,7 +186,7 @@ export function mountExperimentCanvas(root, context, $, { inspectStage, startSta
         placeholder.querySelector('p').textContent = `版本 ${data.archive.slice(0, 12)}。请在实验任务中选择版本和记录。`
       }
       renderDial(view, data.archive ? { tone: 'idle', label: '历史版本只读' } : entry)
-      const server = config.host ? `SSH · ${host}  /  ${config.configured ? 'L3 已启用' : '等待配置'}` : host
+      const server = config.host ? `SSH · ${host} / ${config.configured ? 'L3 已启用' : '等待配置'}` : host
       canvas.update(problem ? '读取失败' : data.archive ? '只读' : entry.badge, problem ? 'warn' : data.archive ? 'idle' : entry.tone, server)
     }
   }
@@ -206,8 +210,9 @@ function renderMeasurements(proof, evidence, hasEvidence, inspect) {
   function row(name, value, tab, code, tone) {
     const button = action(proof, '', () => inspect(tab, code), 'proof-row')
     el(button, 'span', name)
-    el(button, 'b', value, tone)
+    const reading = el(button, 'b', value, tone)
     button.insertAdjacentHTML('beforeend', icon('right', 14))
+    return reading
   }
   const perf = evidence.s5_performance, stress = evidence.s5_stress?.arms, quality = evidence.s6_quality
   const p1 = perf?.metrics?.['P1:tpot_tokw']?.change_pct
@@ -228,7 +233,8 @@ function renderMeasurements(proof, evidence, hasEvidence, inspect) {
     const rounds = Object.entries(evidence.baseline_quality?.rounds || {})
     row('S0 · 冻结协议', Number.isInteger(smoke) ? `${smoke} 条冒烟` : 'GSM8K · 1,319 题', 'stage', 'S0')
     row('S1 · 启动间波动', Number.isFinite(noise) ? (noise * 100).toFixed(3) + '%' : '尚无数据', 'baseline')
-    row('GSM8K · 正确题数', rounds.length ? rounds.map(([name, round]) => `${name} ${round?.correct ?? '—'}`).join(' / ') : '尚无数据', 'baseline')
+    const correct = rounds.map(([name, round]) => `${name} ${round?.correct ?? '—'}`).join(' / ')
+    row('GSM8K · 正确题数', correct || '尚无数据', 'baseline').translate = !rounds.length
   }
   const links = el(proof, 'div', null, 'proof-links')
   action(links, '查看基线', () => inspect('baseline'), 'link', 'chart').dataset.open = 'baseline'
@@ -245,7 +251,7 @@ function slices(categories) {
     const pct = row?.pct_gpu
     if (!Number.isFinite(pct) || pct <= 0 || pct > 100) continue
     if (used + pct > 100.01) return []
-    parts.push({ name: row.name || '未分类', pct, mid: used + pct / 2, index: parts.length })
+    parts.push({ name: row.name || '未分类', measured: Boolean(row.name), pct, mid: used + pct / 2, index: parts.length })
     used += pct
     if (parts.length === 3) break
   }
@@ -279,6 +285,7 @@ function mountDial(body, inspect) {
       graphic.innerHTML = spectrum(shares, sector, live)
       chart = key
     }
+    title.translate = !selected?.measured
     title.textContent = selected?.name || heading
     value.textContent = selected ? selected.pct.toFixed(2) + '%' : main
     value.style.color = selected ? `var(--sector-${sector})` : ''
@@ -295,7 +302,8 @@ function mountDial(body, inspect) {
     const screen = evidence?.s3_screening
     const coverage = evidence?.profiling?.coverage_pct ?? screen?.coverage_pct
     const next = slices(screen?.categories)
-    if (id !== run?.run_id || next.length !== parts.length || next.some((p, i) => p.pct !== parts[i].pct || p.name !== parts[i].name)) {
+    if (id !== run?.run_id || next.length !== parts.length ||
+        next.some((p, i) => p.pct !== parts[i].pct || p.name !== parts[i].name || p.measured !== parts[i].measured)) {
       id = run?.run_id
       parts = next
       sector = -1
@@ -305,6 +313,7 @@ function mountDial(body, inspect) {
       for (const part of parts) {
         const button = part.button = action(legend, '', () => choose(part.index), 'dial-callout')
         button.dataset.hotspot = part.index
+        button.translate = !part.measured
         button.title = part.name
         button.style.setProperty('--tint', `var(--sector-${part.index})`)
         button.style.setProperty('--label-y', part.y + 'px')

@@ -62,7 +62,7 @@
     <div id="task-detail" hidden>
       <section class="panel-card">
         <div class="task-line">
-          <div><h2 id="task-name"></h2><p class="run-id" id="task-id"></p></div>
+          <div translate="no"><h2 id="task-name"></h2><p class="run-id" id="task-id"></p></div>
           <span id="task-status"></span>
         </div>
         <div class="task-line task-stage"><strong id="task-stage"></strong><span id="task-percent"></span></div>
@@ -74,7 +74,7 @@
             <button class="outline" type="button" id="task-cancel" hidden>取消任务</button>
           </div>
         </div>
-        <p id="task-reason" hidden></p>
+        <p id="task-reason" translate="no" hidden></p>
         <section class="capture-history" id="task-captures" hidden></section>
       </section>
       <form class="panel-card" id="task-review" hidden>
@@ -89,9 +89,9 @@
         </div>
       </form>
       <section class="panel-card" aria-labelledby="task-report-title">
-        <div class="task-line"><h2 id="task-report-title">任务报告</h2><strong id="task-overall"></strong></div>
+        <div class="task-line"><h2 id="task-report-title">任务报告</h2><strong id="task-overall" translate="no"></strong></div>
         <div id="task-report"></div>
-        <p class="muted" id="task-report-note"></p>
+        <p class="muted" id="task-report-note" translate="no"></p>
       </section>
     </div>
   </div>

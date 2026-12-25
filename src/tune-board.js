@@ -1,4 +1,5 @@
 import { el, action, icon } from './canvas-ui.js'
+import { formatNumber, raw } from './i18n.js'
 import { channel, fan, glyphs, hues } from './lanes.js'
 import { processor } from './processor.js'
 
@@ -34,10 +35,21 @@ export function delta(trial, base) {
   return `${gain > 0 ? '+' : ''}${gain.toFixed(2)}%`
 }
 
-const format = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const ticks = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 5 })
+const precision = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+const ticks = { maximumSignificantDigits: 5 }
 const modelName = path => path.split('/').at(-1)
 const fields = [['model', '本地模型'], ['gpu', '运行环境'], ['datasetId', '评测数据'], ['level', '调优策略']]
+
+function showHardware(model, gpu, job, draft) {
+  const path = job?.model || draft.model
+  const card = job ? `GPU ${job.gpu}` : draft.gpu
+  const label = path || draft.missing || '暂无模型'
+  model.translate = !path
+  model.textContent = modelName(label)
+  model.title = label
+  gpu.translate = !card
+  gpu.textContent = gpu.title = card || draft.missing || '无空闲显卡'
+}
 
 function mountDock(dock, { configure, detail, toggle, readOnly }) {
   const strip = el(dock, 'section', null, 'tune-settings glass')
@@ -60,18 +72,23 @@ function mountDock(dock, { configure, detail, toggle, readOnly }) {
     strip.hidden = readOnly && !job
     current.hidden = next.hidden = readOnly || !job
     title.hidden = !readOnly && !!job
-    const actual = job && !editing
+    const actual = editing ? null : job
     current.setAttribute('aria-pressed', String(!!actual))
     next.setAttribute('aria-pressed', String(!actual))
-    const data = actual ? job.datasetId ? `${job.datasetName} · ${job.samples} 条` : '模拟请求 · 256 → 64' : draft.data
-    const { model, level } = actual ? job : draft
-    const values = [modelName(model), actual ? `GPU ${job.gpu}` : draft.gpu, data,
-      level === 'L1' ? 'L1 · 显存与并发' : 'L2 · 图与注意力']
-    items.forEach(({ button, label, value, edit }, i) => {
+    showHardware(items[0].value, items[1].value, actual, draft)
+    const { datasetName, samples, level } = actual || draft
+    const data = items[2].value
+    if (datasetName) {
+      const name = raw(datasetName)
+      name.title = datasetName
+      data.removeAttribute('title')
+      data.replaceChildren(name, ' · ', samples ? `前 ${samples} 条` : '核对样本数')
+    } else data.textContent = data.title = '模拟请求 · 256 → 64'
+    const strategy = items[3].value
+    strategy.textContent = strategy.title = level === 'L1' ? 'L1 · 显存与并发' : 'L2 · 图与注意力'
+    items.forEach(({ button, label, edit }, i) => {
       button.onclick = actual ? detail : edit
       label.textContent = actual && i === 1 ? '任务显卡' : fields[i][1]
-      value.textContent = values[i]
-      value.title = i ? values[i] : model
     })
   }
 }
@@ -98,7 +115,7 @@ function mountLane(chart, i, inspect) {
     if (measured(base)) el(track, 'i').style.left = `${base.throughput / max * 100}%`
     result.replaceChildren()
     if (done) {
-      el(result, 'strong', format.format(trial.throughput))
+      el(result, 'strong', formatNumber(result, trial.throughput, precision))
       el(result, 'small', 'tokens/s')
       if (!i) el(result, 'em', '默认基准')
       else if (measured(base)) el(result, 'em', delta(trial, base), trial.throughput < base.throughput ? 'tune-error' : 'tune-ok')
@@ -130,6 +147,7 @@ export function mountBench({ scene, dock }, handlers) {
   const lanes = hues.map((_, i) => mountLane(chart, i, handlers.inspect))
   const ruler = el(chart, 'div', null, 'tune-ruler')
   ruler.setAttribute('aria-hidden', 'true')
+  ruler.translate = false
   const outcome = el(bench, 'div', null, 'tune-outcome')
   const text = el(outcome, 'span')
   const command = el(outcome, 'code')
@@ -144,27 +162,24 @@ export function mountBench({ scene, dock }, handlers) {
     // Keep an in-flight run visible while its next configuration is being edited.
     const job = visibleJob(selected, editing)
     const active = live(job)
-    const path = job?.model || draft.model
-    model.textContent = modelName(path)
-    model.title = path
-    gpu.textContent = gpu.title = job ? `GPU ${job.gpu}` : draft.gpu
+    showHardware(model, gpu, job, draft)
     stop.hidden = handlers.readOnly || !active
     details.hidden = !job || (active && !handlers.readOnly)
     back.hidden = !selected || !!job
     progress.hidden = !active
     command.hidden = !job?.best
     if (job?.best) {
-      text.textContent = job.best.flags.length ? '推荐参数' : '建议保留默认参数'
+      text.title = text.textContent = job.best.flags.length ? '推荐参数' : '建议保留默认参数'
+      command.translate = !job.best.flags.length
       command.textContent = flags(job.best)
     } else if (active) {
       const count = job.trials.filter(t => measured(t) || t.error).length
       progress.max = 4
       progress.value = count
-      text.textContent = `${state[job.status]} · 已测 ${count} / 4 组`
+      text.title = text.textContent = `${state[job.status]} · 已测 ${count} / 4 组`
     } else {
-      text.textContent = job ? job.reason || state[job.status] : draft.issue || '依次测量默认基准和三组候选，仅比较吞吐量。'
+      text.title = text.textContent = job ? job.reason || state[job.status] : draft.issue || '依次测量默认基准和三组候选，仅比较吞吐量。'
     }
-    text.title = text.textContent
     if (job === previousJob && draft.level === previousLevel) return
     previousJob = job
     previousLevel = draft.level
@@ -176,7 +191,7 @@ export function mountBench({ scene, dock }, handlers) {
     wires.innerHTML = plan.map((t, i) => fan(i, measuring(job, t), measured(t))).join('')
     lanes.forEach((draw, i) => draw(job, plan[i], plan[0], max))
     ruler.replaceChildren()
-    if (peak) for (let i = 0; i <= 4; i++) el(ruler, 'span', ticks.format(max * i / 4))
+    if (peak) for (let i = 0; i <= 4; i++) el(ruler, 'span', formatNumber(ruler, max * i / 4, ticks))
     const symbol = outcome.querySelector(':scope > svg')
     symbol?.remove()
     outcome.insertAdjacentHTML('afterbegin', icon(active ? 'pulse' : job?.best ? 'code' : 'target', 18))

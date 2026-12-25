@@ -61,6 +61,7 @@ export function showReport(root, markdown, id) {
   close.textContent = '关闭报告'
   close.onclick = () => dialog.close()
   const content = document.createElement('pre')
+  content.translate = false
   content.textContent = markdown
   actions.append(save, close)
   dialog.append(actions, content)

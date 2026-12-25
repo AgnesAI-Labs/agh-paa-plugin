@@ -1,4 +1,5 @@
 import { validModel } from "./model.js";
+import { formatDate } from "./i18n.js";
 
 export function supportsRunModel(model) {
   return (model.id === "Qwen/Qwen3.5-9B" && model.quant === "BF16") ||
@@ -40,8 +41,11 @@ export function modelPicker(select, path, accepts = item => validModel(item?.id)
       label = "模型目录已变化，手动填写服务器模型目录";
     }
     const models = [...catalog.values()];
-    select.replaceChildren(...models.map(item => new Option(
-      [item.display_name || item.id, item.quant].filter(Boolean).join(" · "), item.id)), new Option(label, manual));
+    select.replaceChildren(...models.map(item => {
+      const option = new Option([item.display_name || item.id, item.quant].filter(Boolean).join(" · "), item.id);
+      option.translate = false;
+      return option;
+    }), new Option(label, manual));
     select.value = preferred ? (catalog.has(preferred) ? preferred : manual)
       : previous === manual || catalog.has(previous) ? previous
       : models.find(item => !item.reason)?.id || models[0]?.id || manual;
@@ -55,8 +59,9 @@ export function directoryDetails(model, info) {
     ? `目录检查通过，模型精度 ${info.quant}，共 ${info.shards} 个权重文件。` : "";
 }
 
-function element(tag, className, text) {
+function element(tag, className, text, original = false) {
   const node = document.createElement(tag);
+  if (original) node.translate = false;
   if (className) node.className = className;
   if (text != null) node.textContent = text;
   return node;
@@ -71,9 +76,9 @@ function button(label, action, className = "secondary") {
 
 function facts(entries) {
   const list = element("dl", "resource-facts");
-  for (const [label, value] of entries) {
+  for (const [label, value, localized] of entries) {
     const item = element("div");
-    item.append(element("dt", "", label), element("dd", "", value ?? "—"));
+    item.append(element("dt", "", label), element("dd", "", value ?? "—", !localized));
     list.append(item);
   }
   return list;
@@ -96,11 +101,11 @@ function gpuCard(gpu) {
   const card = element("article", "resource-item resource-gpu");
   const heading = element("div", "resource-heading");
   const state = gpu.available ? "可分配" : gpu.busy ? "占用中" : gpu.reserved ? "已保留" : "不可分配";
-  heading.append(element("span", "resource-index", `GPU ${gpu.index}`), element("h3", "", gpu.name),
+  heading.append(element("span", "resource-index", `GPU ${gpu.index}`), element("h3", "", gpu.name, true),
     element("span", gpu.available ? "resource-state" : "resource-state resource-warning", state));
   const {memory_total_mib: total, memory_used_mib: used, memory_free_mib: free, utilization_pct: util} = gpu;
   card.append(heading);
-  if (gpu.uuid) card.append(element("p", "resource-id", gpu.uuid));
+  if (gpu.uuid) card.append(element("p", "resource-id", gpu.uuid, true));
   const metrics = element("div", "resource-metrics");
   metrics.append(usage("GPU 利用率", util, 100, util == null ? "未知" : `${util}%`),
     usage("已用 / 总显存", used, total, `${used ?? "未知"} / ${total ?? "未知"} MiB`));
@@ -158,12 +163,13 @@ function catalog(data, newRun) {
   for (const model of data.models) {
     const card = element("article", "resource-item resource-model");
     const heading = element("div");
+    heading.translate = false;
     heading.append(element("h3", "", model.display_name || model.id));
     if (model.display_name && model.display_name !== model.id) heading.append(element("p", "resource-id", model.id));
     card.append(heading, facts([
       ["架构", model.architecture], ["精度 / 量化", model.quant],
       ["参数量", model.params_b == null ? null : `${model.params_b}B`],
-      ["预计 GPU", model.estimated_gpus == null ? "待预检" : `${model.estimated_gpus} 张`],
+      ["预计 GPU", model.estimated_gpus == null ? "待预检" : `${model.estimated_gpus} 张`, true],
     ]));
     const supported = supportsRunModel(model);
     if (supported) {
@@ -220,7 +226,7 @@ export function mountResources(panel, {request, signal, settings, openServer, op
         const data = await request(path);
         if (!current()) return;
         body.replaceChildren(render(data));
-        status.textContent = `更新于 ${new Date().toLocaleTimeString("zh-CN")}`;
+        status.textContent = `更新于 ${formatDate(status, new Date(), "time")}`;
       } catch (error) {
         if (!current()) return;
         status.textContent = "读取失败";

@@ -140,7 +140,7 @@ test('preflight and both task routes preserve the same model reference across ap
     for (const route of [path, '/v1/tasks']) {
       const prepared = await start(route, model)
       assert.equal(prepared.input.body.model, model)
-      assert.equal(prepared.presentation.reviewFields.filter(field => field.label.startsWith('模型')).map(f => f.value).join(''), model)
+      assert.equal(prepared.presentation.reviewFields.filter(field => field.label['zh-CN']?.startsWith('模型')).map(f => f.value).join(''), model)
     }
   }
   for (const model of ['/', '/a//b', '/a/./b', '/a/../b', '/a/%2e%2e/b', 'a/b', '/a/$x', '/a\\b', '/a?x', '/' + 'a'.repeat(4095)]) {
@@ -155,6 +155,7 @@ test('creation grants are closed and S3 capture is independent of code execution
   const prepare = (route, body) => effect.prepare({ method: 'POST', path: route, body,
     ...(route === path && { key: crypto.randomUUID() }) }, operator)
   const fields = async (route, body) => (await prepare(route, body)).presentation.reviewFields
+    .map(({ label, value }) => ({ label: label['zh-CN'] ?? label, value: value['zh-CN'] ?? value }))
   const capture = review => review.find(field => field.label === 'S3 自动补采').value
   for (const route of [path, '/v1/tasks']) {
     for (const change of [{ autoCapture: true }, { candidate_policy: 'research_only' }, { candidate_policy: 'reuse' },
@@ -194,6 +195,26 @@ test('creation grants are closed and S3 capture is independent of code execution
       await assert.rejects(prepare(route, change), /ROUTE/)
     }
   }
+})
+
+test('English approvals retain execution and capture limits without translating request values', async () => {
+  const body = { model: '/weights/运行中', gpu_num: 1, objective: 'tpot', optimization: 'autonomous',
+    attempts: 3, hours: 6, sourceConsent: 'yes', approval: 'auto', executionConsent: 'yes', auto_capture: false }
+  const request = { method: 'POST', path, key: crypto.randomUUID(), body }
+  const { presentation, input } = await effect.prepare(request, operator)
+  assert.deepEqual(input.body, body)
+  assert.deepEqual((await effect.prepare(request, operator)).presentation, presentation)
+  assert.match(presentation.title.en, /GPU/)
+  assert.match(presentation.title['zh-CN'], /本次实验/)
+  assert.ok(presentation.reviewFields.length <= 16)
+  const fields = presentation.reviewFields.map(({ label, value }) => ({ label: label.en ?? label, value: value.en ?? value }))
+  assert.ok(fields.some(f => f.value === body.model))
+  assert.ok(fields.some(f => /3.*6.*SSH.*sandbox/.test(f.value)))
+  assert.ok(fields.some(f => /GPU.*not authorized/.test(f.value)))
+  assert.doesNotMatch(JSON.stringify(fields).replace(body.model, ''), /\p{Script=Han}/u)
+  const review = await effect.prepare({ method: 'POST', path: `${run}/s5/review`,
+    body: { finding: '评测数据', confirmation: '已完成' } }, operator)
+  assert.deepEqual(review.presentation.reviewFields.slice(-2).map(f => f.value), ['评测数据', '已完成'])
 })
 
 test('API task defaults, field limits and boolean capture survive admission without AGH policy fields', async t => {
@@ -318,7 +339,7 @@ test('first S0 only accepts an exact plan and requires a distinct bound registra
     await assert.rejects(read.handler({ path: `/l3/${name}` }, operator), /ROUTE/)
   }
   const start = await prepare('start', plan)
-  assert.match(start.presentation.title, /1319.*41/)
+  assert.match(start.presentation.title['zh-CN'], /1319.*41/)
   for (const value of [draft.model, draft.gpus, draft.datasetId, planHash, '30030']) {
     assert.ok(start.presentation.reviewFields.some(field => field.value === value))
   }
@@ -362,7 +383,7 @@ test('approved imports use canonical business inputs, deduplicate and stay priva
   assert.deepEqual(duplicate.data, { item: saved.item, reused: true })
   const tune = { datasetId: id, samples: 2, level: 'L1', model: '/models/test', gpu: 0, python: '/usr/bin/python3' }
   const consent = await prepare('/tune/start', tune)
-  assert.ok(consent.presentation.reviewFields.some(field => field.value.includes(input.name)))
+  assert.ok(consent.presentation.reviewFields.some(field => field.value.en?.includes(input.name) && field.value['zh-CN'].includes(input.name)))
   for (const change of [{ samples: 0 }, { samples: 1.1 }, { samples: 10001 }, { datasetId: '/data/model' }, { datasetName: 'other' }]) {
     await assert.rejects(prepare('/tune/start', { ...tune, ...change }), /INVALID_ACTION/)
   }

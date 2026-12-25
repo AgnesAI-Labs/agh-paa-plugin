@@ -1,3 +1,4 @@
+import { formatDate, raw, translate } from "./i18n.js";
 import { savePatch, showReport } from "./transport.js";
 import { preflightPath } from "./model.js";
 import { directoryDetails, modelPicker, supportsRunModel } from "./resources.js";
@@ -73,7 +74,7 @@ const versions = $("run-release"), more = $("run-more"), historyButton = $("run-
 $("run-versions").hidden = !settings().managed;
 
 function readOnlyReason() {
-  if (archive) return "历史版本只读 · " + (versions.selectedOptions[0]?.title || "未验证与当前执行环境兼容，不能续跑或审批。");
+  if (archive) return "历史版本只读 · " + (versions.selectedOptions[0]?.dataset.reason || "未验证与当前执行环境兼容，不能续跑或审批。");
   if (settings().managed && !settings().configured) return "当前 L3 工作区尚未验证，仅可查看。请在服务器环境重新检测并初始化。";
   return "";
 }
@@ -82,7 +83,6 @@ function showEntry() {
   renderEntry(archive);
 }
 let progressTimer, watcher = 0, fresh = false, syncing = false, lastSync = "", pendingList;
-const clock = new Intl.DateTimeFormat("zh-CN", {hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"});
 let stages = [], deleting = false, progressError = "", reportError = "";
 const renderCaptures = mountCaptureHistory($("stage-captures"));
 const automation = mountAutomation($, {...context, request}, post, id => {
@@ -221,6 +221,12 @@ function element(tag, text) {
   return node;
 }
 
+function rawElement(tag, text) {
+  const node = element(tag, text);
+  node.translate = false;
+  return node;
+}
+
 function runPolicy(run) {
   const method = run.candidate_policy === "research_only" ? "自主研究"
     : run.automation?.mode === "reuse" ? "复用已有候选（历史实验）" : "";
@@ -234,7 +240,7 @@ function renderRuns() {
     button.className = "run-button";
     button.dataset.runId = run.run_id;
     button.setAttribute("aria-current", String(state.id === run.run_id));
-    button.append(element("strong", run.model), element("span", labelFor(run)), element("small", run.run_id));
+    button.append(rawElement("strong", run.model), element("span", labelFor(run)), rawElement("small", run.run_id));
     const policy = runPolicy(run);
     if (policy) button.append(element("small", policy));
     return button;
@@ -383,14 +389,27 @@ function appendDevelopment(row, info) {
   const {candidate, files, reason, updated_at} = info.dev;
   const detail = element("div", "");
   detail.className = "dev-detail";
-  if (candidate) detail.append(element("p", "候选 " + candidate));
-  if (Array.isArray(files) && files.length) detail.append(element("p", "已生成 " + files.join("、")));
+  if (candidate) {
+    const line = element("p", "候选 ");
+    line.append(raw(candidate));
+    detail.append(line);
+  }
+  if (Array.isArray(files) && files.length) {
+    const line = element("p", "已生成 ");
+    line.append(raw(files.join("、")));
+    detail.append(line);
+  }
   if (reason) {
     const note = element("p", reason);
     note.className = ["held", "failed"].includes(info.status) ? "diagnostic dev-reason" : "diagnostic";
     detail.append(note);
   }
-  if (updated_at) detail.append(element("small", "最近更新 " + updated_at));
+  if (updated_at) {
+    const date = new Date(updated_at);
+    const stamp = document.createElement("small");
+    stamp.textContent = "最近更新 " + (Number.isNaN(date.getTime()) ? updated_at : formatDate(stamp, date, "datetime"));
+    detail.append(stamp);
+  }
   if (detail.childElementCount) row.append(detail);
 }
 
@@ -436,8 +455,8 @@ function renderStageDetail(run) {
     if (dev) appendDevelopment(row, dev);
     if (references) {
       const titles = references.slice(0, 3).map(item => item?.title || item?.id).filter(Boolean);
-      const preview = titles.length ? " · " + titles.join("、") : "";
-      const detail = element("div", `外部参考 ${references.length} 条${preview}`);
+      const detail = element("div", `外部参考 ${references.length} 条`);
+      if (titles.length) detail.append(raw(" · " + titles.join("、")));
       detail.className = "dev-detail";
       row.append(detail);
     }
@@ -648,8 +667,9 @@ function renderRun(run) {
   const developing = renderDelete(run);
   $("run-status").dataset.status = run.automation?.phase === "approval" ? "needs_human" : developing ? "running" : run.status;
   const busy = developing || ["queued", "running", "pausing"].includes(run.status);
-  $("run-advice").textContent = reason || (busy ? "任务运行中，请暂缓升级插件。" : "");
-  $("run-advice").hidden = !$("run-advice").textContent;
+  const advice = reason || (busy ? "任务运行中，请暂缓升级插件。" : "");
+  $("run-advice").textContent = advice;
+  $("run-advice").hidden = !advice;
   automation.render(run, fresh, reason);
   renderStages(run);
   const index = state.runs.findIndex((row) => row.run_id === run.run_id);
@@ -726,7 +746,11 @@ function renderReport(report, run) {
     if (Number.isInteger(screening.kernel_count)) other.push(["S3 筛查范围", `${screening.kernel_count} 个热点`]);
     if (references) other.push(["S3 外部参考", `${references.length} 条`]);
     for (const row of Array.isArray(screening.categories) ? screening.categories : []) {
-      if (row?.name) other.push(["S3 热点占比 · " + row.name, quantity(row.pct_gpu, 1, 2, "%")]);
+      if (row?.name) {
+        const term = element("dt", "S3 热点占比");
+        term.append(raw(" · " + row.name));
+        other.push([term, quantity(row.pct_gpu, 1, 2, "%")]);
+      }
     }
   }
   const s5 = evidence.s5_performance?.metrics?.["P1:tpot_tokw"];
@@ -762,13 +786,13 @@ function renderReport(report, run) {
   patchLink.hidden = !patchLabel;
   if (patchLabel) {
     if (runtimePatch(run)) other.push(["交付范围", "运行时补丁，尚未完成独立源码复测"]);
-    if (run.delivery.base_commit) other.push(["补丁适用的 SGLang 提交", run.delivery.base_commit]);
+    if (run.delivery.base_commit) other.push(["补丁适用的 SGLang 提交", rawElement("dd", run.delivery.base_commit)]);
   }
   const hasEvidence = Boolean(other.length || hasReport || patchLabel);
   $("other-evidence").hidden = !hasEvidence;
   $("evidence-items").replaceChildren(...other.map(([term, value]) => {
     const item = document.createElement("div");
-    item.append(element("dt", term), element("dd", value));
+    item.append(typeof term === "string" ? element("dt", term) : term, value instanceof HTMLElement ? value : element("dd", value));
     return item;
   }));
   renderReview();
@@ -873,7 +897,7 @@ async function sync({list = false, preferredId, checkTarget, force = false} = {}
     const needReport = redraw || reportError || !state.report;
     fresh = true;
     progressError = "";
-    lastSync = clock.format(new Date());
+    lastSync = formatDate($("progress-status"), new Date(), "clock");
     if (redraw) renderRun(run);
     if (needReport) {
       try {
@@ -987,9 +1011,10 @@ historyButton.onclick = async () => {
     const { releases } = await request("/history");
     versions.replaceChildren(new Option("当前工作区", ""));
     for (const { release, reason, modified } of releases) {
-      const date = modified ? new Date(modified * 1000).toLocaleDateString() + " · " : "";
-      const option = new Option(`${date}${release.slice(0, 12)} · 只读`, release);
-      option.title = reason;
+      const option = new Option("", release);
+      const date = modified ? formatDate(option, new Date(modified * 1000), "date") + " · " : "";
+      option.text = `${date}${release.slice(0, 12)} · 只读`;
+      option.dataset.reason = option.title = reason;
       versions.add(option);
     }
     if (archive && !releases.some(row => row.release === archive)) versions.add(new Option(`历史版本 · ${archive.slice(0, 12)}`, archive));
@@ -1043,7 +1068,7 @@ $("refresh").addEventListener("click", () => {
 $("delete-run").addEventListener("click", async (event) => {
   const run = state.run;
   if (readOnlyReason() || !run?.managed || run.task_managed || $("delete-run").disabled || automating(run) || ["queued", "running", "pausing"].includes(run.status)) return;
-  if (!window.confirm("删除任务 " + run.run_id + "？任务将从控制台移除，实验数据会保留。")) return;
+  if (!window.confirm(translate(event.currentTarget, "删除任务 " + run.run_id + "？任务将从控制台移除，实验数据会保留。"))) return;
 
   const button = event.currentTarget;
   deleting = true;
@@ -1107,8 +1132,9 @@ async function checkModel(delay = false) {
     if (info.development_enabled === false) throw new Error("服务器当前无法运行 AI 自主开发，暂不能提交任务。启用后请重新检查。");
     checkedModel = {model, gpuNum};
     message.dataset.state = "ready";
-    message.textContent = directoryDetails(model, info);
-    message.hidden = !message.textContent;
+    const details = directoryDetails(model, info);
+    message.textContent = details;
+    message.hidden = !details;
     createButton.disabled = !optimization.valid();
   } catch (error) {
     if (sequence !== checkSequence) return;
@@ -1207,7 +1233,7 @@ async function startStage() {
   let body = start.body;
   // 机制核对需要复核人填写实际看到的证据和结论。
   if (start.mechanismReview) {
-    const finding = window.prompt("请填写你在两份追踪中核对的目标算子、耗时变化和结论。");
+    const finding = window.prompt(translate(button, "请填写你在两份追踪中核对的目标算子、耗时变化和结论。"));
     if (finding === null) return;
     if (finding.trim().length < 10) {
       notice("请填写至少 10 个字符的机制核对结论。", true);

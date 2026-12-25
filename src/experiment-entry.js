@@ -1,4 +1,5 @@
 import { describeS0 } from './l3-state.js'
+import { raw } from './i18n.js'
 
 export function mountExperimentEntry(root, { request, signal, settings, isVisible, openSetup, openWorkspace, openL3, openAgent, reloadExperiments }, create, onEntry) {
   const title = root.querySelector('#placeholder h2')
@@ -25,7 +26,8 @@ export function mountExperimentEntry(root, { request, signal, settings, isVisibl
     running = phase === 'running'
     if (running) {
       const target = [job.model, job.gpus != null && `GPU ${job.gpus}`].filter(Boolean)
-      render('L3 环境初始化中', [title, ...target].join(' · '), '查看执行进度', openL3, '初始化中', 'live')
+      render('L3 环境初始化中', title, '查看执行进度', openL3, '初始化中', 'live')
+      if (target.length) guide.append(' · ', raw(target.join(' · ')))
       if (!document.hidden) timer = setTimeout(poll, 3000)
     } else if (phase === 'review') {
       render('S0 冒烟通过，等待确认封存', '41 条请求均无错误，输出长度检查通过。请在向导中核对记录并授权启用 L3。', '确认封存 S0', openL3, '待封存')

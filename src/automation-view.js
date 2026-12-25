@@ -1,4 +1,5 @@
 import { el } from './canvas-ui.js'
+import { formatDate, raw } from './i18n.js'
 
 const phases = {
   starting: '准备中', analysis: '分析性能热点与源码', lookup: '查阅公开知识库',
@@ -96,13 +97,17 @@ export function captureActivity(run) {
     .filter(Boolean).join(' · ')
 }
 
+const statSources = new WeakMap()
 function renderStats(container, rows) {
   rows.forEach((row, i) => {
     const line = container.children[i] || el(container, 'p')
     const text = `S2 第 ${row.line} 行 · ${row.count} 次调用 · 批量 ${row.bs} · 总计 ${row.total_ms} ms\n` +
       `耗时（μs） 均值 ${row.mean_us} · P50 ${row.p50_us} · P95 ${row.p95_us} · 最大 ${row.max_us}\n` +
       `上下文长度（最小 / P50 / 最大） ${row.ctx_min} / ${row.ctx_p50} / ${row.ctx_max}`
-    if (line.textContent !== text) line.textContent = text
+    if (statSources.get(line) !== text) {
+      statSources.set(line, text)
+      line.replaceChildren(...text.split(/(\n)/))
+    }
   })
   while (container.childElementCount > rows.length) container.lastChild.remove()
 }
@@ -114,7 +119,8 @@ function captureRow(list, number, open) {
   const body = el(item, 'div')
   const modes = el(body, 'p', '', 'muted')
   const lines = el(body, 'p')
-  const reason = el(body, 'p', '', 'diagnostic')
+  const reason = raw('')
+  el(body, 'p', '原因：', 'diagnostic').append(reason)
   const result = el(body, 'p', '', 'capture-outcome')
   const stats = el(body, 'div', '', 'capture-stats')
   item.open = open
@@ -130,7 +136,7 @@ function captureRow(list, number, open) {
       modes.textContent = `申请：${mode === 'latency' ? '耗时分布' : '独立回放'}` +
         (actual_mode ? ` · 实际：${captureMode(actual_mode)}` : '')
       lines.textContent = `S2 热点行：${entry.lines.join('、')}`
-      reason.textContent = `原因：${entry.reason}`
+      reason.textContent = entry.reason
       result.textContent = [collected?.length && `新增行：${collected.join('、')}`, reused?.length && `复用行：${reused.join('、')}`]
         .filter(Boolean).join(' · ')
       rows = entry.rows ?? []
@@ -258,6 +264,7 @@ export function mountOptimization($, { settings, openWorkspace, openAgent }, cha
 function filePreviews(container) {
   return files.map(name => {
     const box = document.createElement('details')
+    box.translate = false
     const title = document.createElement('summary')
     title.textContent = name
     const code = document.createElement('pre')
@@ -308,7 +315,12 @@ function historyRow(runId, { attempt, hasDrafts, digest }, request) {
     update({ status, detail: message, candidate, approvedAt }) {
       heading.textContent = `第 ${attempt} 版 · ${results[status]}`
       detail.textContent = message
-      metadata.textContent = [candidate && `候选 ${candidate}`, approvedAt != null && `授权时间 ${new Date(approvedAt * 1000).toLocaleString('zh-CN')}`].filter(Boolean).join(' · ')
+      metadata.replaceChildren()
+      if (candidate) metadata.append('候选 ', raw(candidate))
+      if (approvedAt != null) {
+        if (candidate) metadata.append(' · ')
+        metadata.append('授权时间 ', formatDate(metadata, new Date(approvedAt * 1000), 'datetime'))
+      }
     },
   }
 }

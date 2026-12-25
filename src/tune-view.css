@@ -179,6 +179,9 @@
   .tune-setting strong { font-size: 13px; }
   .tune-setting .etched { width: 35px; height: 35px; }
 }
+@container studio (min-width: 871px) and (max-width: 1060px) {
+  :host([lang|=en]) .tune-setting svg:last-child { display: none; }
+}
 @container studio (max-width: 870px) {
   .tune-setting svg { display: none; }
   .tune-setting { padding: 6px 9px; }
@@ -219,4 +222,14 @@
   .tune-setting > span { gap: 1px; }
   .tune-setting strong, .tune-setting small { font-size: 11px; }
   .tune-setting .etched { display: block; width: 25px; height: 25px; }
+}
+@container paa (max-width: 480px) {
+  :host([lang|=en]) .tune-lane { height: 86px; }
+  :host([lang|=en]) .tune-lane-name { max-width: 100%; }
+  :host([lang|=en]) .tune-lane-rate { top: 26px; }
+  :host([lang|=en]) .tune-track { top: 37px; }
+}
+@container inspector (max-width: 325px) {
+  .tune-data { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .tune-data select { width: 100%; }
 }

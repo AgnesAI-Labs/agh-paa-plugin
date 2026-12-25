@@ -153,6 +153,19 @@ button:enabled:active { filter: brightness(.94); }
   background: currentColor;
 }
 #navigation [aria-current="page"] span { background: var(--accent-soft); border-color: transparent; }
+:host([lang=en]) #navigation button { line-height: 1.25; text-wrap: balance; overflow-wrap: normal; }
+@container paa (max-width: 1190px) {
+  :host([lang=en]) #navigation { gap: 8px; justify-content: space-between; }
+  :host([lang=en]) #navigation button:last-child { margin-inline-start: 0; }
+  :host([lang=en]) #navigation button span { display: none; }
+}
+@container paa (max-width: 995px) {
+  :host([lang=en]) #navigation .icon { display: none; }
+}
+@container paa (max-width: 370px) {
+  :host([lang=en]) #navigation { padding-inline: 4px; }
+  :host([lang=en]) #navigation button { font-size: 11px; }
+}
 #notice {
   position: sticky;
   top: 52px;

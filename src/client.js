@@ -11,6 +11,7 @@ import experimentCss from './experiment-canvas.css'
 import tuneCss from './tune-view.css'
 import datasetsCss from './datasets-view.css'
 import { mountWorkbench } from './workbench.js'
+import { bindLanguage } from './i18n.js'
 
 const styles = [css, serverCss, resourceCss, taskCss, setupCss, knowledgeCss, datasetsCss,
   canvasCss, tuneCss, experimentCss].join('\n')
@@ -33,13 +34,14 @@ function Workbench({ ctx }) {
     root.innerHTML = html
     shadow.replaceChildren(root)
     const controller = new AbortController()
+    bindLanguage(root, ctx.locale, controller.signal)
     mountWorkbench(root, ctx.profile.services, controller.signal)
     return () => {
       controller.abort()
       root.remove()
     }
   }, [ctx, active, binding?.profileId, binding?.activationId, binding?.owner, binding?.integrity, binding?.packageId])
-  return active ? createElement('div', { ref, 'data-theme': theme, lang: 'zh-CN', 'aria-label': '推理优化工作台' }) : null
+  return active ? createElement('div', { ref, 'data-theme': theme }) : null
 }
 
 export function apply(ctx) {

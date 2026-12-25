@@ -1,6 +1,7 @@
 import { validPosixPath } from './local-path.js'
 import { validModel } from './model.js'
 import { describeS0 } from './l3-state.js'
+import { raw, validity } from './i18n.js'
 
 export function mountL3(panel, { request, settings, isVisible, signal }, { showChecks, lock, activated }) {
   const find = selector => panel.querySelector(selector)
@@ -57,9 +58,10 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
     }
     revision = config.revision
     toggle.disabled = busy || !available
-    find('[data-hint]').textContent = config.paused ? '已断开连接。重新连接后可继续使用工作区。'
+    const hint = find('[data-hint]')
+    if (!config.paused && available && config.configured) hint.replaceChildren('L3 已启用 · 当前参考实验：', raw(config.reference))
+    else hint.textContent = config.paused ? '已断开连接。重新连接后可继续使用工作区。'
       : !available ? '请先检测并初始化 SSH 工作区，或恢复已生效的配置。L1 / L2 无需此步。'
-      : config.configured ? `L3 已启用 · 当前参考实验：${config.reference}`
       : '首次使用无需手写站点文件。选择模型与显卡，检查依赖，确认冒烟后再封存 S0。已有任务可打开向导查看进度。'
     find('[data-server]').textContent = `SSH · ${config.host}:${config.port} · ${config.workspace}`
   }
@@ -69,7 +71,11 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
     const selected = model.value
     const ready = models.filter(item => item.ready && validModel(item.path) && validPosixPath(item.path))
     model.replaceChildren(new Option(ready.length ? '请选择模型目录' : '未检测到可用模型', ''),
-      ...ready.map(item => new Option([item.path, item.quant].filter(Boolean).join(' · '), item.path)))
+      ...ready.map(item => {
+        const option = new Option([item.path, item.quant].filter(Boolean).join(' · '), item.path)
+        option.translate = false
+        return option
+      }))
     if (ready.some(item => item.path === selected)) model.value = selected
     model.disabled = !ready.length
     cards.replaceChildren(...gpus.toSorted((a, b) => a.index - b.index).map(gpu => {
@@ -78,15 +84,19 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
       box.type = 'checkbox'
       box.value = gpu.index
       box.disabled = gpu.busy
-      label.append(box, `#${gpu.index} · ${gpu.name} · ${gpu.busy ? '占用中' : `空闲 ${gpu.freeMiB} MiB`}`)
+      const description = document.createElement('span')
+      description.append(raw(`#${gpu.index} · ${gpu.name}`), ' · ', gpu.busy ? '占用中' : `空闲 ${gpu.freeMiB} MiB`)
+      label.append(box, description)
       return label
     }))
-    find('[data-environment]').textContent = `Python：${python || '未检测到'} · 源码：${source?.pythonPath || '未检测到'} · Git：${source?.commit || '提交未知'}`
-    find('[data-availability]').textContent = [sourceIssue?.message,
-      !datasetId && '未找到内置 GSM8K-1319，请检查插件版本并刷新资源。',
-      !ready.length && '没有可用模型，请在第 1 步指定包含权重和分词器的规范模型目录并重新初始化。',
-      !gpus.some(gpu => !gpu.busy) && '没有空闲显卡，请核对 nvidia-smi 或等待资源释放后刷新。',
-    ].filter(Boolean).join(' ')
+    find('[data-environment]').replaceChildren('Python：', python ? raw(python) : '未检测到',
+      ' · ', '源码：', source?.pythonPath ? raw(source.pythonPath) : '未检测到', ' · ', 'Git：', source?.commit || '提交未知')
+    const availability = find('[data-availability]')
+    availability.replaceChildren()
+    if (sourceIssue?.message) availability.append(sourceIssue.message, ' ')
+    if (!datasetId) availability.append('未找到内置 GSM8K-1319，请检查插件版本并刷新资源。', ' ')
+    if (!ready.length) availability.append('没有可用模型，请在第 1 步指定包含权重和分词器的规范模型目录并重新初始化。', ' ')
+    if (!gpus.some(gpu => !gpu.busy)) availability.append('没有空闲显卡，请核对 nvidia-smi 或等待资源释放后刷新。')
     inputs.hidden = false
     invalidate()
   }
@@ -98,12 +108,19 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
     const reviewed = status === 'review' || status === 'sealed'
     approval = phase === 'review' || phase === 'sealed' ? { id, seal } : null
     find('[data-step]').textContent = live ? `${title} · 请暂缓升级插件` : title
-    find('[data-evidence]').textContent = [
-      data.model && `${data.model} · GPU ${data.gpus} · 端口 ${data.port}`,
-      reviewed && `请求数：${requests ?? '未知'} · ${zeroErrors ? '零错误' : '错误检查未通过'} · ${outputLengthsOk ? '输出长度通过' : '输出长度未通过'}`,
-      data.site && `站点：${data.site}`, reference && `参考实验：${reference}`,
-      seal && `S0 SHA-256：${seal}`, data.log && `服务器日志：${data.log}`,
-    ].filter(Boolean).join('\n')
+    const evidence = []
+    function line(...parts) {
+      if (evidence.length) evidence.push('\n')
+      evidence.push(...parts)
+    }
+    if (data.model) line(raw(data.model), ` · GPU ${data.gpus} · `, `端口 ${data.port}`)
+    if (reviewed) line(`请求数：${requests ?? '未知'}`, ' · ', zeroErrors ? '零错误' : '错误检查未通过',
+      ' · ', outputLengthsOk ? '输出长度通过' : '输出长度未通过')
+    if (data.site) line('站点：', raw(data.site))
+    if (reference) line('参考实验：', raw(reference))
+    if (seal) line('S0 SHA-256：', raw(seal))
+    if (data.log) line('服务器日志：', raw(data.log))
+    find('[data-evidence]').replaceChildren(...evidence)
     find('[data-reason]').hidden = !data.reason
     find('[data-reason]').textContent = data.reason || ''
     retry.hidden = live
@@ -154,12 +171,11 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
   function renderPlan({ ready, checks, planHash, preview: data }, selection) {
     showChecks(results, checks)
     if (!ready) return notice('请按下方检测结果补齐依赖，再重新检查。', true)
-    find('[data-plan]').textContent = [
-      `模型：${data.model} · ${data.quant} · GPU ${data.gpus} · 端口 ${data.port}`,
-      `Python：${data.python}`, `源码：${data.sourcePath}`, `nsys：${data.nsys}`,
-      `内置 GSM8K-1319 · SHA-256：${selection.datasetId}`, `基准：${data.benchmark}`,
-      `启动参数：${data.serverArgs.map(arg => JSON.stringify(arg)).join(' ')}`,
-    ].join('\n')
+    find('[data-plan]').replaceChildren(
+      '模型：', raw(`${data.model} · ${data.quant} · GPU ${data.gpus}`), ' · ', `端口 ${data.port}`,
+      '\n', 'Python：', raw(data.python), '\n', '源码：', raw(data.sourcePath), '\n', 'nsys：', raw(data.nsys),
+      '\n', '内置 GSM8K-1319 · SHA-256：', raw(selection.datasetId), '\n', '基准：', raw(data.benchmark),
+      '\n', '启动参数：', raw(data.serverArgs.map(arg => JSON.stringify(arg)).join(' ')))
     plan = { ...selection, planHash }
     preview.hidden = false
     preview.scrollIntoView({ block: 'nearest' })
@@ -199,7 +215,7 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
   inputs.oninput = invalidate
   check.onclick = () => {
     const invalid = nsys.value && (!validPosixPath(nsys.value) || /[\p{Cf}\p{Cs}\p{Zl}\p{Zp}]|\/$/u.test(nsys.value))
-    nsys.setCustomValidity(invalid ? '请填写规范的 Linux 绝对路径，末尾不加 /。' : '')
+    validity(nsys, invalid ? '请填写规范的 Linux 绝对路径，末尾不加 /。' : '')
     if (!nsys.reportValidity() || !port.reportValidity()) return
     const gpus = [...cards.querySelectorAll(':checked:enabled')].map(card => card.value).join(',')
     void post('check', { model: model.value, gpus, datasetId, nsys: nsys.value, port: port.valueAsNumber })

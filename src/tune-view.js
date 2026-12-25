@@ -2,8 +2,14 @@ import { mountCanvas } from './canvas.js'
 import { el, action, icon } from './canvas-ui.js'
 import { mountBench, state, live, flags, measured, measuring, rate, delta, groups, visibleJob } from './tune-board.js'
 import { historyPages } from './history-pages.js'
+import { raw, validity } from './i18n.js'
 
-const requestLabel = job => job.datasetId ? `${job.datasetName} · 前 ${job.samples} 条` : '模拟请求 · 输入 256、输出 64 tokens'
+const setupPrompt = '请在服务器环境中检测并初始化 SGLang 运行器。'
+const requestInfo = job => job.datasetId ? [raw(job.datasetName), ' · ', `前 ${job.samples} 条`] : ['模拟请求 · 输入 256、输出 64 tokens']
+
+function showFlags(parent, trial) {
+  el(parent, 'code', flags(trial)).translate = !trial.flags.length
+}
 
 function report(job, cancel, compare) {
   const card = document.createElement('article')
@@ -14,10 +20,14 @@ function report(job, cancel, compare) {
   if (cancel && live(job)) action(head, '取消调优', () => cancel(job.id), 'btn danger')
   action(head, '查看对比', () => compare(job.id)).dataset.compare = ''
   el(card, 'code', job.id.slice(0, 12))
-  el(card, 'p', job.model, 'tune-model')
-  el(card, 'p', requestLabel(job) + (job.datasetId ? ' · 仅测吞吐' : ''), 'muted')
-  if (job.datasetId) el(card, 'code', `SHA-256 · ${job.datasetId}`)
-  if (job.sourcePath) el(card, 'code', `SGLang 源码 · ${job.sourcePath}`)
+  el(card, 'p', job.model, 'tune-model').translate = false
+  const workload = el(card, 'p', null, 'muted')
+  workload.append(...requestInfo(job))
+  if (job.datasetId) {
+    workload.append(' · ', '仅测吞吐')
+    el(card, 'code', `SHA-256 · ${job.datasetId}`)
+  }
+  if (job.sourcePath) el(card, 'code').append('SGLang 源码', ' · ', raw(job.sourcePath))
   if (job.best) {
     const { label, gainPct, flags } = job.best
     const result = el(card, 'div', flags.length ? `${label} · 较默认基准` : '未超过默认基准，保留默认参数', 'tune-result')
@@ -28,7 +38,7 @@ function report(job, cancel, compare) {
     const row = el(card, 'div', null, 'tune-trial')
     if (job.best?.label === trial.label) row.classList.add('tune-best')
     el(row, 'strong', trial.label)
-    el(row, 'code', flags(trial))
+    showFlags(row, trial)
     if (measured(trial)) {
       const meter = el(row, 'progress')
       meter.setAttribute('aria-label', `${trial.label}吞吐量`)
@@ -71,8 +81,8 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
       <div class="tune-line"><button class="link" data-open>检查服务器环境</button><button class="link" data-reload>刷新资源</button></div>
       <p data-target class="muted"></p>
       <p data-summary aria-live="polite"></p>
-      <label>本地模型<select name="model"></select></label>
-      <label>空闲显卡<select name="gpu"></select></label>
+      <label>本地模型<select name="model" translate="no"></select></label>
+      <label>空闲显卡<select name="gpu" translate="no"></select></label>
       <div class="tune-data">
         <label for="tune-dataset">评测数据</label>
         <button type="button" class="link" data-datasets>管理评测数据</button>
@@ -135,9 +145,12 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
   })
   get('[data-open]').onclick = openSetup
   get('[data-datasets]').onclick = openDatasets
-  get('[data-target]').textContent = available ? `SSH · ${config.host} · ${config.workspace}` : '请在服务器环境中检测并初始化 SGLang 运行器。'
+  const target = get('[data-target]')
+  target.translate = !available
+  target.textContent = available ? `SSH · ${config.host} · ${config.workspace}` : setupPrompt
 
   let timer, epoch = 0, info, working = false, receipt
+  let primaryLabel, resourceProblem
   let tasks = [], hasMore = false, selectedId, editing = false, inspecting, detailId
   const clear = () => clearTimeout(timer)
   signal.addEventListener('abort', clear, { once: true })
@@ -164,18 +177,22 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
       node.hidden = !caution
       node.textContent = caution
     }
-    const problem = readOnly ? '旧版工作区只读' : !available ? get('[data-target]').textContent : start.disabled ? summary.textContent
-      : data && !samples.validity.valid ? `请输入 1 至 ${samples.max} 之间的整数。` : ''
+    if (samples.validity.customError) validity(samples, '')
+    const sampleIssue = data && !samples.validity.valid ? `请输入 1 至 ${samples.max} 之间的整数。` : ''
+    if (sampleIssue) validity(samples, sampleIssue)
+    const problem = readOnly ? '旧版工作区只读' : !available ? setupPrompt : start.disabled ? resourceProblem
+      : sampleIssue
     const card = info?.gpus.find(row => String(row.index) === gpu.value)
     const missing = readOnly ? '只读' : !available ? '待检测' : loading ? '检测中…' : summary.dataset.state === 'error' ? '检测失败' : ''
     bench(selected(), editing, {
-      model: model.value || missing || '暂无模型', level: level.value, issue: problem,
-      gpu: card ? `GPU ${gpu.value} · ${card.name}` : missing || '无空闲显卡',
-      data: data ? `${data.name} · ${samples.validity.valid ? samples.value + ' 条' : '核对样本数'}` : '模拟请求 · 256 → 64',
+      model: model.value, level: level.value, missing, issue: problem,
+      gpu: card && `GPU ${gpu.value} · ${card.name}`,
+      datasetName: data?.name, samples: sampleIssue ? null : samples.value,
     })
     const edit = job && !editing
     const label = edit ? '编辑下次配置' : loading ? '检测中…' : start.disabled ? '检查服务器环境' : problem ? '核对样本数' : '开始离线调优'
-    if (primary.textContent !== label) {
+    if (primaryLabel !== label) {
+      primaryLabel = label
       primary.innerHTML = icon(edit || problem ? 'adjust' : 'play')
       primary.append(label)
     }
@@ -183,7 +200,7 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
     primary.onclick = edit ? () => configure('model') : start.disabled ? openSetup : problem ? () => configure('samples') : submit
     const badge = job ? state[job.status] : readOnly ? '只读' : loading ? '检测中' : problem ? '待检查' : '待调优'
     const tone = live(job) ? 'live' : job?.status === 'failed' || (!job && problem && !loading) ? 'warn' : job?.best ? 'ready' : 'idle'
-    const caption = job ? `当前任务 ${job.id.slice(0, 8)} · ${job.level} · ${job.datasetId ? requestLabel(job) : '模拟请求'} · 单卡吞吐量对比`
+    const caption = job ? `当前任务 ${job.id.slice(0, 8)} · ${job.level} · ${job.datasetId ? `${job.datasetName} · 前 ${job.samples} 条` : '模拟请求'} · 单卡吞吐量对比`
       : problem || `${level.value} · 下次配置预览 · 尚未测量`
     canvas.update(badge, tone, caption)
   }
@@ -232,7 +249,7 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
       return
     }
     const plan = groups(job, strategy), trial = plan[index]
-    el(box, 'code', flags(trial))
+    showFlags(box, trial)
     if (measured(trial)) {
       el(box, 'strong', rate(trial), 'tune-score')
       if (index && measured(plan[0])) {
@@ -242,7 +259,9 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
       if (job.best?.label === trial.label) el(box, 'p', index ? '该组吞吐量最高，建议使用以上启动参数。' : '候选没有超过默认基准，建议保留默认参数。', 'tune-result')
     } else if (trial.error) el(box, 'p', trial.error, 'tune-error')
     else el(box, 'p', measuring(job, trial) ? '正在测量本组吞吐量。' : job && !live(job) ? '本组没有测量结果。' : '尚未测量。', 'muted')
-    get('[data-context]').textContent = job ? `${job.model} · GPU ${job.gpu} · ${job.level} · ${requestLabel(job)}` : `${strategy} · 下次配置预览`
+    const context = get('[data-context]')
+    if (job) context.replaceChildren(raw(`${job.model} · GPU ${job.gpu} · ${job.level}`), ' · ', ...requestInfo(job))
+    else context.textContent = `${strategy} · 下次配置预览`
     more.textContent = job ? '任务详情' : available && !readOnly ? '调优策略' : '检查服务器环境'
     more.onclick = job ? () => openHistory(job.id) : () => configure('level')
   }
@@ -271,7 +290,7 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
     for (const trial of groups(null, level.value)) {
       const row = el(list, 'div', null, 'tune-trial')
       el(row, 'strong', trial.label)
-      el(row, 'code', flags(trial))
+      showFlags(row, trial)
     }
   }
   dataset.onchange = () => { workload(true); paint() }
@@ -285,7 +304,7 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
     const detail = get('[data-source]')
     detail.hidden = true
     summary.dataset.state = 'loading'
-    summary.textContent = '正在核对运行器、模型与显卡占用…'
+    summary.textContent = resourceProblem = '正在核对运行器、模型与显卡占用…'
     paint()
     try {
       const data = await request('/tune/resources')
@@ -293,8 +312,10 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
       info = data
       if (data.source) {
         const { pythonPath, commit, dirty } = data.source
-        detail.textContent = `SGLang 源码：${pythonPath} · Git：${commit || '提交未知'} · ${dirty == null ? '修改状态未知' : dirty ? '源码包有修改' : '源码包无修改'} · 基准模块：${data.benchmark || '未检测到'}`
-        if (data.source.sharedPaths) detail.append(` · 已授权仓库外路径：${data.source.sharedPaths.split('\n').join('、')}`)
+        detail.replaceChildren('SGLang 源码：', raw(pythonPath), ' · ', 'Git：', commit ? raw(commit) : '提交未知',
+          ' · ', dirty == null ? '修改状态未知' : dirty ? '源码包有修改' : '源码包无修改',
+          ' · ', '基准模块：', data.benchmark ? raw(data.benchmark) : '未检测到')
+        if (data.source.sharedPaths) detail.append(' · ', '已授权仓库外路径：', raw(data.source.sharedPaths.split('\n').join(' · ')))
         detail.hidden = false
       }
       fill(model, data.models.filter(row => row.ready).map(row => [row.path, row.path]))
@@ -307,13 +328,17 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
       if (previous && !dataset.value) notice('原数据集已不可用，已切换为模拟请求。请重新核对负载。')
       start.disabled = Boolean(data.sourceIssue) || !data.tunable || model.disabled || gpu.disabled || Boolean(config.sourcePath && !data.source)
       summary.dataset.state = start.disabled ? 'blocked' : 'ready'
-      summary.textContent = data.sourceIssue ? `${data.sourceIssue.message} 请在服务器环境中重新检测。`
-        : start.disabled ? data.checks.filter(row => !row.ok).map(row => `${row.label}：${row.detail}`).join(' · ') || '没有可用模型或空闲显卡。'
-        : `环境就绪 · SGLang ${data.version || '未识别版本'} · ${data.python}`
+      if (start.disabled) {
+        summary.textContent = resourceProblem = data.sourceIssue ? `${data.sourceIssue.message} 请在服务器环境中重新检测。`
+          : data.checks.filter(row => !row.ok).map(row => `${row.label}：${row.detail}`).join(' · ') || '没有可用模型或空闲显卡。'
+      } else {
+        resourceProblem = ''
+        summary.replaceChildren('环境就绪', ' · ', `SGLang ${data.version || '未识别版本'}`, ' · ', raw(data.python))
+      }
     } catch (error) {
       if (!current(token)) return
       summary.dataset.state = 'error'
-      summary.textContent = error.message
+      summary.textContent = resourceProblem = error.message
     }
     paint()
   }

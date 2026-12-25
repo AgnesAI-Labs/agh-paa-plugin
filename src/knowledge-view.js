@@ -21,6 +21,7 @@ export function mountKnowledge(panel, { request, openSetup, signal, isVisible })
     for (let i = start; i < end; i++) {
       const { category, title, summary, id } = matches[i]
       const row = document.createElement('li')
+      row.translate = false
       const meta = document.createElement('div')
       meta.className = 'kb-meta'
       meta.append(element('span', category, 'kb-category'), element('code', id))
@@ -57,7 +58,11 @@ export function mountKnowledge(panel, { request, openSetup, signal, isVisible })
       const counts = new Map()
       for (const { category } of catalog.items) counts.set(category, (counts.get(category) || 0) + 1)
       $('category').replaceChildren(new Option(`全部分类 (${catalog.items.length})`, ''),
-        ...Array.from(counts, ([category, count]) => new Option(`${category} (${count})`, category)))
+        ...Array.from(counts, ([category, count]) => {
+          const option = new Option(`${category} (${count})`, category)
+          option.translate = false
+          return option
+        }))
       $('count').textContent = `${catalog.items.length} 条经验 · ${counts.size} 个分类`
       $('license').textContent = catalog.license
       items = catalog.items

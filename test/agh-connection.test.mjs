@@ -101,8 +101,8 @@ test('disconnect persists, rejects all remote routes and stale grants, reconnect
   assert.equal(before.connection, 'connected')
   assert.equal(before.configured, true)
   const delayedDelete = await a.prepare(remove)
-  assert.match(delayedDelete.presentation.title, /删除/)
-  assert.ok(delayedDelete.presentation.reviewFields.some(f => f.value.includes('worker@gpu.invalid:2222')))
+  assert.match(delayedDelete.presentation.title['zh-CN'], /删除/)
+  assert.ok(delayedDelete.presentation.reviewFields.some(f => f.value === 'worker@gpu.invalid:2222'))
   const paused = (await a.post(disconnect)).data
   assert.equal(paused.connection, 'disconnected')
   assert.equal(paused.configured, false)
@@ -284,7 +284,7 @@ for (const sealed of [true, false, 'offline']) test(`upgrade retains only verifi
   const body = { model: '/models/Qwen', objective: 'tpot', gpu_num: 1, auto_capture: true }
   for (const path of ['/v1/paa/runs', '/v1/tasks']) {
     const request = await a.prepare(path, body)
-    assert.ok(request.presentation.reviewFields.some(({ value }) => /仅支持 OpenCode 复核.*不会通过 SSH 自主开发/.test(value)))
+    assert.ok(request.presentation.reviewFields.some(({ value }) => /仅支持 OpenCode 复核.*不会通过 SSH 自主开发/.test(value['zh-CN'])))
     assert.equal((await a.run(request)).status, 422)
   }
   assert.equal((await a.post(`/v1/paa/runs/20261201-api-${'1'.repeat(24)}/resume`)).status, 422)

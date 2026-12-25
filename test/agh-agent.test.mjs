@@ -114,8 +114,8 @@ test('console denies missing model capability, missing grants and autonomous exe
   assert.deepEqual((await read('/settings')).data.agent, before.agent)
   assert.equal((await post('/v1/paa/runs', policy, crypto.randomUUID())).status, 422)
   const submission = await execute.prepare({ method: 'POST', path: '/v1/paa/runs', body: automatic, key: crypto.randomUUID() }, context())
-  assert.match(submission.presentation.title, /本次实验自动执行/)
-  assert.ok(submission.presentation.reviewFields.some(({ value }) => /3 版草稿、6 小时.*SSH 用户权限.*不再逐版询问.*重测同一版/.test(value)))
+  assert.match(submission.presentation.title['zh-CN'], /本次实验自动执行/)
+  assert.ok(submission.presentation.reviewFields.some(({ value }) => /3 版草稿、6 小时.*SSH 用户权限.*不再逐版询问.*重测同一版/.test(value['zh-CN'])))
   assert.equal((await post('/v1/paa/runs', automatic, crypto.randomUUID())).status, 422)
   for (const suffix of ['0', '6', '../1', '1?run=x']) {
     await assert.rejects(read(`/agent/attempt/20261212-api-${'1'.repeat(24)}/${suffix}`), /PAA_INVALID_PATH|PAA_ROUTE_NOT_ALLOWED/)
