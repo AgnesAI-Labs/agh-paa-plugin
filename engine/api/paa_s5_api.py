@@ -33,7 +33,7 @@ def write_new(path, value):
 
 S5_API_PROGRESS = r"""
 
-# 新增：父进程退出后，全局锁列表可能漏掉子进程继承的锁。
+# 父进程退出后，全局锁列表可能漏掉子进程继承的锁。
 def s5_worker_locked(run, proc=None):
     from pathlib import Path
     lock = run / '.api-s5.lock'
@@ -41,7 +41,7 @@ def s5_worker_locked(run, proc=None):
         return True
     if not lock.is_file():
         return False
-    # 新增：只读核对本任务的进程、同一个文件和实际持有的排他锁。
+    # 只读核对本任务的进程、同一个文件和实际持有的排他锁。
     for process in (proc or Path('/proc')).glob('[0-9]*'):
         try:
             if bytes(run) not in (process/'cmdline').read_bytes().split(b'\0'):
@@ -69,13 +69,13 @@ def s5_api_progress(run, read, measured, candidate):
         return measured
     worker = read(str(path.relative_to(run)))
     stage = worker['status']
-    # 新增：只有新 worker 支持安全暂停；先呈现请求中的暂停状态。
+    # 只有新 worker 支持安全暂停；先呈现请求中的暂停状态。
     capable = (directory/'pause-capability.json').is_file()
     if stage == 'paused':
         return dict(measured, status='paused', worker_step='ab', required_action='resume_s5')
     if capable and stage in ('queued', 'running') and worker['step'] == 'ab':
         if (directory/'pause-request.json').is_file():
-            if not s5_worker_locked(run):  # 修改：核实暂停中的执行器是否还持锁。
+            if not s5_worker_locked(run):  # 核实暂停中的执行器是否还持锁。
                 return dict(measured, status='needs_human', required_action='review_s5_interruption')
             return dict(measured, status='pausing', worker_step='ab', required_action=None)
         measured = dict(measured, pause_supported=True)
@@ -84,7 +84,7 @@ def s5_api_progress(run, read, measured, candidate):
     if stage == 'needs_human':
         return dict(measured, status=stage, worker_step='mechanism', required_action='review_api_s5')
     if stage in ('queued', 'running'):
-        if not s5_worker_locked(run):  # 修改：轮次切换时也使用同一判断。
+        if not s5_worker_locked(run):  # 轮次切换时也使用同一判断。
             return dict(measured, status='needs_human', required_action='review_s5_interruption')
         return dict(measured, status=stage, worker_step=worker['step'], required_action=None)
     if stage == 'failed':
@@ -139,13 +139,13 @@ candidate = sys.argv[3]
 planned = drive.plan(SimpleNamespace(run=run, stage='ab', candidate=candidate))
 stage = planned['destination']
 
-# 新增：只在完整测量边界响应暂停，原 session 负责保存结果和退出模型。
+# 只在完整测量边界响应暂停，原 session 负责保存结果和退出模型。
 class PauseRequested(Exception):
     pass
 
 original_session = drive.session
 def check_launch_capacity(directory, site, reference=None, save=True):
-    # 新增：在发送测试请求前，检查实际并发数。
+    # 在发送测试请求前，检查实际并发数。
     launch = read_json(directory/'launch.json')
     argv = launch['argv']
     expected = None
@@ -158,7 +158,7 @@ def check_launch_capacity(directory, site, reference=None, save=True):
     actual = [int(value) for value in re.findall(
         r'max_total_num_tokens=\d+,[^\n]*?\bmax_running_requests=(\d+)', text)]
     passed = bool(actual) and (expected is None or all(n == expected for n in actual))
-    # 新增：比较同组第一轮原版的缓存和并发，缺失或进程间不一致也拒绝。
+    # 比较同组第一轮原版的缓存和并发，缺失或进程间不一致也拒绝。
     pattern = r'max_total_num_tokens=(\d+),[^\n]*?\bmax_running_requests=(\d+)'
     capacities = [list(map(int, row)) for row in re.findall(pattern, text)]
     reference = directory if reference is None else reference
@@ -168,7 +168,7 @@ def check_launch_capacity(directory, site, reference=None, save=True):
     passed = (passed and bool(baseline) and bool(capacities)
               and all(row == baseline[0] for row in baseline + capacities)
               and all(n > 0 for n in baseline[0]))
-    if save:  # 新增：续跑复核旧结果时不重写原有证据。
+    if save:  # 续跑复核旧结果时不重写原有证据。
         write_new(directory/'launch-capacity.json', dict(
             requested_max_running_requests=expected,
             actual_max_running_requests=actual, capacities=capacities,
@@ -182,14 +182,14 @@ def check_launch_capacity(directory, site, reference=None, save=True):
 def pausable_session(rt, p, label, arm, action, observers=(), prefix=()):
     if (work/'pause-request.json').exists():
         raise PauseRequested()
-    # 新增：续跑不能跳过已经保存、但启动容量不合格的旧轮次。
+    # 续跑不能跳过已经保存、但启动容量不合格的旧轮次。
     directory = p['destination']/label
     reference = p['destination']/p['sessions'][0][0]
     if (directory/'done.json').is_file():
         check_launch_capacity(directory, p['site'], reference, save=False)
-    # 修改：启动后先检查，再测量；异常仍由原流程释放 GPU。
+    # 启动后先检查，再测量；异常仍由原流程释放 GPU。
     def checked_action(directory):
-        # 新增：所有轮次都与冻结计划的第一轮原版比较。
+        # 所有轮次都与冻结计划的第一轮原版比较。
         check_launch_capacity(directory, p['site'], reference)
         return action(directory)
     original_session(rt, p, label, arm, checked_action, observers, prefix)
@@ -243,7 +243,7 @@ with drive.lock(run):
             except PauseRequested:
                 sys.exit(75)  # worker 收到退出码后才确认暂停和释放资源。
             except ValueError as error:
-                # 新增：只识别固定 PAA 明确定义的性能未通过，其他异常继续抛出。
+                # 只识别固定 PAA 明确定义的性能未通过，其他异常继续抛出。
                 if str(error) != 'performance gates not passed; stop and report':
                     raise
                 stats = read_json(stage/'statistics.json')
@@ -255,7 +255,7 @@ with drive.lock(run):
             finally:
                 signal.signal(signal.SIGTERM, previous)
 
-    # 新增：进程收尾成功后校验每轮证据，最后才独占写入完成记录。
+    # 进程收尾成功后校验每轮证据，最后才独占写入完成记录。
     for label, _arm in planned['sessions']:
         directory = stage/label
         files = read_json(directory/'done.json')['files']
@@ -276,7 +276,7 @@ with drive.lock(run):
 
 S5_RESUME_CHECK = r"""
 def resume_inputs(run, driver, candidate, work, stage, *, completed_ab=False):
-    # 新增：仅恢复完整轮次之间的中断，不删除、移动或重写测量结果。
+    # 仅恢复完整轮次之间的中断，不删除、移动或重写测量结果。
     import sys
     from types import SimpleNamespace
 
@@ -317,7 +317,7 @@ def resume_inputs(run, driver, candidate, work, stage, *, completed_ab=False):
         raise ValueError('源码、门槛或追踪计划与原计划不一致，不能续跑')
 
     planned = plan(SimpleNamespace(run=run, stage='ab', candidate=candidate))
-    contract(planned)  # 新增：复用原 PAA 的完整冻结契约检查。
+    contract(planned)  # 复用原 PAA 的完整冻结契约检查。
     waiting = False
     for label, _arm in planned['sessions']:
         directory = stage/label
@@ -333,12 +333,12 @@ def resume_inputs(run, driver, candidate, work, stage, *, completed_ab=False):
         for name, expected in files.items():
             if digest(directory/name) != expected:
                 raise ValueError(f'{label}/{name} 已变化，不能续跑')
-    if completed_ab and waiting:  # 新增：只有每轮齐全才能跳到机制追踪。
+    if completed_ab and waiting:  # 只有每轮齐全才能跳到机制追踪。
         raise ValueError('缺少性能测量记录')
     return pinned, window
 """
 
-# 修改：host 和 worker 共用恢复检查，启动前和执行时都核对。
+# host 和 worker 共用恢复检查，启动前和执行时都核对。
 from .dev_s4 import DEV_RUNTIME
 
 S5_API_WORKER = DEV_RUNTIME + f"TRACE_DRIVER = {S5_TRACE_DRIVER!r}\nAB_DRIVER = {S5_AB_DRIVER!r}\n" + S5_API_SHARED + S5_RESUME_CHECK + r"""
@@ -386,7 +386,7 @@ def freeze_inputs(site):
         raise ValueError('Invalid S2 trace window')
     window = [start, min(start+60, stop)]
 
-    # 修改：只沿用冻结门槛，不创建修订，也不静默接受改变门槛的历史修订。
+    # 只沿用冻结门槛，不创建修订，也不静默接受改变门槛的历史修订。
     selected = effective_gates(run, site['gates'], {'gates_revisions':gates_revision_files(run)})
     # 已登记的门槛修订由 effective_gates 校验并冻结，恢复时对比本轮计划。
     if selected != site['gates'] and not gates_revision_files(run):
@@ -425,7 +425,7 @@ def stress_summary():
         for key in ('e2e_mean_s', 'tpot_tokw_s', 'out_tok_s'):
             values = [row[key] for row in rows if row[key] is not None]
             report[arm][key] = statistics.mean(values) if values else None
-    # 修改：汇总标注实际冻结口径，文件名保留以兼容历史报告。
+    # 汇总标注实际冻结口径，文件名保留以兼容历史报告。
     site = read_json(run/'site.json')
     gates = effective_gates(run, site['gates'], plan)
     write_new(work/'p2-stress.json', dict(
@@ -460,12 +460,12 @@ def main():
     try:
         status('running', step)
         site = read_json(run/'site.json')
-        if S5_ID.startswith('DEV_'):  # 新增：复核代码并清理测量进程凭据。
+        if S5_ID.startswith('DEV_'):  # 复核代码并清理测量进程凭据。
             prepare_dev_runtime(run, S5_ID)
         with (run/'.drive.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            # 修改：续跑只核对原计划；首次启动才创建计划。
-            # 新增：机制追踪中断时校验已有的 A/B 完成凭证。
+            # 续跑只核对原计划；首次启动才创建计划。
+            # 机制追踪中断时校验已有的 A/B 完成凭证。
             completed_ab = len(sys.argv) > 4 and sys.argv[4] == 'trace'
             if completed_ab:
                 pinned, window = resume_inputs(run, driver, S5_ID, work, stage, completed_ab=True)
@@ -481,7 +481,7 @@ def main():
             if not (work/'pause-capability.json').exists():
                 write_new(work/'pause-capability.json', dict(version=1))
             status('queued', step)
-            # 修改：复用原 PAA 测量逻辑，由包装脚本区分正常性能失败与执行异常。
+            # 复用原 PAA 测量逻辑，由包装脚本区分正常性能失败与执行异常。
             env = dict(os.environ)
             env['PYTHONPATH'] = os.pathsep.join(filter(None, (str(driver.parent), env.get('PYTHONPATH'))))
             job = subprocess.run([site['python'], '-u', '-c', AB_DRIVER, str(run), str(work), S5_ID],
@@ -532,10 +532,10 @@ if __name__ == '__main__':
     main()
 """
 
-# 新增：为后台任务保存可恢复的启动信息。
-from .run_control import LAUNCH, RESUME_GPU_CHECK  # 新增：旧版 S5 和通用断点走同样的复查。
+# 为后台任务保存可恢复的启动信息。
+from .run_control import LAUNCH, RESUME_GPU_CHECK  # 旧版 S5 和通用断点走同样的复查。
 
-# 新增：只在复核主机加载核验代码，不改变运行中测量程序的指纹。
+# 只在复核主机加载核验代码，不改变运行中测量程序的指纹。
 from .lt_mechanism import LT_CHECK
 
 S5_API_HOST = LAUNCH + RESUME_GPU_CHECK + S5_API_SHARED + S5_RESUME_CHECK + LT_CHECK + r"""
@@ -547,7 +547,6 @@ from datetime import datetime
 
 mode, root, run_id, driver_arg, confirmation, finding = sys.argv[1:]
 run = Path(root).resolve() / run_id
-# 修改：只匹配标准任务编号，去掉旧实例的专用例外。
 if (not re.fullmatch(r'\d{8}-api-[0-9a-f]{24}',run_id)
         or run.is_symlink() or not (run/'state.json').is_file()):
     sys.exit(4)
@@ -563,7 +562,7 @@ def emit(status, **detail):
 
 def start(driver, lock, resume=False):
     if resume:
-        # 修改：外层持有阶段锁和驱动锁，检查通过后才启动恢复。
+        # 外层持有阶段锁和驱动锁，检查通过后才启动恢复。
         try:
             resume_inputs(run, driver, S5_ID, work, stage)
         except (OSError, ValueError, KeyError, TypeError) as error:
@@ -610,7 +609,7 @@ def review(driver):
             return
     evidence = dict(verified=True, finding=finding, user_response=confirmation,
                     sources=[str(p.relative_to(run)) for p in (summary_path,*traces)])
-    # 新增：只读预检和最终登记共用同一核验，防止两次调用之间替换证据。
+    # 只读预检和最终登记共用同一核验，防止两次调用之间替换证据。
     if mode in ('inspect_lt','register_lt'):
         if S5_ID != 'LT_SMALL_DENSE':
             emit('conflict',reason='候选已变化')
@@ -690,7 +689,7 @@ with (run/'.api-s5.lock').open('a') as lock:
             emit('conflict',reason='s4_not_completed')
         else:
             driver = Path(driver_arg).resolve(strict=True)
-            # 新增：新任务的启动、恢复和复核都使用独立版本，旧任务不换驱动。
+            # 新任务的启动、恢复和复核都使用独立版本，旧任务不换驱动。
             if (run/'freeze/gates-revision-ni-budget.json').is_file():
                 driver = (driver.parents[2]/'source-override-code-all-metrics/bin/run.py').resolve(strict=True)
             if mode == 'start':
@@ -702,9 +701,9 @@ with (run/'.api-s5.lock').open('a') as lock:
                     except BlockingIOError:
                         emit('conflict',reason='s5_run_busy')
                     else:
-                        # 修改：恢复在锁内检查，复核仍走原入口。
+                        # 恢复在锁内检查，复核仍走原入口。
                         if mode == 'resume':
-                            # 新增：预留冲突、显存不足时不清除暂停请求，也不写启动状态。
+                            # 预留冲突、显存不足时不清除暂停请求，也不写启动状态。
                             with (run.parent/'.submit.lock').open('a') as submit:
                                 fcntl.flock(submit, fcntl.LOCK_EX)
                                 try:
@@ -718,7 +717,7 @@ with (run/'.api-s5.lock').open('a') as lock:
 """
 
 
-# 新增：暂停请求使用独立控制锁，测量进程继续持有阶段锁直至退出。
+# 暂停请求使用独立控制锁，测量进程继续持有阶段锁直至退出。
 S5_PAUSE_HOST = S5_API_SHARED + r"""
 import fcntl
 import sys

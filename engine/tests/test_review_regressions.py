@@ -22,7 +22,7 @@ from api.paa_s67 import START_S6
 from tools import abandon_candidate, drive_run
 
 
-@pytest.fixture(autouse=True)  # 修改：本文件全部测试自动使用临时数据库。
+@pytest.fixture(autouse=True)  # 本文件全部测试自动使用临时数据库。
 def database(tmp_path, monkeypatch):
     if hasattr(store._local, 'conn'):
         store._local.conn.close()

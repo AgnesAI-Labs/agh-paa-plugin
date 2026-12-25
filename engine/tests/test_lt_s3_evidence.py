@@ -1,4 +1,4 @@
-"""新增：用 CNB 固定候选和模拟 S2 数据验证送审内容，不启动 GPU。"""
+"""用 CNB 固定候选和模拟 S2 数据验证送审内容，不启动 GPU。"""
 from collections import defaultdict
 import csv
 import hashlib
@@ -97,7 +97,7 @@ def test_changed_timing_stops_review(material):
         load()
 
 
-# 新增：提供完整的空知识库，确保测试走到登记前校验。
+# 提供完整的空知识库，确保测试走到登记前校验。
 @pytest.fixture
 def trial_material(material):
     load, folder, _ = material
@@ -106,7 +106,7 @@ def trial_material(material):
     return material
 
 
-# 新增：构造同一轮的逐层报告，保留一部分不能配对的签名时间。
+# 构造同一轮的逐层报告，保留一部分不能配对的签名时间。
 def add_capture(load, *, confirmed=18, signature=0, replay='ok'):
     ns = load.__globals__
     run, sha = ns['run'], ns['sha']
@@ -146,7 +146,7 @@ def add_capture(load, *, confirmed=18, signature=0, replay='ok'):
     (dest/'complete.json').write_text(json.dumps(dict(report_sha256=sha(report))))
 
 
-# 新增：走原生复核校验，模拟模型提交 PASS，不能靠模型自己遵守提示。
+# 走原生复核校验，模拟模型提交 PASS，不能靠模型自己遵守提示。
 def check_trial(load, data, digest):
     answer = dict(candidate='LT_SMALL_DENSE', digest=digest, decision='PASS', reason='试验候选',
                   kernels=[], memory=[], methods=[], closed=[])
@@ -187,7 +187,7 @@ def test_lt_bad_replay_blocks_trial(material, case):
         load()
 
 
-# 新增：核对模型真正收到的材料，并确认 HOLD 不会被自动改成 PASS。
+# 核对模型真正收到的材料，并确认 HOLD 不会被自动改成 PASS。
 def test_lt_trial_prompt_respects_reviewer_hold(trial_material, monkeypatch):
     from api import paa, s3_auto
     load, _, _ = trial_material

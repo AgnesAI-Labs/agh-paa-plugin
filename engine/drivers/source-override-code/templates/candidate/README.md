@@ -14,7 +14,7 @@
 |---|---|
 | 目标算子 | 层名、dtype、(N, K)、量化方法 |
 | 触发条件 | M 范围、prefill/decode、哪些层 |
-| 开发类型 `development_type` | `new_kernel` / `modify_kernel` / `dispatch`，定义见 `docs/STAGES.md` S4 |
+| 开发类型 `development_type` | `new_kernel` / `modify_kernel` / `dispatch`，按 S4 实测的改动类型选择 |
 | 分类依据 | 是否新增或修改 kernel 实现；复用哪个现有实现 |
 | 修改方式 | 具体实现文件或调用点；混合改动列出额外验证项 |
 | 开关 | 环境变量 `CAND_<ID>=1`，未设置时与原版一致 |
@@ -37,7 +37,7 @@
 
 ## 5. S4 局部验证
 
-按 `docs/STAGES.md` S4 中对应开发类型的专项要求填写；混合改动覆盖所有涉及类型。
+按 S4 对相应开发类型的验证要求填写；混合改动覆盖所有涉及类型。
 
 - 分类依据 `type_reason`：实际改动与 S3 标注是否一致。
 - 专项验证 `type_checks`：逐项记录检查内容、结果、证据路径；未完成项及原因。
@@ -54,4 +54,4 @@
 
 原样抄写 `analysis_perf_ab.json` 和 `analysis_quality.json` 的判定词。质量如有下降，写在本节第一行。
 
-**开关关闭检查（L17 第 5 点）**：`micro.py` 里实现 `candidate_off(*inputs)`，即开关关闭时的候选代码路径（`patch.py` 候选不设 `CAND_<ID>`；源码内开关设为 0）。脚本对每个 M 比较它与 `original` 是否逐位一致，结果写在输出的 `switch_off` 里；不一致退出码 2，`run.py done S4` 也会拒绝。
+**开关关闭检查**：`micro.py` 里实现 `candidate_off(*inputs)`，即开关关闭时的候选代码路径（`patch.py` 候选不设 `CAND_<ID>`；源码内开关设为 0）。脚本对每个 M 比较它与 `original` 是否逐位一致，结果写在输出的 `switch_off` 里；不一致退出码 2，`run.py done S4` 也会拒绝。

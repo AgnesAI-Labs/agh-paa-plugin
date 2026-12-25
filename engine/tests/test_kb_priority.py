@@ -1,4 +1,4 @@
-"""新增：临时知识包和模型环境。所有测试均不运行模型或知识包里的代码。"""
+"""临时知识包和模型环境。所有测试均不运行模型或知识包里的代码。"""
 import ast
 import json
 import os
@@ -16,7 +16,7 @@ from test_development import job, generate
 @pytest.fixture
 def library(job, tmp_path, monkeypatch):
     root = tmp_path/'kb'
-    # 修改：只为旧版知识包算法的单元测试注入虚构材料，正式程序不能用环境变量切换。
+    # 只为旧版知识包算法的单元测试注入虚构材料，正式程序不能用环境变量切换。
     monkeypatch.setattr(kb,'kb_root',lambda driver,run:root)
     package = root/'entries/linear'
     (package/'code').mkdir(parents=True)
@@ -69,7 +69,7 @@ def test_verified_port_and_changed_package(library,monkeypatch):
     assert spec['port']['patches'][0]['applied']=='manual'
     ns={}
     exec(DEV_CHECKS,ns)
-    ns['kb_root'] = kb.kb_root  # 修改：使用同一测试目录中的虚构条目。
+    ns['kb_root'] = kb.kb_root  # 使用同一测试目录中的虚构条目。
     ns['verify_kb_source'](run,root/'bin/run.py',spec)
     (root/'entries/linear/code/linear.patch').write_text('changed')
     with pytest.raises(ValueError,match='知识包'):
@@ -164,7 +164,7 @@ def test_methods_are_ideas_only_and_need_review(library):
     answer['methods'][0].update(action='executed',result='对照了调用路径')
     ns['apply_review'](data,'fixture',answer,True)
     assert method['response']['candidates']==['example']
-    # 新增：方法被替换时不能沿用旧筛选结果。
+    # 方法被替换时不能沿用旧筛选结果。
     summary=dc.read(bundle/'summary.json')
     summary['method_sha256']={'guide':{n:dc.sha(card/n) for n in ('METHOD.md','method.json')}}
     dc.dump(bundle/'summary.json',summary)
@@ -194,7 +194,7 @@ def test_port_callback_must_bind_real_logger_and_all_fields():
 
 
 def test_generated_micro_sets_real_switch_and_restores_state(job,monkeypatch):
-    # 新增：只执行本测试的仿真代码，覆盖开关读取和异常后的还原。
+    # 只执行本测试的仿真代码，覆盖开关读取和异常后的还原。
     cid=dev.develop(job.name)
     flag='CAND_'+cid
     ns={}

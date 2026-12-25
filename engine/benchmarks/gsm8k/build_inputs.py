@@ -1,5 +1,5 @@
 """使用本地 Qwen3.5-9B 分词器和生产模板重建 GSM8K 评测输入。"""
-# 修改：移除原服务器的固定目录，保留原评测协议。
+# 移除原服务器的固定目录，保留原评测协议。
 import argparse
 import hashlib
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 def main():
-    # 修改：运行时明确指定原始题库、模型及独立输出目录。
+    # 运行时明确指定原始题库、模型及独立输出目录。
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--src", type=Path, required=True, help="存放 full-tasks.json 和 plan.json 的目录")
     parser.add_argument("--model", type=Path, required=True, help="Qwen3.5-9B 模型目录")
@@ -27,14 +27,14 @@ def main():
     tasks = json.loads(tasks_raw)
     plan = json.loads((SRC / "plan.json").read_bytes())
     suffix = plan["prompt_suffix"]
-    # 修改：不依赖 assert，校验固定题量和驱动所需的完整问答字段。
+    # 不依赖 assert，校验固定题量和驱动所需的完整问答字段。
     if not isinstance(tasks, list) or len(tasks) != 1319:
         raise ValueError("GSM8K 需要 1319 道题")
     if not all(isinstance(t, dict) and isinstance(t.get("question"), str)
                and isinstance(t.get("answer"), str) for t in tasks):
         raise ValueError("每道题都必须包含字符串 question 和 answer")
 
-    # 修改：只使用指定目录内的分词器和模板，不下载模型或执行远程代码。
+    # 只使用指定目录内的分词器和模板，不下载模型或执行远程代码。
     tok = AutoTokenizer.from_pretrained(MODEL, local_files_only=True, trust_remote_code=False)
     production_template = Path(CHAT_TEMPLATE).read_text(encoding="utf-8")
 
@@ -54,7 +54,7 @@ def main():
     ids = ids_prod if not template_match else ids_default
 
     maxlen = max(len(x) for x in ids)
-    # 修改：保留原有两个长度限制，使用 python -O 时也生效。
+    # 保留原有两个长度限制，使用 python -O 时也生效。
     if maxlen + MAX_NEW > CTX:
         raise ValueError("prompt+max_new exceeds ctx")
     if maxlen + MAX_NEW > 4096:
@@ -63,7 +63,7 @@ def main():
     payload = (json.dumps(ids) + "\n").encode()
 
     prov = dict(
-        created=date.today().isoformat(),  # 修改：记录本次实际生成日期。
+        created=date.today().isoformat(),  # 记录本次实际生成日期。
         model=MODEL,
         tokenizer=type(tok).__name__,
         tokenizer_vocab=tok.vocab_size,
@@ -82,7 +82,7 @@ def main():
         why_rebuilt="按本地模型的分词器和生产模板重新编码",
         gpu_inference_executed=False,
     )
-    # 修改：从同目录读取原版评分器，拒绝覆盖已生成或已冻结的文件。
+    # 从同目录读取原版评分器，拒绝覆盖已生成或已冻结的文件。
     outputs = {
         "full-inputs.json": payload,
         "full-tasks.json": (json.dumps(tasks, ensure_ascii=False) + "\n").encode(),

@@ -1,10 +1,10 @@
 """Execute one frozen stage on the GPU host; inspect plans locally with --dry-run.
 
 Stages: freeze, smoke, stress-calibrate, aa, diagnose, ab, finalize-ab, quality, probe, mechanism, dev-quality.
-GATES revision 2026-11-26: sites with gates.stress calibrate the stress phase's k after the S0 smoke
+Sites with gates.stress calibrate the stress phase's k after the S0 smoke
 (stress-calibrate: baseline launch, k = 4, 6, 8, S0/stress-calibration.json; the chosen k goes into freeze.json);
 S1 and S5 then replay P1, P2 and P3. A candidate's gate_profile (run.py cand) picks its primary targets.
-Runs created with the B3 holdout split run S1 quality A/A and S6 on the frozen holdout questions only;
+Runs created with the holdout split run S1 quality A/A and S6 on the frozen holdout questions only;
 dev-quality (S4 quick check, S6 failure attribution; report only) runs on the development questions only.
 This driver never advances state.json or promotes a candidate. Use run.py after
 checking each stage's evidence. Interrupted sessions are retained and not retried.
@@ -58,7 +58,7 @@ def env_for(site):
 
 
 def components(run, cid):
- """B3 D5: component ids of a combination candidate (cand/<id>/components.json), or None for an ordinary one."""
+ """component ids of a combination candidate (cand/<id>/components.json), or None for an ordinary one."""
  path = checked(run, f'cand/{cid}')/'components.json'
  if not path.is_file(): return None
  ids = load(path).get('components')
@@ -117,7 +117,7 @@ def plan(a):
  if sha(site_path) != state['site_sha256']: raise ValueError('site snapshot changed; start a new run')
  stage = a.stage; cid = a.candidate
  baseline = state.get('baseline', [])
- for combo in baseline + ([cid] if cid else []):  # B3 D5: components.json decides what loads; it must be the one cand --combine wrote
+ for combo in baseline + ([cid] if cid else []):  # components.json decides what loads; it must be the one cand --combine wrote
   if components(run, combo) is not None and sha(checked(run, f'cand/{combo}')/'components.json') != state['cands'].get(combo, {}).get('components_sha256'):
    raise ValueError(f'cand/{combo}/components.json differs from the one recorded at cand --combine')
  if stage == 'smoke' and cid:
@@ -134,7 +134,7 @@ def plan(a):
   if expected not in cs: raise ValueError(f'{stage} requires completed {expected}')
   if expected == 'S5' and cs['S5'].get('verdict') != 'pass': raise ValueError('quality/probe requires passed S5')
  if stage == 'dev-quality':
-  if not state.get('holdout'): raise ValueError('dev-quality applies only to runs created with the B3 holdout split')
+  if not state.get('holdout'): raise ValueError('dev-quality applies only to runs created with the holdout split')
   if not cid or state.get('current_cand') != cid or not after_selection(state, cid): raise ValueError('dev-quality needs the active candidate after S3')
  if stage in ('aa', 'diagnose', 'ab', 'finalize-ab', 'quality', 'probe', 'mechanism', 'dev-quality') and 'S0' not in state['stages']:
   raise ValueError('complete S0 before measurement')
@@ -154,7 +154,7 @@ def plan(a):
   n = aa['N']
   if aa.get('abort') is not False or type(n) is not int or not site['gates']['n_min'] <= n <= site['gates']['n_max']:
    raise ValueError('invalid or failed A/A; A/B blocked')
-  if profile_of(state, cid) == 'memory':   # GATES revision 2026-11-26: N from the stress-phase primary noise
+  if profile_of(state, cid) == 'memory':   # N from the stress-phase primary noise
    frozen = load(run/'S0/freeze.json').get('stress') or {}
    if frozen.get('saturated') is not True: raise ValueError('gate_profile memory: S0 calibration did not saturate the KV pool or queue; A/B blocked')
    mem = aa.get('memory') or {}
@@ -174,7 +174,7 @@ def holdout(p): return bool(p['state'].get('holdout'))
 
 
 def after_selection(state, cid):
- """A candidate starts S4 after S3 (GATES revision 2026-11-27: knowledge entries are ordinary S3 candidates too)."""
+ """A candidate starts S4 after S3; knowledge entries follow the same rule."""
  return 'S3' in state['stages']
 
 
@@ -187,14 +187,14 @@ def frozen(p): return load(p['run']/'S0/freeze.json')
 
 
 def phases(p):
- """Replay phases: site workload.phases with the stress phase's k frozen at S0 (GATES revision 2026-11-26)."""
+ """Replay phases: site workload.phases with the stress phase's k frozen at S0."""
  stress = stress_config(p['site'])
  if stress and (frozen(p).get('stress') or {}).get('k') is None: raise ValueError('stress phase not calibrated: run drive.py stress-calibrate before done S0')
  return effective_phases(p['site'], frozen(p))
 
 
 def split_indices(p, part):
- """B3: 'holdout' questions for the S1/S6 quality gates, 'dev' for S4 checks and S6 failure attribution; None = all (old runs)."""
+ """'holdout' questions for the S1/S6 quality gates, 'dev' for S4 checks and S6 failure attribution; None = all (old runs)."""
  return verify_inputs(p)['quality_split'][part] if holdout(p) else None
 
 
@@ -218,7 +218,7 @@ def freeze_inputs(a, p):
  dest = run/'S0'; dest.mkdir(parents=True, exist_ok=True)
  if (dest/'freeze.json').exists(): raise ValueError('S0 already frozen')
  selection = validate_benchmark_selection(run)
- if a.dev_workload and not holdout(p): raise ValueError('--dev-workload applies only to runs created with the B3 holdout split')
+ if a.dev_workload and not holdout(p): raise ValueError('--dev-workload applies only to runs created with the holdout split')
  workload = dest/'workload.json'
  if a.workload:
   put(workload, load(a.workload))
@@ -240,7 +240,7 @@ def freeze_inputs(a, p):
  put(dest/'probes.json', probes)
  q = site['quality']
  if sha(q['inputs']) != q['input_sha256']: raise ValueError('quality input SHA mismatch')
- if holdout(p): extra['quality_split'] = split_for(site)  # B3 D1: development / holdout questions, frozen before S1
+ if holdout(p): extra['quality_split'] = split_for(site)  # development / holdout questions, frozen before S1
  files = [p['site_path'], selection, workload, dest/'probes.json', Path(q['inputs']), Path(q['tasks']), Path(q['grader'])] + ([dev] if extra else [])
  put(dest/'freeze.json', dict(at=time.time(), site=site, baseline=p['base'], achieved=w['achieved'],
      files={str(f): sha(f) for f in files}, workload_sha256=sha(workload),
@@ -307,7 +307,7 @@ def session(rt, p, label, arm, action, observers=(), prefix=()):
   return
  if d.exists(): raise ValueError(f'interrupted session retained: {d}; do not silently retry or add samples')
  dirs = candidates(p['run'], p['base'] if arm == 'O' else p['candidate'])
- source = pin_sglang_source(p['run'], p['site'])  # every launch: SGLang source still what the run pinned (N3)
+ source = pin_sglang_source(p['run'], p['site'])  # every launch: SGLang source still what the run pinned
  try:
   try:
    rt.launch(d, dirs, observers, prefix, sglang_source=source)
@@ -331,7 +331,7 @@ def replay_action(rt, p, phases, workload, reqs=None, observers=False):
 
 
 def combination_ops(run, cid, given):
- """B3 D5: (op_share, op_speedup) per component for the combination's hit-share gain bounds. Default: the values in the
+ """(op_share, op_speedup) per component for the combination's hit-share gain bounds. Default: the values in the
  component's own S4 hit_share_file (same baseline, same S2, reused micro-benchmark); --op ID=share:speedup overrides,
  and is required for a component whose S4 waived the hit share."""
  parts = components(run, cid); override = {}
@@ -396,7 +396,7 @@ def smoke(rt, p, workload, a):
                for line in path.read_text().splitlines() if line.strip()]
    if not expected <= {(r['device'], r['capturing']) for r in coverage}:
     raise ValueError(f'candidate smoke lacks eager/Graph coverage of {part} on every rank; inspect coverage logs')
-  # Two-way hit report (TODO L2): share of real calls of the target op that the candidate covers.
+  # Two-way hit report: share of real calls of the target op that the candidate covers.
   hits = p['destination']/'hit-share.json'
   if not hits.exists():
    from hit_share import report
@@ -411,7 +411,7 @@ def smoke(rt, p, workload, a):
 
 
 def memory_record(p):
- """GATES revision 2026-11-26: gate_profile memory candidates write S4-memory.json from the same launch command with the
+ """gate_profile memory candidates write S4-memory.json from the same launch command with the
  candidate off (the S0 baseline smoke) and on (this candidate smoke): KV pool tokens and cache allocation lines."""
  out = p['run']/f"cand/{p['cid']}/S4-memory.json"
  if out.exists(): return load(out)
@@ -427,7 +427,7 @@ def memory_record(p):
 
 
 def stress_calibrate(rt, p, workload):
- """GATES revision 2026-11-26: one baseline launch, the frozen workload replayed at k x production rate for each k in
+ """one baseline launch, the frozen workload replayed at k x production rate for each k in
  gates.stress.k_candidates; the smallest k that saturates the KV pool or the queue is frozen into freeze.json."""
  cfg = stress_config(p['site']); dest = p['destination']
  def action(d):
@@ -482,7 +482,7 @@ def aa(rt, p, workload):
  s = max(required); gates = site['gates']
  result.update(s_gate=s, N=min(gates['n_max'], max(gates['n_min'], math.ceil((1.94*math.sqrt(2)*s/gates['detect'])**2))),
                abort=s > gates['aa_max_sd'] or any(any(r['errors']) for r in result['phases'].values()))
- if stress_config(site):   # GATES revision 2026-11-26: N and abort for gate_profile memory candidates (P3 primary noise)
+ if stress_config(site):   # N and abort for gate_profile memory candidates (P3 primary noise)
   from analyze_perf import memory_noise
   result['memory'] = memory_noise(result['log_sd'], stress_gates(gates, frozen(p)))
  qout = dest/'quality_aa.json'

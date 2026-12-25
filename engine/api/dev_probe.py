@@ -1,4 +1,4 @@
-"""新增：登记 S3 前的真实层开发测试。仅反馈可修复的代码失败，不重试正式实验。"""
+"""登记 S3 前的真实层开发测试。仅反馈可修复的代码失败，不重试正式实验。"""
 import json
 import os
 from pathlib import Path
@@ -13,12 +13,12 @@ from .dev_s4 import DEV_CHECKS, DEV_WORKER
 from .opencode_stage import StageReviewError
 from .task_execution import claim
 
-# 修改：只延长单次 GPU 开发微基准的时限，补采和正式实验沿用各自规则。
+# 只延长单次 GPU 开发微基准的时限，补采和正式实验沿用各自规则。
 PROBE_TIMEOUT_SECONDS = 30 * 60
 
 
 def probe_feedback(result, tail):
-    """新增：从实测文件提取失败形状和误差，不把原始日志或主机路径交给开发会话。"""
+    """从实测文件提取失败形状和误差，不把原始日志或主机路径交给开发会话。"""
     if result.is_file():
         data = read(result)
         reference, switch = data.get('reference',{}), data.get('switch_off',{})
@@ -58,7 +58,7 @@ def measure(run, driver, site, package, spec, trial):
         try:
             process = run_child(command,env=env,cwd=trial,stdout=output,stderr=output,timeout=PROBE_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired as exc:
-            # 修改：超时保留同一候选和日志，续跑时重新复核并测试。
+            # 超时保留同一候选和日志，续跑时重新复核并测试。
             raise StageReviewError(f'GPU 开发测试超过 {PROBE_TIMEOUT_SECONDS // 60} 分钟，'
                                    '已停止并保留候选和日志，继续运行可复核并重测该候选') from exc
     if process.returncode:
@@ -92,7 +92,7 @@ def check_or_repair(run_id, selected):
             spec = read(manifest)
             ns = {}
             exec(DEV_CHECKS,ns)
-            # 新增：复核完成至占卡之前，知识库来源仍须一致。
+            # 复核完成至占卡之前，知识库来源仍须一致。
             ns['verify_kb_source'](run,Path(os.environ['PAA_DRIVER']),spec)
             ns['verify_dev_pool'](run,cid,spec)
             require(sha(manifest)==selected['manifest_sha256'] and spec['pins']==selected['pins'],
@@ -111,7 +111,7 @@ def check_or_repair(run_id, selected):
                 return True
             dump(trial/'knowledge-draft.json',dict(result='probe_failed',candidate=cid,reason=note(failure)))
             if attempt >= ATTEMPTS:
-                # 新增：失败的末版也归档，点继续不能反复上卡测试这份失败代码。
+                # 失败的末版也归档，点继续不能反复上卡测试这份失败代码。
                 if read(run/'state.json').get('candidate_policy') == 'research_only':
                     package.rename(trial/'rejected')
                 progress(run,'held','hold',attempt,'开发测试失败，达到修复上限',cid,record['files'])

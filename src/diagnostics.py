@@ -149,13 +149,13 @@ def sealed(reference, selection):
     return True
 
 
-def pinned(path, expected):
+def pinned(path, expected, *previous):
     if path.is_symlink() or not readable(path):
         return False
     with open(path, 'rb', opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as stream:
         info = os.fstat(stream.fileno())
         return (stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and 0 < info.st_size <= 2 * 1024 * 1024
-                and hashlib.sha256(stream.read(info.st_size + 1)).hexdigest() == expected)
+                and hashlib.sha256(stream.read(info.st_size + 1)).hexdigest() in (expected, *previous))
 
 
 def public_catalog(drivers):
@@ -169,9 +169,11 @@ def public_catalog(drivers):
             or {p.name for p in network.iterdir()} != {snapshot.name, 'sources.json'}
             or {p.name for p in snapshot.iterdir()} != {'catalog.jsonl', 'meta.json'}):
         return False
-    return all(pinned(path, expected) for path, expected in (
-        (root / 'lookup.py', 'cc06dc5e6be48ac52fe2fe368f92cfba4bfe36507ed7a3f9f1f1f9b7209a8c70'),
-        (root / 'kb_network.py', 'd1b3c521e37edb7ae393591bdcb82599237bdda8a16226a7fc8a66f547f5f5ee'),
+    return all(pinned(*entry) for entry in (
+        (root / 'lookup.py', '167e6131fe93ba93b493a666cc715920efbbb1a1a11030a36c5b1a2de4a69fae',
+                             'cc06dc5e6be48ac52fe2fe368f92cfba4bfe36507ed7a3f9f1f1f9b7209a8c70'),
+        (root / 'kb_network.py', 'd89d8da34409c75b55de5f72e312aa3e6debeeea9b3aaffc1bfaa3208127084f',
+                                 'd1b3c521e37edb7ae393591bdcb82599237bdda8a16226a7fc8a66f547f5f5ee'),
         (network / 'sources.json', '34032e6751a8ff1538005d7f1c027b5f08563ecf801bd5dcb3bb1733c11636a8'),
         (snapshot / 'meta.json', '5e8fa0d2fdbd0b9d0b057e105f89283a71ecefc1baed7bae8e84d647c375ceab'),
         (snapshot / 'catalog.jsonl', '6d1bad95395f9d5ab66ad96293d7bf36061d3a223bb23ca2352e0c6e1c014320'),
@@ -197,9 +199,12 @@ def main(encoded):
             clean = (not any(p.is_symlink() for p in (root, root / 'bin', kb, kb / 'tools'))
                      and {p.name for p in kb.iterdir()} == {
                          'CLOSED_SPEC.md', 'METHOD_SPEC.md', 'SPEC.md', 'schema', 'template', 'tools', 'vocab.json'}
-                     and pinned(root / 'bin/kb.py', '3b6cac4ab45157a16b3909714254d9dc469e07296e606516188e6ba26968223b')
-                     and pinned(root / 'bin/kb_draft.py', 'c63f4a72cf84cc814d661aecbb34f2b5f9d4f2c79ee6bf4a13194ec5d465a7ce')
-                     and pinned(kb / 'tools/kb_validate.py', '87ee0acbcdd3e96bb078092738875f4cdc9ae484f99c22a63f47087c2677ad9c'))
+                     and pinned(root / 'bin/kb.py', '1816c7c2e7dbbcbea49c6ffb9a9d46ae4deeb0095896dac3e762dbe61432da1c',
+                                                    '3b6cac4ab45157a16b3909714254d9dc469e07296e606516188e6ba26968223b')
+                     and pinned(root / 'bin/kb_draft.py', '4263a0a6bf0f32d3c98e01c47d3bac64affa24b1526797d0fe43e631d5130816',
+                                                          'c63f4a72cf84cc814d661aecbb34f2b5f9d4f2c79ee6bf4a13194ec5d465a7ce')
+                     and pinned(kb / 'tools/kb_validate.py', '703481761f630c16c4730a8c03cd5cdb6ec1d915e1190a50a3aba4691f1ea6fc',
+                                                             '87ee0acbcdd3e96bb078092738875f4cdc9ae484f99c22a63f47087c2677ad9c'))
         except OSError:
             clean = False
         if not clean:

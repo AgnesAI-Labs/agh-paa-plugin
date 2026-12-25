@@ -83,4 +83,4 @@ python3 bin/kb.py closed --kernels $RUNS/<run>/S2/kernels.csv --site $RUNS/<run>
 
 | 版本 | 变化 |
 |---|---|
-| 1.0 | 初版（2026-11-19，借鉴 SpecPilot 附录 F 的"已关闭方向"，扩展为知识库条目） |
+| 1.0 | 定义已关闭方向、证据及重新评估条件 |

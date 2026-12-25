@@ -1,4 +1,4 @@
-"""新增：模拟复核调用故障，不访问模型或占用 GPU。"""
+"""模拟复核调用故障，不访问模型或占用 GPU。"""
 import json
 import subprocess
 from pathlib import Path

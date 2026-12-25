@@ -23,7 +23,7 @@ import time
 from typing import Any
 
 from . import paa, store
-from .task_execution import exclusive  # 新增：同一任务只有一个后台驱动。
+from .task_execution import exclusive  # 同一任务只有一个后台驱动。
 from .paa_s0 import S0_WORKER, START_S0
 from .paa_s1 import S1_HOST, S1_WORKER
 from .paa_s2 import S2_WORKER, START_S2
@@ -86,7 +86,7 @@ def request_cancel(task_id: str) -> None:
 
 
 def _cancelled(task_id: str) -> bool:
-    # 修改：数据库取消记录在后台退出、重新进入后仍然有效。
+    # 数据库取消记录在后台退出、重新进入后仍然有效。
     row = store.get(task_id)
     return _cancel_flags.get(task_id, False) or (
         row is not None and row["status"] == TaskStatus.cancelled.value
@@ -158,7 +158,7 @@ def extract_metrics(snapshot: dict, objective: str) -> dict | None:
 def terminal_status(snapshot: dict) -> TaskStatus | None:
     """判定任务是否已经结束，以及是哪一种结束。"""
     status = snapshot.get("status")
-    # 修改：真实失败立即结束，不能再次派发同一阶段。
+    # 真实失败立即结束，不能再次派发同一阶段。
     if status == "failed":
         return TaskStatus.failed
     if status == "candidate_closed":
@@ -195,7 +195,7 @@ GATES: dict[str, dict[str, str]] = {
                                 "label": "确认 S5 机制证据"},
     "register_s5":             {"approving": "approve",  "step": "s5_finish",
                                 "label": "登记 S5 完成"},
-    # 修改：续跑先核验已有证据。
+    # 续跑先核验已有证据。
     "resume_s5": {"approving": "accept", "step": "s5_resume", "label": "继续已暂停的 S5"},
     "review_s5_interruption":  {"approving": "accept",   "step": "s5_resume",
                                 "label": "核对证据后续跑 S5"},
@@ -385,7 +385,7 @@ def dispatch(step: str, run_id: str, decision: str | None = None,
             raise RuntimeError("S1 复核缺少 aa_sha256")
         return paa._run_paa(
             f"WORKER = {S1_WORKER!r}\n" + S1_HOST,
-            # 修改：自动验收在 S1 锁内按冻结配置核对每轮原始记录。
+            # 自动验收在 S1 锁内按冻结配置核对每轮原始记录。
             ["auto_review", root, run_id, driver, decision or "continue", digest,
              "核对冻结门槛、性能轮数、请求错误和两轮逐题结果", AUTO_CONFIRMATION],
             "S1 复核失败", timeout=20,
@@ -406,7 +406,7 @@ def dispatch(step: str, run_id: str, decision: str | None = None,
             "S3 复核失败", timeout=35,
         )
     if step == "s4":
-        # 修改：首次创建候选时读取 S3 已选出的候选 ID。
+        # 首次创建候选时读取 S3 已选出的候选 ID。
         cid = candidate or _current_candidate(run_id, allow_selected=True)
         if not cid:
             return {"status": "conflict", "reason": "S4 启动缺少候选 ID"}
@@ -416,14 +416,14 @@ def dispatch(step: str, run_id: str, decision: str | None = None,
             "启动 PAA S4 失败",
         )
     if step in ("s5", "s5_resume"):
-        # 修改：续跑使用独立检查入口，不能再次调用普通启动。
+        # 续跑使用独立检查入口，不能再次调用普通启动。
         return paa._run_paa(
             f"WORKER = {S5_API_WORKER!r}\n" + S5_API_HOST,
             ["resume" if step == "s5_resume" else "start",
              root, run_id, driver, AUTO_CONFIRMATION, ""],
             "启动 PAA S5 失败",
         )
-    # 新增：预检不会写入决定，登记时服务器再次核对完整证据。
+    # 预检不会写入决定，登记时服务器再次核对完整证据。
     if step in ("s5_inspect_lt", "s5_register_lt"):
         mode = "inspect_lt" if step == "s5_inspect_lt" else "register_lt"
         return paa._run_paa(
@@ -463,7 +463,7 @@ def dispatch(step: str, run_id: str, decision: str | None = None,
             "from pathlib import Path\n"
             "root, run_id, driver, cid = sys.argv[1:]\n"
             "run = Path(root).resolve() / run_id\n"
-            # 新增：单独登记时沿用本任务 S5 的同一版校验程序。
+            # 单独登记时沿用本任务 S5 的同一版校验程序。
             "if (run/'freeze/gates-revision-ni-budget.json').is_file():\n"
             "    driver = str((Path(driver).resolve().parents[2]/'source-override-code-all-metrics/bin/run.py').resolve(strict=True))\n"
             "analysis = json.loads((run / 'cand' / cid / 'S5' / 'analysis.json').read_text(encoding='utf-8'))\n"
@@ -493,7 +493,7 @@ def _current_candidate(run_id: str, *, allow_selected: bool = False) -> str | No
     except Exception:  # noqa: BLE001
         return None
     candidate = snapshot.get("candidate")
-    # 修改：只有首次启动 S4 才允许使用已选出、尚未创建的候选。
+    # 只有首次启动 S4 才允许使用已选出、尚未创建的候选。
     if not candidate and allow_selected:
         candidate = (snapshot.get("s4") or {}).get("eligible_candidate")
     if candidate:
@@ -570,7 +570,7 @@ def _publish(task_id: str, snapshot: dict, run_id: str) -> TaskStatus:
         payload["changes"] = _change_rows(snapshot, completed, metrics, candidate)
 
     if terminal is not None:
-        # 修改：失败保留已完成进度，并清除失效的审批入口。
+        # 失败保留已完成进度，并清除失效的审批入口。
         if terminal == TaskStatus.failed:
             stage_name = snapshot.get("next_stage")
             worker = snapshot.get(str(stage_name).lower()) or {}
@@ -589,14 +589,14 @@ def _publish(task_id: str, snapshot: dict, run_id: str) -> TaskStatus:
         )
         return terminal
 
-    # 修改：已有匹配批准时仍处于执行中，不能重新开放审批入口。
+    # 已有匹配批准时仍处于执行中，不能重新开放审批入口。
     approval = state["payload"].get("approval") or {}
     action = snapshot.get("required_action")
     gate = gate_for(action)
     approved = bool(gate and approval.get("run_id") == run_id
                     and approval.get("required_action") == action
                     and approval.get("decision") == gate["approving"])
-    # 新增：S3 自主研究正要启动，先保持运行状态，避免进度流误报待审批并断开。
+    # S3 自主研究正要启动，先保持运行状态，避免进度流误报待审批并断开。
     researching = snapshot.get("candidate_policy") == "research_only" and action == "review_s3_candidates"
     if researching:
         payload.update(options=[], reason="AI 正在研究本轮优化方案", required_action=None, paa_status="running")
@@ -651,7 +651,7 @@ def _publish_human(task_id: str, human: "HumanRequired", snapshot: dict, run_id:
     )
 
 
-@exclusive  # 修改：执行权覆盖整个驱动生命周期，重复进入不派发。
+@exclusive  # 执行权覆盖整个驱动生命周期，重复进入不派发。
 async def run_task(task_id: str, *, resume_run_id: str | None = None) -> None:
     """驱动一个任务走完 PAA 流程。
 
@@ -659,7 +659,7 @@ async def run_task(task_id: str, *, resume_run_id: str | None = None) -> None:
     否则新开一个 run。
     """
     row = store.get(task_id)
-    # 修改：已取消的任务不允许后台重新进入；内存请求仍由循环登记。
+    # 已取消的任务不允许后台重新进入；内存请求仍由循环登记。
     if row is None or row["status"] == TaskStatus.cancelled.value:
         return
 
@@ -674,21 +674,21 @@ async def run_task(task_id: str, *, resume_run_id: str | None = None) -> None:
         if resume_run_id:
             run_id = resume_run_id
         else:
-            # 修改：将任务的真实请求传入创建流程，不能只传任务编号。
+            # 将任务的真实请求传入创建流程，不能只传任务编号。
             requested = {key: row[key] for key in paa.SUPPORTED_TASK_PROFILE}
-            # 新增：只有创建任务时明确授权才传入，审批续跑不改已有实验。
+            # 只有创建任务时明确授权才传入，审批续跑不改已有实验。
             if row.get("payload", {}).get("auto_capture") is True:
                 requested["auto_capture"] = True
-            # 新增：只传递入队时明确保存的策略，旧任务不自动获得多次补采权限。
+            # 只传递入队时明确保存的策略，旧任务不自动获得多次补采权限。
             if row.get("payload", {}).get("capture_policy") is not None:
                 requested["capture_policy"] = row["payload"]["capture_policy"]
-            # 新增：标明任务由本入口管理，防止另一套控制台在复核期间接管。
+            # 标明任务由本入口管理，防止另一套控制台在复核期间接管。
             requested["task_managed"] = True
             created = await asyncio.to_thread(paa._create_run, task_id, request=requested)
             run_id = created["run_id"]
-            store.attach_run(task_id, run_id)  # 修改：保留取消期间创建成功的实验编号。
+            store.attach_run(task_id, run_id)  # 保留取消期间创建成功的实验编号。
 
-        # 修改：审批恢复沿用任务首次启动时间。
+        # 审批恢复沿用任务首次启动时间。
         started_at = (store.get(task_id) or row).get("started_at") or time.time()
         deadline = started_at + float(row["budget_minutes"]) * 60
         idle_rounds = 0
@@ -705,7 +705,7 @@ async def run_task(task_id: str, *, resume_run_id: str | None = None) -> None:
                 return
 
             snapshot = await asyncio.to_thread(paa._read_snapshot, run_id, report=True)
-            # 修改：读取快照期间可能已取消，不能用旧快照继续派发。
+            # 读取快照期间可能已取消，不能用旧快照继续派发。
             if _cancelled(task_id):
                 return
 
@@ -731,7 +731,7 @@ async def run_task(task_id: str, *, resume_run_id: str | None = None) -> None:
 
             current = store.get(task_id) or {}
             approval = (current.get("payload") or {}).get("approval") or {}
-            # 修改：旧记录缺少绑定信息，或属于其他复核步骤时，均不放行。
+            # 旧记录缺少绑定信息，或属于其他复核步骤时，均不放行。
             action = snapshot.get("required_action")
             decision = (
                 approval.get("decision")
@@ -745,7 +745,7 @@ async def run_task(task_id: str, *, resume_run_id: str | None = None) -> None:
             # 只有真 conflict 才是拒绝推进。
 
             try:
-                # 修改：自主研究任务也可从 PATH 找到 OpenCode，旧任务仍按原显式配置。
+                # 自主研究任务也可从 PATH 找到 OpenCode，旧任务仍按原显式配置。
                 research = snapshot.get("candidate_policy") == "research_only"
                 if action == "review_s3_candidates" and (research or os.getenv("PAA_OPENCODE_BIN")):
                     from .s3_auto import auto_review_s3
@@ -754,10 +754,10 @@ async def run_task(task_id: str, *, resume_run_id: str | None = None) -> None:
                         cli = os.getenv("PAA_OPENCODE_BIN") or shutil.which("opencode")
                         if not cli:
                             raise StageReviewError("找不到 OpenCode，AI 自主研究已暂停，请配置 PAA_OPENCODE_BIN")
-                        # 修改：两套任务入口共用同一个候选准备函数，失败时暂停。
+                        # 两套任务入口共用同一个候选准备函数，失败时暂停。
                         from .auto_drive import prepare_candidate
                         await asyncio.to_thread(prepare_candidate, run_id)
-                        # 新增：开发或补采期间用户取消时，不再派发复核与独立上卡测试。
+                        # 开发或补采期间用户取消时，不再派发复核与独立上卡测试。
                         if _cancelled(task_id):
                             return
                         await asyncio.to_thread(auto_review_s3, run_id, cli)
@@ -787,7 +787,7 @@ async def run_task(task_id: str, *, resume_run_id: str | None = None) -> None:
                 if idle_rounds > IDLE_LIMIT:
                     # 不能静默 return：那会把任务留在 running，重启时又被
                     # store.init() 标成"壳进程重启"，把真正原因盖掉。
-                    # 修改：从当前快照读取完成阶段，避免引用未定义变量。
+                    # 从当前快照读取完成阶段，避免引用未定义变量。
                     detail = (
                         f"PAA 状态 {snapshot.get('status')!r}，"
                         f"next_stage={snapshot.get('next_stage')!r}，"
@@ -808,17 +808,17 @@ async def run_task(task_id: str, *, resume_run_id: str | None = None) -> None:
             step, _args = plan
             # 审批决定要一起传下去：s1_review / s5_review 需要它来决定动作，
             # 只读来放行不传下去，等于放行了却不按人选的做。
-            # 修改：派发前消费批准，保留最近一次使用记录；异常重试也不能复用旧批准。
+            # 派发前消费批准，保留最近一次使用记录；异常重试也不能复用旧批准。
             if decision is not None:
                 store.update(task_id, payload_patch={
                     "approval": None,
                     "last_approval": {**approval, "consumed_at": time.time()},
                 })
             result = await asyncio.to_thread(dispatch, step, run_id, decision)
-            # 修改：派发期间取消后，不再处理旧返回值或继续后续阶段。
+            # 派发期间取消后，不再处理旧返回值或继续后续阶段。
             if _cancelled(task_id):
                 return
-            # 修改：恢复检查未通过时保留现场，展示具体原因，不误报正在续跑。
+            # 恢复检查未通过时保留现场，展示具体原因，不误报正在续跑。
             if result.get("status") == "needs_human":
                 action = result["required_action"]
                 _publish_human(task_id, HumanRequired(

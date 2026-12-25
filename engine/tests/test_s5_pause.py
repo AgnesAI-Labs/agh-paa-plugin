@@ -40,7 +40,7 @@ def contract(p): pass
 def consume_launch_confirmation(p): pass
 def runtime(p):
     return SimpleNamespace(Workload=lambda p:None,stop=lambda:(root/'stopped').touch())
-# 修改：参数与真实 drive.session 一致。
+# 参数与真实 drive.session 一致。
 def session(rt,p,label,arm,action,observers=(),prefix=()):
     d=stage/label
     if (d/'done.json').exists(): return
@@ -95,7 +95,7 @@ def test_progress_shows_pending_pause_then_paused(tmp_path):
         assert result['status']==expected
 
 
-# 新增：全局列表漏报时，只有本任务持有正确文件的写锁才算在运行。
+# 全局列表漏报时，只有本任务持有正确文件的写锁才算在运行。
 def test_inherited_s5_lock_during_pause(tmp_path):
     work = tmp_path/'S5-api'
     work.mkdir()

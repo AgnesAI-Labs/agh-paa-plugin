@@ -58,7 +58,7 @@ def score(W,reqs):
  s['bucket_dev_pp']=[round(100*(a-b[2]),1) for a,b in zip(bs,B)]
  return abs(cov-T['token_cov'])+abs(s['out_mean']-T['out_mean'])/T['out_mean'],s
 def main():
- ap=argparse.ArgumentParser();ap.add_argument('out');ap.add_argument('--site');ap.add_argument('--seed',type=int,help='override workload.seed (B3 D3: S0 development workload)')
+ ap=argparse.ArgumentParser();ap.add_argument('out');ap.add_argument('--site');ap.add_argument('--seed',type=int,help='override workload.seed (D3: S0 development workload)')
  a=ap.parse_args();W=load_site(a.site)['workload']
  if a.seed is not None:W=dict(W,seed=a.seed)
  best=None

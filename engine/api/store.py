@@ -63,7 +63,7 @@ def init() -> None:
             "SELECT task_id FROM tasks WHERE status IN ('running','queued')"
         ).fetchall()
         for row in rows:
-            # 修改：另一进程仍在执行时保留状态；真正中断才补齐结束时间。
+            # 另一进程仍在执行时保留状态；真正中断才补齐结束时间。
             with claim(row["task_id"]) as acquired:
                 if not acquired:
                     continue
@@ -83,10 +83,10 @@ def create(
     gpu_num: int,
     base_image: str,
     budget_minutes: int,
-    auto_capture: bool = False,  # 新增：沿用 payload 保存补采授权，旧表无需迁移。
+    auto_capture: bool = False,  # 沿用 payload 保存补采授权，旧表无需迁移。
     capture_policy: str | None = None,
 ) -> str:
-    # 新增：授权只在入队时写入，旧队列仍只记录布尔值。
+    # 授权只在入队时写入，旧队列仍只记录布尔值。
     payload = {"auto_capture": True} if auto_capture is True else {}
     if capture_policy is not None:
         if capture_policy != "on_demand" or auto_capture is not True:
@@ -127,7 +127,7 @@ def update(task_id: str, **fields: Any) -> None:
             sets.append(f"{k}=?")
             vals.append(v)
     payload_patch = fields.get("payload_patch")
-    # 新增：进度回写和恢复任务都不能改动入队时的补采授权。
+    # 进度回写和恢复任务都不能改动入队时的补采授权。
     if payload_patch and ("auto_capture" in payload_patch or "capture_policy" in payload_patch):
         raise ValueError("不能修改已创建任务的补采授权")
     now = time.time()
@@ -136,7 +136,7 @@ def update(task_id: str, **fields: Any) -> None:
     vals.append(task_id)
     with _write_lock:
         c = _conn()
-        # 修改：取消为持久终态；旧后台操作不能覆盖状态或取消原因。
+        # 取消为持久终态；旧后台操作不能覆盖状态或取消原因。
         changed = c.execute(
             f"UPDATE tasks SET {', '.join(sets)} "
             "WHERE task_id=? AND status != 'cancelled'", vals
@@ -155,7 +155,7 @@ def update(task_id: str, **fields: Any) -> None:
 
 
 def attach_run(task_id: str, run_id: str) -> None:
-    """新增：取消后也保留已创建实验的关联，不改变任务状态。"""
+    """取消后也保留已创建实验的关联，不改变任务状态。"""
     with _write_lock:
         c = _conn()
         c.execute(

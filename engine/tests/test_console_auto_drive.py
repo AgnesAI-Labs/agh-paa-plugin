@@ -40,7 +40,7 @@ def submit(client):
 
 
 def test_console_to_report(console, tmp_path):
-    # 新增：保留真实脚本、阶段选择和进程锁，仅隔离外部调用。
+    # 保留真实脚本、阶段选择和进程锁，仅隔离外部调用。
     (tmp_path / "sitecustomize.py").write_text("""
 import os
 from pathlib import Path
@@ -89,7 +89,7 @@ def test_pause_never_dispatches(monkeypatch, status):
 
 
 def test_launch_failure_can_retry_once(console, monkeypatch):
-    # 新增：启动失败必须撤回原任务的预留，不能在重试成功后重复撤回。
+    # 启动失败必须撤回原任务的预留，不能在重试成功后重复撤回。
     released = []
     monkeypatch.setattr(paa, "release_pending_gpus", released.append)
     calls = []
@@ -123,12 +123,12 @@ def test_resume_only_after_accepted(console, tmp_path, monkeypatch):
     assert calls == [(RID, True)]
 
 
-# 新增：运行真实表单逻辑，模拟模型列表、延迟预检和提交，不连接实验服务器。
+# 运行真实表单逻辑，模拟模型列表、延迟预检和提交，不连接实验服务器。
 def test_create_form_preflight_and_capture_consent():
-    # 修改：页面默认勾选，用户可选择只使用已采集的数据。
+    # 页面默认勾选，用户可选择只使用已采集的数据。
     html = Path("api/console/index.html").read_text(encoding="utf8")
     assert 'id="create-auto-capture" type="checkbox" name="auto_capture" checked' in html
-    # 新增：本次授权包含不同需求的多次回放，相同需求不重复占卡。
+    # 本次授权包含不同需求的多次回放，相同需求不重复占卡。
     assert "多次" in html and "相同需求复用" in html and "补采一次" not in html
     if not shutil.which("node"):
         pytest.skip("需要 Node")
@@ -142,22 +142,22 @@ const $ = id => fields[id] ??= {addEventListener(type, handler) { this[type] = h
 const dialog = $("create-dialog"), model = $("create-model"), gpus = $("create-gpus");
 const consent = $("create-auto-capture");
 consent.checked = true;
-// 新增：模拟手填目录，初始值与浏览器空输入框一致。
+// 模拟手填目录，初始值与浏览器空输入框一致。
 const path = $("create-model-path");
 path.value = "";
 dialog.showModal = () => { dialog.open = true; };
 dialog.close = () => { dialog.open = false; };
-// 修改：记录真实下拉选项，核对显示文字和提交用的模型 ID。
+// 记录真实下拉选项，核对显示文字和提交用的模型 ID。
 model.replaceChildren = (...options) => { model.options = options; };
 gpus.valueAsNumber = 1;
 $("create-form").querySelector = () => button;
 function Option(text, value) { this.text = text; this.value = value; }
-// 新增：模拟原生 FormData，勾选时会提交字符串，未勾选则不传字段。
+// 模拟原生 FormData，勾选时会提交字符串，未勾选则不传字段。
 function FormData() {
   return [["model",model.value], ["gpu_num",String(gpus.valueAsNumber)], ...(consent.checked ? [["auto_capture","on"]] : [])];
 }
 const checks = [], posts = [], prompts = [];
-// 修改：使用服务器返回的两个模型 ID，混入其他模型和 9B 的 FP8 版本。
+// 使用服务器返回的两个模型 ID，混入其他模型和 9B 的 FP8 版本。
 const qwen9 = "Qwen/Qwen3.5-9B", radix = "Qwen/Qwen3.8-27B-NVFP4-RadixArk";
 const other = {id:"agnes-2.0-flash", display_name:"agnes-2.0-flash", quant:"GPTQ"};
 const nine = {id:qwen9, display_name:"Qwen3.5-9B", quant:"BF16"};
@@ -175,7 +175,7 @@ const submit = () => $("create-form").submit({currentTarget:$("create-form"), pr
 async function exercise() {
   const opening = $("new-run").click();
   await tick();
-  // 修改：保留两项预置和手填入口，预置仍传完整的服务端 ID。
+  // 保留两项预置和手填入口，预置仍传完整的服务端 ID。
   assert.deepEqual(model.options.map(o => [o.text, o.value]), [
     ["Qwen3.5-9B · BF16", qwen9], ["Qwen3.8-27B-NVFP4-RadixArk · MIXED_PRECISION", radix],
     ["手动填写服务器模型目录", pathOption],
@@ -201,9 +201,9 @@ async function exercise() {
   }
   await tick();
   assert.equal(checks.length, 4);
-  // 修改：切换卡数后预检 RadixArk。
+  // 切换卡数后预检 RadixArk。
   assert.equal(checks[3].url, api + "/preflight?model=" + encodeURIComponent(radix) + "&gpu_num=4");
-  // 修改：旧服务返回的补丁提示不得干扰 AI 自主开发。
+  // 旧服务返回的补丁提示不得干扰 AI 自主开发。
   checks[3].resolve({ready:true, development_enabled:true, patch_warning:"已有补丁适用于 2 张卡。"});
   await tick();
   assert.equal($("model-check").hidden, true);
@@ -212,7 +212,7 @@ async function exercise() {
   assert.equal(prompts.length, 0);
   assert.equal(posts.length, 1);
   assert.equal(consent.disabled, true);
-  // 修改：只有勾选补采的新版表单才提交按需策略。
+  // 只有勾选补采的新版表单才提交按需策略。
   assert.deepEqual(posts[0].body, {model:radix, gpu_num:4, auto_capture:true, capture_policy:"on_demand"});
   posts[0].reject(new Error("提交失败"));
   await first;
@@ -223,7 +223,7 @@ async function exercise() {
   posts[1].resolve({run_id:"created"});
   await again;
   assert.equal(dialog.open, false);
-  // 修改：取消补采授权后无需重新检查模型，但必须使用新的提交编号。
+  // 取消补采授权后无需重新检查模型，但必须使用新的提交编号。
   const reopen = $("new-run").click();
   await tick();
   checks[4].resolve({ready:true});
@@ -240,7 +240,7 @@ async function exercise() {
   assert.notEqual(posts[1].headers["Idempotency-Key"], posts[2].headers["Idempotency-Key"]);
   posts[2].resolve({run_id:"another"});
   await next;
-  // 新增：切到目录后，已发出的预置预检不能让空目录通过。
+  // 切到目录后，已发出的预置预检不能让空目录通过。
   const openingAgain = $("new-run").click();
   await tick();
   model.value = pathOption;
@@ -254,7 +254,7 @@ async function exercise() {
   await submit();
   assert.equal(checks.length, 6);
   assert.equal(posts.length, 3);
-  // 新增：没有预置时，仍可填完整目录。旧响应不能覆盖更新后的预检。
+  // 没有预置时，仍可填完整目录。旧响应不能覆盖更新后的预检。
   dialog.close();
   models = [other, {...nine, quant:"FP8"}];
   await $("new-run").click();
@@ -279,9 +279,9 @@ async function exercise() {
   assert.equal(posts.length, 3);
   checks[7].resolve({ready:true, quant:"NVFP4", shards:2});
   await tick();
-  // 新增：自填时显示服务器实际读取的权重信息。
+  // 自填时显示服务器实际读取的权重信息。
   assert.match($("model-check").textContent, /目录检查通过.*NVFP4.*2 个权重文件/);
-  // 新增：预检成功后再改路径仍需重查，提交时锁住真实路径。
+  // 预检成功后再改路径仍需重查，提交时锁住真实路径。
   path.value = "/mnt/weights/new/MyModel/";
   path.input({type:"input"});
   await submit();
@@ -294,7 +294,7 @@ async function exercise() {
   posts[3].resolve({run_id:"custom"});
   await custom;
   assert.equal(path.disabled, false);
-  // 新增：开发未启用时点击提交只能重查，不得发出创建请求。
+  // 开发未启用时点击提交只能重查，不得发出创建请求。
   const blocked = $("new-run").click();
   await tick();
   checks[9].resolve({ready:true, development_enabled:false});

@@ -1,4 +1,4 @@
-"""新增：模拟 GPU 开发测试超时和原候选续测，无需显卡或等待。"""
+"""模拟 GPU 开发测试超时和原候选续测，无需显卡或等待。"""
 import subprocess
 import sys
 
@@ -11,7 +11,7 @@ from test_development import job, record, selected
 
 
 def test_probe_timeout_preserves_candidate_for_resume(job, monkeypatch):
-    # 新增：补齐测试驱动需要的站点设置，仍用真实的候选生成和指纹核验。
+    # 补齐测试驱动需要的站点设置，仍用真实的候选生成和指纹核验。
     site = read(job/'site.json')
     site['python'] = sys.executable
     site['sglang']['pythonpath'] = site['sglang']['path']

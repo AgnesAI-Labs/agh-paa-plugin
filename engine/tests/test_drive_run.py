@@ -177,7 +177,7 @@ def test_pick_next_only_plan_members():
 
 
 def test_start_candidate_preserves_registered_evidence(tmp_path, monkeypatch):
-    """修改：切换候选后，登记路径及文件哈希必须保持不变。"""
+    """切换候选后，登记路径及文件哈希必须保持不变。"""
     import hashlib
 
     evidence = tmp_path / "S5-api/OLD/plan.json"

@@ -10,7 +10,7 @@ class StageReviewError(Exception):
 
 
 REVIEW_INPUTS = {
-    # 修改：S1 在服务器持锁核对原始数据，不交给模型投票。
+    # S1 在服务器持锁核对原始数据，不交给模型投票。
     "review_s2_evidence": ("profiling",),
     "review_api_s5": ("s5_performance", "s5_mechanism"),
     "verify_s5_mechanism": ("s5_performance", "s5_mechanism"),
@@ -40,7 +40,7 @@ def review_stage(cli, action, snapshot):
     return f"DeepSeek {action}：{answer['reason']}"
 
 
-# 新增：只解释已核对的机制，辅助意见与正式验收结果分开记录。
+# 只解释已核对的机制，辅助意见与正式验收结果分开记录。
 def explain_lt(cli, proof):
     prompt = (
         "根据已核实的 LT_SMALL_DENSE 实测数据，用中文解释分块计算和合并开销。"
@@ -52,7 +52,7 @@ def explain_lt(cli, proof):
     return ask_reviewer(cli, prompt)["reason"]
 
 
-# 新增：只重试复核调用，不重复执行实验或提交验收决定。
+# 只重试复核调用，不重复执行实验或提交验收决定。
 def run_review_cli(command):
     for attempt in range(1, 4):
         try:
@@ -74,7 +74,7 @@ def ask_reviewer(cli, prompt, agent="paa-review"):
         with tempfile.TemporaryDirectory() as work:
             report = Path(work) / "review.txt"
             report.write_text(prompt, encoding="utf-8")
-            # 修改：重试期间复用同一份复核材料。
+            # 重试期间复用同一份复核材料。
             reply = run_review_cli([
                 cli, "run", "--standalone", "--agent", agent, "-m", "deepseek/deepseek-flash",
                 "--format", "json", "-f", str(report), "请按附件的复核要求输出 JSON。",

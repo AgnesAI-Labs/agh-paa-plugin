@@ -57,7 +57,7 @@ def test_distinguish_idle_reserved_busy_and_supported(host):
     assert reserved['reserved'] and not reserved['available'] and reserved['utilization_pct'] is None
     assert busy['busy'] and busy['compute_processes']==2 and busy['utilization_pct']==0
     assert result['cuda_driver_max']=='13.2' and result['torch_cuda']=='13.0'
-    # 修改：H100 和 5090 都可以分配，但不能拼成一组。
+    # H100 和 5090 都可以分配，但不能拼成一组。
     assert ns['select_gpu'](site,driver)['gpu_indices']==[0]
     pair = ns['select_gpu'](site,driver,2)
     assert pair['busy'] and pair['gpu_indices']==[1,3] and pair['supported_gpu_counts']==[1,2]
@@ -117,7 +117,7 @@ def test_optional_capability_is_not_faked(host):
         ns['select_gpu'](site,driver)
 
 
-# 新增：隔离其他测试的环境变量，核对有无实验根目录时的两组查询参数。
+# 隔离其他测试的环境变量，核对有无实验根目录时的两组查询参数。
 @pytest.mark.parametrize('root', ['', '/runs'])
 def test_gpu_route_uses_target_and_reports_probe_failures(monkeypatch, root):
     monkeypatch.setenv('PAA_RUNS_ROOT', root)
@@ -138,7 +138,7 @@ def test_gpu_route_uses_target_and_reports_probe_failures(monkeypatch, root):
     assert err.value.status_code==503 and '无法查询 GPU' in err.value.detail
 
 
-# 新增：覆盖跨机型选卡、硬件变化和断点启动检查。
+# 覆盖跨机型选卡、硬件变化和断点启动检查。
 def test_freeze_h100_and_check_identity_on_resume(host, tmp_path):
     import json
     from api.run_control import LAUNCH
@@ -180,7 +180,7 @@ def test_homogeneous_pair_selected_instead_of_mixing_cards(host):
 
 
 def test_gpu_mismatch_precedes_queued_status(host,tmp_path,capsys):
-    # 新增：设备被换掉时，不能留下虚假的「已排队」状态。
+    # 设备被换掉时，不能留下虚假的「已排队」状态。
     import json
     from api.run_control import LAUNCH
     ns,site,driver,_,_ = host
@@ -192,7 +192,7 @@ def test_gpu_mismatch_precedes_queued_status(host,tmp_path,capsys):
 
 
 def test_connected_task_uses_server_count_not_offline_limit(monkeypatch):
-    # 新增：模拟 16 卡主机，旧接口按实际卡数接单，超出时透传预检原因。
+    # 模拟 16 卡主机，旧接口按实际卡数接单，超出时透传预检原因。
     monkeypatch.setenv('PAA_SITE_CONFIG','site')
     monkeypatch.setenv('PAA_DRIVER','driver')
     saved = []
@@ -214,7 +214,7 @@ def test_connected_task_uses_server_count_not_offline_limit(monkeypatch):
     assert err.value.status_code==422 and saved==[16]
 
 
-# 新增：按服务器真实启动比例校验每张卡。只改变空闲显存，不改变显卡型号。
+# 按服务器真实启动比例校验每张卡。只改变空闲显存，不改变显卡型号。
 def test_memory_and_free_count_checked_per_card(host):
     ns,site,driver,answers,_ = host
     site['server']['args'] += ['--mem-fraction-static','0.85']
@@ -270,7 +270,7 @@ def test_old_endpoint_rejects_before_saving_task(monkeypatch,ready,busy):
 
 
 def test_explicit_preflight_checks_memory_but_allows_choosing_more_cards(host,tmp_path,monkeypatch):
-    # 新增：用小权重文件和模拟空闲显存覆盖用户先选模型、再填写卡数的路径。
+    # 用小权重文件和模拟空闲显存覆盖用户先选模型、再填写卡数的路径。
     import contextlib,io,json
     ns,site,driver,answers,_ = host
     d=tmp_path/'TestModel'

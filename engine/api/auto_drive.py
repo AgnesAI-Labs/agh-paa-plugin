@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LOG_ROOT = ROOT / "data" / "auto-drive"
 
 
-# 新增：先在实验主机识别任务，再决定是否需要读取旧版安装材料。
+# 先在实验主机识别任务，再决定是否需要读取旧版安装材料。
 CANDIDATE_POLICY = r"""
 import json, re, sys
 from pathlib import Path
@@ -34,7 +34,7 @@ else:
 
 
 def prepare_candidate(run_id):
-    # 修改：新任务始终交给本轮开发流程。没有可用的 AI 时保留原版并暂停。
+    # 新任务始终交给本轮开发流程。没有可用的 AI 时保留原版并暂停。
     from . import paa
     from .development import develop, enabled
     from .opencode_stage import StageReviewError
@@ -49,7 +49,7 @@ def prepare_candidate(run_id):
 
 
 def prepare_legacy_candidate(run_id):
-    # 修改：只装载登记过且通过指纹核验的包，实际适用性由实验主机核对。
+    # 只装载登记过且通过指纹核验的包，实际适用性由实验主机核对。
     from . import paa
     from .opencode_stage import StageReviewError
     from .candidate_profiles import PROFILES
@@ -72,7 +72,7 @@ def prepare_legacy_candidate(run_id):
         packages[cid] = files
     result = paa._run_paa("packages = " + repr(packages) + "\n" + INSTALL_INPUTS,
                           [os.environ["PAA_RUNS_ROOT"],run_id],"准备候选输入失败")
-    # 新增：仅在确实没有可复用的候选时交给开发 Agent。校验冲突不会触发开发。
+    # 仅在确实没有可复用的候选时交给开发 Agent。校验冲突不会触发开发。
     if result["status"] == "no_candidate":
         from .development import develop, enabled
         if not enabled():
@@ -85,7 +85,7 @@ def prepare_legacy_candidate(run_id):
 from .candidate_profiles import COMPATIBILITY
 from .paa_s4 import KERNEL_MATCH
 
-# 修改：沿用同一条本机或 SSH 脚本，在实验主机核对本轮数据，安装前不写候选文件。
+# 沿用同一条本机或 SSH 脚本，在实验主机核对本轮数据，安装前不写候选文件。
 INSTALL_INPUTS = COMPATIBILITY + KERNEL_MATCH + r"""
 import csv, fcntl, hashlib, json, re, sys, tempfile
 from collections import defaultdict
@@ -93,7 +93,7 @@ from pathlib import Path
 
 
 def filter_profiles(run, state, site, eligible):
-    # 新增：旧任务未生成初筛目录时仍由原来的 S3 复核决定。
+    # 旧任务未生成初筛目录时仍由原来的 S3 复核决定。
     bundle = run/'S3/api-screening'
     if not bundle.exists() and not bundle.is_symlink():
         return eligible
@@ -136,7 +136,7 @@ if run.is_symlink() or not run.is_dir():
 with (run/'.drive.lock').open('a') as guard:
     fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
     state = json.loads((run/'state.json').read_bytes())
-    # 新增：即使从旧入口调用，新任务也不安装任何固定包。
+    # 即使从旧入口调用，新任务也不安装任何固定包。
     if state.get('candidate_policy') is not None:
         print(json.dumps(dict(status='conflict', reason='新任务只能使用本轮自主开发的补丁')))
         sys.exit()
@@ -148,13 +148,13 @@ with (run/'.drive.lock').open('a') as guard:
             or dest.is_symlink() or hashlib.sha256(raw).hexdigest()!=state['site_sha256']):
         print(json.dumps(dict(status='conflict', reason='S3 阶段或冻结配置已变化')))
     else:
-        # 新增：保留手工准备的其他候选，已登记的包不能绕过适配校验。
+        # 保留手工准备的其他候选，已登记的包不能绕过适配校验。
         eligible = compatible_candidates(site,base)
         existing = {p.parent.name for p in dest.glob('*/manifest.json')}
         if any(cid in profiles and cid not in eligible for cid in existing):
             print(json.dumps(dict(status='conflict', reason='已有候选不符合本轮的模型、精度、卡数或源码版本')))
             sys.exit()
-        # 新增：只筛选待安装的固定包，保留已有候选。证据异常不能当作零命中。
+        # 只筛选待安装的固定包，保留已有候选。证据异常不能当作零命中。
         pending = [cid for cid in eligible if cid not in existing]
         if any((dest/cid).exists() or (dest/cid).is_symlink() for cid in pending):
             print(json.dumps(dict(status='conflict', reason='固定候选目录不完整，已保留现场')))
@@ -180,7 +180,7 @@ with (run/'.drive.lock').open('a') as guard:
 
 
 def driver_env():
-    # 新增：继承服务的参考实验和连接配置，禁止切换到脚本的旧默认主机。
+    # 继承服务的参考实验和连接配置，禁止切换到脚本的旧默认主机。
     env = os.environ.copy()
     if not all(env.get(k) for k in ("PAA_RUN_DIR", "PAA_RUNS_ROOT", "PAA_DRIVER")):
         raise HTTPException(503, "自动推进缺少参考实验或驱动配置")
@@ -194,7 +194,7 @@ def driver_env():
 
 
 def start_driver(run_id, env, *, resume=False):
-    # 新增：只接受服务生成的实验号，用户主动续跑时才重启本任务的推进器。
+    # 只接受服务生成的实验号，用户主动续跑时才重启本任务的推进器。
     if not re.fullmatch(r"\d{8}-api-[0-9a-f]{24}", run_id):
         raise HTTPException(500, "自动推进收到无效实验号")
     folder = LOG_ROOT / run_id

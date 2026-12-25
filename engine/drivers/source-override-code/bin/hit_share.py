@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""S4 two-way hit report from a candidate smoke session (TODO L2).
+"""S4 two-way hit report from a candidate smoke session.
 
 Reads hits-<cid>-*.json written by server.py (per process, per device) and reports, per
 (rank, shape, eager/graph), how many calls of the target op hit the candidate and how many fell

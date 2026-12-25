@@ -5,6 +5,7 @@ _release_status = handle  # release.py, not a remotely installed runner
 _S0_CHECKOUTS = (
     ('04f05ee3b75d584b5540f5877d9c61f45786b3b1', 'ee69f34e18139c9831a4cf0c16437786958e00b9642b6512202878c0527c9180'),
     ('e7f7504bc054f432584f0eb54d95e84194bc95f3', '922d9847a2052eda6d72fa4b80f917aa05f57bc21082fd30c2a8c3ba726b8dbd'),
+    ('32b537b317f2ecea651f7da276f706aa6b789033', 'f233244caa96cb8b826d7d9d23e3c5dd2e6d51b5fd0f9e1c8c692c28cb5f3f1a'),
 )
 
 

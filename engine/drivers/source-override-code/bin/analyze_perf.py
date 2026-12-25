@@ -1,11 +1,11 @@
-"""S1/S5 performance analysis per docs/GATES.md. Metrics and thresholds come from site.json 'gates'.
+"""S1/S5 performance analysis. Metrics and thresholds come from site.json 'gates'.
   aa mode: analyze_perf.py aa <run_dir> --sessions AA0 AA1 AA2 AA3 [--phase P1]
   ab mode: analyze_perf.py ab <run_dir> --base O0 O1 .. --cand Q0 Q1 ..   (pair k = base[k], cand[k])
-  ab mode also takes --aa <S1 aa.json> to report the shadow noise rule (L4 / SpecPilot point 3, report only).
+  ab mode also takes --aa <S1 aa.json> to report the shadow noise rule (report only).
 Each session dir holds <phase>.json written by runtime.replay().
 Robust figures (medians, trimmed means, outlier requests, paired log-ratio medians, the shadow rule) are reported
 next to the gate figures and never change a verdict; changing the gates follows the GATES revision rule.
-Per-request paired metrics (ttft_pr, ttft_long_pr; GATES revision 2026-11-26) have no per-launch value: within a pair
+Per-request paired metrics (ttft_pr, ttft_long_pr; Stress calibration) have no per-launch value: within a pair
 they take, over the request ids that succeeded in both launches, the median of log(TTFT_cand / TTFT_base) as d.
 A metric's role comes from the gates: listed in gates.ni -> 'ni', otherwise 'report'."""
 import json,math,statistics as st,sys,argparse
@@ -38,7 +38,7 @@ def metrics(ph,long_input):
   out_tok_s=out_tok_s(ok),
   **spec_metrics(tp))
 def out_tok_s(ok):
- """Throughput of one phase (GATES revision 2026-11-26, P3): completion tokens of all successful requests / (last
+ """Throughput of one phase (P3): completion tokens of all successful requests / (last
  finish - first send). Higher is better; HIGHER_BETTER flips the pair log ratio so that gain is negative as for times.
  None when rows carry no send times."""
  if not ok or any(x.get('sent_s') is None for x in ok):return None
@@ -147,10 +147,10 @@ def ab(a,G):
  return out
 PROFILES=('kernel','memory')
 def stress_phase(G):
- """The frozen stress phase (GATES revision 2026-11-26) or None: gates.stress = {"phase": "P3", ...}."""
+ """The frozen stress phase or None: gates.stress = {"phase": "P3", ...}."""
  s=G.get('stress');return s['phase'] if isinstance(s,dict) and s.get('phase') else None
 def gate_profile(G,profile):
- """Gates for one candidate's declared gate_profile (GATES revision 2026-11-26).
+ """Gates for one candidate's declared gate_profile.
  kernel: site primary unchanged; the stress phase, if any, is report only.
  memory: primary = stress-phase ttft_pr and out_tok_s; each site primary becomes non-inferiority at memory_site_ni (+1%)."""
  G=dict(G);profile=profile or 'kernel'

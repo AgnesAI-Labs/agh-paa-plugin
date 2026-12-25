@@ -1,4 +1,4 @@
-"""新增：同机 Linux 运行 OpenCode，草稿与实验隔离，审核前不启动服务。"""
+"""同机 Linux 运行 OpenCode，草稿与实验隔离，审核前不启动服务。"""
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -17,11 +17,11 @@ import time
 from .dev_candidate import (DIMS, DRAFT_FILES, build_package, dump, evidence,
                             git, kernel_rows, read, require, sha)
 from .opencode_stage import StageReviewError
-from .kb_priority import choose, verify_choice  # 新增：先核对知识包，再进入开发。
+from .kb_priority import choose, verify_choice  # 先核对知识包，再进入开发。
 
 ROOT = Path(__file__).resolve().parents[1]
 ATTEMPTS = 3
-AGENT_IDLE_SECONDS = 10 * 60  # 新增：只限制连续无进展时间。
+AGENT_IDLE_SECONDS = 10 * 60  # 只限制连续无进展时间。
 
 
 def enabled():
@@ -63,7 +63,7 @@ def inputs(run, driver, context, site, source):
         rel = path.relative_to(package)
         (context/rel).parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(path,context/rel)
-        # 修改：清单给出工作区内可直接读取的路径，方案里的源码引用仍相对 context。
+        # 清单给出工作区内可直接读取的路径，方案里的源码引用仍相对 context。
         index.append('context/' + rel.as_posix())
     require(index, '未找到可核验的框架源码')
     (context/'files.txt').write_text('\n'.join(index),encoding='utf-8')
@@ -91,7 +91,7 @@ def inputs(run, driver, context, site, source):
     dump(context/'hotspots.json', [dict(line=i, name=rows[i]['name'][:256],
          **{k:rows[i].get(k) for k in (*DIMS,'batch_type','bs','count','pct_all_gpu','category')}) for i in top])
     bundle = run/'S3/api-screening'
-    # 修改：先核对本轮资料，再写开发材料。只传外部参考，旧的私库内容不复制。
+    # 先核对本轮资料，再写开发材料。只传外部参考，旧的私库内容不复制。
     priority = choose(run,driver,site,source)
     extra = read(bundle/'summary.json')['supplemental']
     public = {k:extra[k] for k in ('source','catalog_sha256','catalog_size','network')}
@@ -111,9 +111,9 @@ def agent_environment():
 
 
 def draft_versions(workspace):
-    # 新增：忽略单纯刷新时间戳、重复写入和已有的上一版草稿。
+    # 忽略单纯刷新时间戳、重复写入和已有的上一版草稿。
     versions = set()
-    # 新增：明确申请补采也是有效的开发进展。
+    # 明确申请补采也是有效的开发进展。
     for name in (*DRAFT_FILES, 'hold.json', 'capture.json'):
         path = workspace/'draft'/name
         try:
@@ -125,7 +125,7 @@ def draft_versions(workspace):
 
 
 def wait_for_agent(child, workspace, idle_timeout):
-    """新增：第一次读到新资料或草稿内容有变化才续时，不限制单次开发总耗时。"""
+    """第一次读到新资料或草稿内容有变化才续时，不限制单次开发总耗时。"""
     seen = draft_versions(workspace)
     cursor = 0
     deadline = time.monotonic() + idle_timeout
@@ -164,7 +164,7 @@ def wait_for_agent(child, workspace, idle_timeout):
 
 
 def run_child(command, *, timeout, idle_timeout=None, **options):
-    """新增：开发进程单独成组，超时或推进器收到暂停信号时一并清理。"""
+    """开发进程单独成组，超时或推进器收到暂停信号时一并清理。"""
     managed = (sys.platform.startswith('linux') and os.getenv('PAA_AUTO_RUN_ID')
                and threading.current_thread() is threading.main_thread())
     def stop(signum, frame):
@@ -174,7 +174,7 @@ def run_child(command, *, timeout, idle_timeout=None, **options):
     try:
         with subprocess.Popen(command, start_new_session=True, stdin=subprocess.DEVNULL, **options) as child:
             try:
-                # 修改：只有 AI 开发启用进展监测。补采与 GPU 测试保留各自的计时规则。
+                # 只有 AI 开发启用进展监测。补采与 GPU 测试保留各自的计时规则。
                 if idle_timeout is None:
                     out, err = child.communicate(timeout=timeout)
                 else:
@@ -200,7 +200,7 @@ def run_agent(workspace, cli):
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8',
                            timeout=None, idle_timeout=AGENT_IDLE_SECONDS)
     except subprocess.TimeoutExpired as ex:
-        # 修改：中断时保留草稿，不把未完成的会话作为校验失败。
+        # 中断时保留草稿，不把未完成的会话作为校验失败。
         raise StageReviewError(f'AI 连续 {AGENT_IDLE_SECONDS // 60} 分钟未检测到新进展，已暂停并保留草稿') from ex
     if result.returncode:
         raise StageReviewError('开发 Agent 未正常退出，退出码 '+str(result.returncode))
@@ -211,7 +211,7 @@ def run_agent(workspace, cli):
              and e['part'].get('state',{}).get('status')=='completed']
     require('read' in tools and any(x in tools for x in ('edit','write','apply_patch')),
             '没有成功读写文件的工具记录')
-    # 新增：核对真正的文件工具记录，不能只凭模型说“已经查过”。
+    # 核对真正的文件工具记录，不能只凭模型说“已经查过”。
     reads = set()
     for event in events:
         part = event.get('part',{})
@@ -224,10 +224,10 @@ def run_agent(workspace, cli):
                 path = args.get('path') or args.get('filePath')
                 if isinstance(path,str):
                     reads.add((workspace/path).resolve())
-    # 新增：有补采时，写补丁前同样要读完该轮逐层证据。
+    # 有补采时，写补丁前同样要读完该轮逐层证据。
     if (workspace/'context/projections.json').exists():
         require((workspace/'context/projections.json').resolve() in reads, '未在写入前读取本轮补采资料')
-    # 新增：每次带回新数据后，都要在继续写代码前真正读取结果。
+    # 每次带回新数据后，都要在继续写代码前真正读取结果。
     if (workspace/'context/captures.json').exists():
         require((workspace/'context/captures.json').resolve() in reads, '未在写入前读取按需补采结果')
     require(all((workspace/'context'/n).resolve() in reads for n in ('knowledge.json','priority.json')),
@@ -289,16 +289,16 @@ def develop(run_id):
 
 
 def used_attempts(folder):
-    # 新增：只有进入检查的草稿才使用数字目录。原有的数字目录保持原计数。
+    # 只有进入检查的草稿才使用数字目录。原有的数字目录保持原计数。
     return max((int(p.name) for p in folder.glob('[0-9]*/[1-3]') if p.is_dir()), default=0)
 
 
 def work(run, folder, previous=None):
-    # 修改：首次开发和 GPU 测试退回后的修复使用同一套暂停记录。
+    # 首次开发和 GPU 测试退回后的修复使用同一套暂停记录。
     try:
         return _work(run,folder,previous)
     except SystemExit:
-        # 新增：推进器收到暂停信号时，进度文件也只显示已经提交检查的次数。
+        # 推进器收到暂停信号时，进度文件也只显示已经提交检查的次数。
         progress(run,'held','hold',used_attempts(folder),'开发已中断，保留已有草稿')
         raise
     except (OSError,KeyError,ValueError,TypeError,subprocess.SubprocessError,StageReviewError) as exc:
@@ -307,7 +307,7 @@ def work(run, folder, previous=None):
 
 
 def draft_with_capture(run, driver, site, workspace, cli, trial, frozen, fingerprint, attempt, step, message):
-    """新增：同一版草稿可以多次申请不同数据。请求本身不提交代码，也不占修复次数。"""
+    """同一版草稿可以多次申请不同数据。请求本身不提交代码，也不占修复次数。"""
     from .research_capture import fulfill
     context, draft = workspace/'context', workspace/'draft'
     request = draft/'capture.json'
@@ -350,7 +350,7 @@ def _work(run, folder, previous):
     cli = shutil.which(os.getenv('PAA_OPENCODE_BIN') or 'opencode')
     with guarded(run):
         site, source, frozen, fingerprint = evidence(run)
-        # 修改：新任务恢复时只复核本轮已生成的草稿，不重复开发或选择旧包。
+        # 新任务恢复时只复核本轮已生成的草稿，不重复开发或选择旧包。
         state = read(run/'state.json')
         research = state.get('candidate_policy') == 'research_only'
         pending = list((run/'S3/candidates').glob('*/manifest.json'))
@@ -365,7 +365,7 @@ def _work(run, folder, previous):
             record = read(folder/'progress.json')
             require(record.get('candidate') == cid, '已有草稿与当前开发记录不一致')
             return cid
-        # 新增：续跑不重置开发次数，补采本身不算一次开发。
+        # 续跑不重置开发次数，补采本身不算一次开发。
         used = used_attempts(folder) if research else 0
         require(used < ATTEMPTS, '达到自主开发尝试上限，保留原版')
     progress(run,'running','analysis',used+1)
@@ -383,11 +383,11 @@ def _work(run, folder, previous):
         progress(run,'running','lookup',used+1)
         priority = inputs(run,driver,context,site,source)
         if research:
-            # 新增：只研究原版热点，满足授权和适用条件时先补齐逐层数据。
+            # 只研究原版热点，满足授权和适用条件时先补齐逐层数据。
             require(priority == {'mode':'explore'}, '自主研究不接受移植或复用已有补丁')
             from .research_capture import ensure_capture, load_captures
             from tools.lt_capture import demand
-            # 新增：只有获本轮按需授权且具备批次记录的单卡实验才向 AI 开放申请。
+            # 只有获本轮按需授权且具备批次记录的单卡实验才向 AI 开放申请。
             load_captures(run, context, frozen)
             if (demand.authorized(state) and str(site['gpus']).isdigit()
                     and read(run/'S2/breakdown.json').get('mode') == 'nvtx_batch'):
@@ -402,7 +402,7 @@ def _work(run, folder, previous):
         dump(session/'selection.json',{k:v for k,v in priority.items() if k not in ('files','guidance')})
         reason, offset = '', used
         if previous:
-            # 新增：只把失败的开发输入和精简报错交还，正式记录不可覆盖。
+            # 只把失败的开发输入和精简报错交还，正式记录不可覆盖。
             rejected, reason, offset = previous
             require(offset >= used, '开发次数记录不一致')
             for name in DRAFT_FILES:
@@ -410,15 +410,15 @@ def _work(run, folder, previous):
         for attempt in range(offset+1,ATTEMPTS+1):
             with guarded(run):
                 require(evidence(run)[-1]==fingerprint, '当前任务已变化')
-            # 修改：先留在未完成目录，超时、暂停、证据不足均不占用草稿名额。
+            # 先留在未完成目录，超时、暂停、证据不足均不占用草稿名额。
             trial = session/('pending-'+str(attempt))
             trial.mkdir()
             message = task + ('\n上一版未通过开发校验。请先读取 draft 中的上一版代码，保留原需求，修正以下问题。\n'+reason if reason else '')
-            # 新增：区分代码移植、思路借鉴和自主开发。
+            # 区分代码移植、思路借鉴和自主开发。
             step = {'port':'port','idea':'idea','explore':'coding'}[priority['mode']]
             progress(run,'running','repair' if reason else step,attempt,reason or priority.get('id',''))
             try:
-                # 修改：处理补采请求后再继续同一版开发，仍由后续独立检查决定是否接受。
+                # 处理补采请求后再继续同一版开发，仍由后续独立检查决定是否接受。
                 usage = draft_with_capture(run,driver,site,workspace,cli,trial,frozen,fingerprint,attempt,
                                            'repair' if reason else step,message)
                 dump(trial/'tools.json',usage)
@@ -429,7 +429,7 @@ def _work(run, folder, previous):
                         shutil.copyfile(path,trial/name)
             if (trial/'hold.json').exists():
                 raise StageReviewError('无可靠候选。'+note(read(trial/'hold.json')['reason']))
-            # 新增：再次确认没有暂停或换掉输入，再把草稿计入三次上限。
+            # 再次确认没有暂停或换掉输入，再把草稿计入三次上限。
             with guarded(run):
                 require(evidence(run)[-1]==fingerprint, '当前任务已变化')
                 trial = trial.rename(session/str(attempt))
@@ -443,7 +443,7 @@ def _work(run, folder, previous):
                 if attempt == ATTEMPTS:
                     raise StageReviewError('达到草稿修复上限。'+reason) from exc
                 continue
-            verify_choice(priority,driver,run)  # 修改：核对初筛时使用的知识包。
+            verify_choice(priority,driver,run)  # 核对初筛时使用的知识包。
             publish(run,target,cid,spec,fingerprint,workspace)
             progress(run,'running','review',attempt,cid=cid,files=sorted(q.name for q in target.iterdir()))
             return cid

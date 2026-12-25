@@ -44,7 +44,7 @@ except Exception:
     raise
 """
 
-# 新增：为后台任务保存可恢复的启动信息。
+# 为后台任务保存可恢复的启动信息。
 from .run_control import LAUNCH
 
 S1_HOST = LAUNCH + r"""
@@ -59,7 +59,6 @@ from pathlib import Path
 
 mode, root_arg, run_id, driver_arg, *request = sys.argv[1:]
 run = Path(root_arg).resolve() / run_id
-# 修改：只匹配标准任务编号，去掉旧实例的专用例外。
 if (not re.fullmatch(r'\d{8}-api-[0-9a-f]{24}', run_id)
         or run.is_symlink() or not (run / 'state.json').is_file()):
     sys.exit(4)
@@ -101,7 +100,7 @@ def start(state, lock, approval):
         raise
     outcome('queued')
 
-# 新增：自动验收只按本次冻结的实验条件判断，不让语言模型另加门槛。
+# 自动验收只按本次冻结的实验条件判断，不让语言模型另加门槛。
 def check_baseline(run, state, aa):
     import math
     stage = run / 'S1'
@@ -170,7 +169,7 @@ def review(state, decision, expected_sha, criteria, approval):
         outcome('conflict', reason='baseline_changed')
         return
     receipt = dict(decision=decision, criteria=criteria, user_response=approval, aa_sha256=expected_sha)
-    # 新增：自动推进先核对原始结果，再登记。续跑使用相同检查，并保留核对依据。
+    # 自动推进先核对原始结果，再登记。续跑使用相同检查，并保留核对依据。
     if decision == 'continue' and mode == 'auto_review':
         try:
             receipt['checks'] = check_baseline(run, state, json.loads(aa_bytes))
@@ -191,7 +190,7 @@ def review(state, decision, expected_sha, criteria, approval):
                 or any(any(phase['errors']) for phase in aa['phases'].values())):
             outcome('conflict', reason='baseline_gate_failed')
             return
-        # 修改：完整写入临时文件后独占发布，失败不留下半截正式审批。
+        # 完整写入临时文件后独占发布，失败不留下半截正式审批。
         import tempfile
         temporary = None
         try:

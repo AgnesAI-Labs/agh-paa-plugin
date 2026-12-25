@@ -1,4 +1,4 @@
-"""新增：按 S2 行号复用原版 NVTX 归属，提取单次内核耗时和该批次的最长上下文。"""
+"""按 S2 行号复用原版 NVTX 归属，提取单次内核耗时和该批次的最长上下文。"""
 import csv
 import importlib.util
 import json

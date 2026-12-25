@@ -24,7 +24,7 @@ Use a **built plugin `.tgz`** from a trusted maintainer or [build it yourself](#
 In **Plugins → Add plugin → Local path**, select the `.tgz` on the AGH host. Review the package and requested permissions before trusting and enabling it. Alternatively, run the following on the host, replacing the example filename:
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.21.2.tgz
+agh plugins add ./agh-paa-plugin-0.21.3.tgz
 ```
 
 ## Run your first benchmark

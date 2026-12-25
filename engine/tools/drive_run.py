@@ -24,7 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from api import paa, runner  # noqa: E402
-from api.opencode_stage import REVIEW_INPUTS, StageReviewError, review_stage, run_review_cli  # noqa: E402  修改：共用复核调用。
+from api.opencode_stage import REVIEW_INPUTS, StageReviewError, review_stage, run_review_cli  # noqa: E402  共用复核调用。
 from api.s3_auto import auto_review_s3
 
 # 自动放行的闸门，以及放行前必须成立的证据检查。
@@ -50,7 +50,7 @@ class Refuse(Exception):
     """证据不合格，拒绝放行。"""
 
 
-# 修改：仅使用运行环境传入的连接信息与任务路径，仓库不包含个人默认值。
+# 仅使用运行环境传入的连接信息与任务路径，仓库不包含个人默认值。
 DEFAULTS: dict[str, str] = {}
 
 # 这些必须是 POSIX 绝对路径（远端主机上的路径）。
@@ -75,12 +75,12 @@ def apply_defaults() -> dict[str, str]:
 
 
 def review_smoke(cli: str, smoke: dict) -> None:
-    """新增：用 DeepSeek 复核三项 S0 汇总指标。"""
+    """用 DeepSeek 复核三项 S0 汇总指标。"""
     metrics = {key: smoke[key] for key in ("requests", "zero_errors", "output_lengths_ok")}
     prompt = ("仅核对以下 JSON，无需使用工具。如果请求数为 41、零错误为真、"
               "输出长度正常为真，只回复 PASS，否则只回复 HOLD。\n" + json.dumps(metrics))
     try:
-        # 修改：S0 也使用同一套超时和重试规则。
+        # S0 也使用同一套超时和重试规则。
         result = run_review_cli([
             cli, "run", "--standalone", "--agent", "plan", "-m", "deepseek/deepseek-flash",
             "--format", "json", prompt,
@@ -109,7 +109,7 @@ def verify(action: str, snapshot: dict) -> None:
             raise Refuse("S0 冒烟有请求失败")
         if smoke.get("output_lengths_ok") is not True:
             raise Refuse("S0 冒烟输出长度异常")
-        # 新增：入口配置 OpenCode 后，只把三项已检查的指标交给它复核。
+        # 入口配置 OpenCode 后，只把三项已检查的指标交给它复核。
         if cli := os.environ.get("PAA_OPENCODE_BIN"):
             review_smoke(cli, smoke)
 
@@ -144,7 +144,7 @@ def log(message: str) -> None:
 
 def worker_tail(run_id: str, limit: int = 12) -> str:
     """把当前阶段的 worker 日志尾拉回来，方便定位。"""
-    # 修改：执行通道要求 JSON；将日志包装为 JSON 字符串传回。
+    # 执行通道要求 JSON；将日志包装为 JSON 字符串传回。
     script = (
         "import json, sys, pathlib\n"
         "root, run_id, n = sys.argv[1], sys.argv[2], int(sys.argv[3])\n"
@@ -198,12 +198,12 @@ def pick_next_candidate(plan: list[str], known: dict[str, list[str]]) -> str | N
 
 def start_candidate(run_id: str, cid: str) -> dict:
     """保留已有证据，由 S4 入口检查并启动新候选。"""
-    # 修改：候选独立目录不需要归档；旧格式冲突交由入口拒绝，禁止移动登记路径。
+    # 候选独立目录不需要归档；旧格式冲突交由入口拒绝，禁止移动登记路径。
     return runner.dispatch("s4", run_id, candidate=cid)
 
 
 def positive_seconds(value):
-    """新增：拒绝 NaN、无穷大、零和负数。"""
+    """拒绝 NaN、无穷大、零和负数。"""
     import math
     number = float(value)
     if not math.isfinite(number) or number <= 0:
@@ -220,7 +220,7 @@ def main() -> int:
                     help="候选尝试顺序，逗号分隔。给出后，一个候选失败会自动试下一个。")
     args = ap.parse_args()
 
-    if os.getenv("PAA_MANAGED_DRIVE") != "1":  # 修改：控制台使用服务配置。
+    if os.getenv("PAA_MANAGED_DRIVE") != "1":  # 控制台使用服务配置。
         for name, note in apply_defaults().items():
             log(f"修正环境变量 {name}: {note}")
 
@@ -229,7 +229,7 @@ def main() -> int:
     deadline = time.time() + args.max_hours * 3600
     idle = 0
     last_step = None
-    queued_repeats = 0  # 新增：独立记录重复排队返回。
+    queued_repeats = 0  # 独立记录重复排队返回。
     waits: dict[str, int] = {}
 
     log(f"开始推进 {run_id}，上限 {args.max_hours} 小时"
@@ -240,7 +240,7 @@ def main() -> int:
             log(f"到达时间上限 {args.max_hours} 小时，停止")
             return 2
 
-        # 新增：只重试读取失败的快照，不重发启动、审批或续跑请求。
+        # 只重试读取失败的快照，不重发启动、审批或续跑请求。
         for attempt in range(1, 7):
             try:
                 snapshot = paa._read_snapshot(run_id, report=True)
@@ -256,17 +256,17 @@ def main() -> int:
         status = snapshot.get("status")
         action = snapshot.get("required_action")
         completed = snapshot.get("completed_stages") or []
-        finding = None  # 新增：本次 S5 复核理由不能跨阶段复用。
-        # 修改：意外中断也等待明确的续跑请求。
+        finding = None  # 本次 S5 复核理由不能跨阶段复用。
+        # 意外中断也等待明确的续跑请求。
         if status in ("paused", "pausing", "stopped", "interrupted") or action == "resume_s5":
             log("已请求暂停，等待用户主动续跑")
             return 3
         if status == "queued" and not action and snapshot.get("next_stage") in ("S5", "S6"):
-            time.sleep(args.poll)  # 新增：排队期间不重复提交。
+            time.sleep(args.poll)  # 排队期间不重复提交。
             continue
 
         terminal = runner.terminal_status(snapshot)
-        # 修改：执行失败不冒充正常结束，也不自动跳到下一候选。
+        # 执行失败不冒充正常结束，也不自动跳到下一候选。
         if terminal is not None and terminal.value == "failed":
             log("阶段执行失败，保留现场并停止推进")
             log(worker_tail(run_id))
@@ -275,7 +275,7 @@ def main() -> int:
             result = snapshot.get("candidate_result")
             log(f"候选 {snapshot.get('candidate')!r} 结论 {result!r}")
             # 失败且 plan 里还有没试过的候选：换下一个。成功的直接收工。
-            # 修改：新任务验收失败后保留原版，不能通过命令行候选清单换成旧补丁。
+            # 新任务验收失败后保留原版，不能通过命令行候选清单换成旧补丁。
             if result != "pass" and plan and snapshot.get("candidate_policy") != "research_only":
                 known = candidates_state(run_id)
                 following = pick_next_candidate(plan, known)
@@ -293,10 +293,10 @@ def main() -> int:
             return 0
 
         if action:
-            # 新增：复核并登记本轮候选，再读取最新阶段。
+            # 复核并登记本轮候选，再读取最新阶段。
             if action == "review_s3_candidates" and os.environ.get("PAA_OPENCODE_BIN"):
                 try:
-                    # 修改：手动重启推进器时也沿用本轮开发方式。
+                    # 手动重启推进器时也沿用本轮开发方式。
                     if os.getenv("PAA_MANAGED_DRIVE") == "1" or snapshot.get("candidate_policy") == "research_only":
                         from api.auto_drive import prepare_candidate
                         prepare_candidate(run_id)
@@ -314,7 +314,7 @@ def main() -> int:
                 return 3
             try:
                 verify(action, snapshot)
-                # 新增：LT 候选由原始数据决定，模型只解释核验结果。
+                # LT 候选由原始数据决定，模型只解释核验结果。
                 if action == "review_api_s5" and snapshot.get("candidate") == "LT_SMALL_DENSE":
                     result = runner.dispatch("s5_inspect_lt", run_id)
                     if result.get("status") != "verified" or not result.get("finding"):
@@ -328,7 +328,7 @@ def main() -> int:
                         except StageReviewError as error:
                             log(f"模型未提供辅助说明，仅记录：{error}")
                 elif action in REVIEW_INPUTS and (cli := os.environ.get("PAA_OPENCODE_BIN")):
-                    finding = review_stage(cli, action, snapshot)  # 修改：保留真实复核意见。
+                    finding = review_stage(cli, action, snapshot)  # 保留真实复核意见。
                     log(finding)
                 if action in ("review_api_s5", "verify_s5_mechanism") and not finding:
                     raise Refuse("缺少 S5 机制复核意见")
@@ -364,9 +364,9 @@ def main() -> int:
         step = step_plan[0]
         log(f"→ 执行 {step}（PAA 状态 {status!r}，已完成 {completed}）")
         try:
-            # 修改：S5 登记实际复核意见，其他阶段仍使用原有决定。
+            # S5 登记实际复核意见，其他阶段仍使用原有决定。
             if step == "s5_review" and action == "review_api_s5" and snapshot.get("candidate") == "LT_SMALL_DENSE":
-                result = runner.dispatch("s5_register_lt", run_id, finding)  # 新增：持锁比对预检结果。
+                result = runner.dispatch("s5_register_lt", run_id, finding)  # 持锁比对预检结果。
             else:
                 result = runner.dispatch(step, run_id, finding if step == "s5_review" else action and POLICY.get(action))
         except Exception as error:  # noqa: BLE001
@@ -382,18 +382,18 @@ def main() -> int:
             log(worker_tail(run_id))
             return 7
 
-        # 修改：already_running 表示阶段锁仍被占用，等待由总时间上限约束。
+        # already_running 表示阶段锁仍被占用，等待由总时间上限约束。
         # already_started 只说明曾启动过，保留重复状态的次数限制。
-        if state == "already_started":  # 修改：不再按次数误判正常排队。
+        if state == "already_started":  # 不再按次数误判正常排队。
             waits[step] = waits.get(step, 0) + 1
             if waits[step] > 40:
-                log(f"✗ {step} 连续 {waits[step]} 次 already_started，worker 可能挂了")  # 修改：报告实际状态。
+                log(f"✗ {step} 连续 {waits[step]} 次 already_started，worker 可能挂了")  # 报告实际状态。
                 log(worker_tail(run_id))
                 return 8
         else:
             waits.pop(step, None)
 
-        # 修改：独立计数，不受循环开头 idle 清零影响。
+        # 独立计数，不受循环开头 idle 清零影响。
         if step == last_step and state == "queued":
             queued_repeats += 1
         else:
@@ -408,7 +408,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    # 新增：快速暂停、续跑时，同一实验只能有一个后台推进器。
+    # 快速暂停、续跑时，同一实验只能有一个后台推进器。
     if os.getenv("PAA_MANAGED_DRIVE") == "1":
         from api.task_execution import claim
         with claim("paa:" + os.environ["PAA_AUTO_RUN_ID"]) as acquired:

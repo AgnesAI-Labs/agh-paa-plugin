@@ -1,4 +1,4 @@
-"""新增：贯通新任务、S3 补采、开发、复核和 S4 选取，不调用外部模型或显卡。"""
+"""贯通新任务、S3 补采、开发、复核和 S4 选取，不调用外部模型或显卡。"""
 import json
 import os
 from pathlib import Path
@@ -29,7 +29,7 @@ def fresh(job, monkeypatch):
 
 @pytest.mark.skipif(sys.platform != 'linux', reason='真实 S3 锁只在 Linux 上运行')
 def test_research_through_review_and_next_stage(fresh, monkeypatch):
-    # 新增：用真实驱动检索公开库、生成清单、复核并登记。模拟 AI 回答和显卡执行。
+    # 用真实驱动检索公开库、生成清单、复核并登记。模拟 AI 回答和显卡执行。
     root = auto_drive.ROOT
     driver = root/'drivers/source-override-code/bin/run.py'
     monkeypatch.setenv('PAA_DRIVER',str(driver))

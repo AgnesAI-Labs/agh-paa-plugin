@@ -49,11 +49,11 @@ try:
         '467be7c71094a326076bd02a8a22486939f75f9df107761612eaf6271ae953d9',
     )
     if sha(site_file) != reference_hash and (reference_hash, sha(site_file)) != approved_pair:
-        # 修改：按同一个受信模板重建本轮模型配置，禁止绕过冻结校验。
+        # 按同一个受信模板重建本轮模型配置，禁止绕过冻结校验。
         template_file = Path(read(run / 'state.json')['site_source'])
         template = read(template_file)
         indices = [int(i) for i in str(site['gpus']).split(',')]
-        # 新增：仅认可已核对的独立环境模板，仍核验实际分卡和冻结配置。
+        # 仅认可已核对的独立环境模板，仍核验实际分卡和冻结配置。
         runtime_pair = (
             '467be7c71094a326076bd02a8a22486939f75f9df107761612eaf6271ae953d9',
             'ef7386f1bfdd418c796721af316d04570b61722fbaf8471a73c775a9addd965a',
@@ -61,11 +61,11 @@ try:
         template_hash = sha(template_file)
         if template_hash != reference_hash and (reference_hash, template_hash) not in (approved_pair, runtime_pair):
             raise ValueError('Unrecognized change to the frozen site')
-        # 修改：手填路径按原目录重新核验，列表模型和旧任务仍按原名称查找。
+        # 手填路径按原目录重新核验，列表模型和旧任务仍按原名称查找。
         model = site['stack']['model']
         identifier = model['path'] if model.get('custom_path') else model['name']
         selected = model_site(template,identifier,len(indices))
-        # 修改：以现场重新探测的 GPU 信息重建本次配置。
+        # 以现场重新探测的 GPU 信息重建本次配置。
         profile = verify_assignment(site)
         expected = allocated_site(selected, indices, gpu_port(template, indices[0]), profile)
         if site != expected:
@@ -103,14 +103,14 @@ try:
     selection['user_response'] = approval
     selection['reference_run'] = reference.name
     runtime = site['python']
-    # 修改：已有冻结记录时沿用同一份协议，drive 继续核验冻结文件。
+    # 已有冻结记录时沿用同一份协议，drive 继续核验冻结文件。
     if (stage / 'freeze.json').is_file():
         if read(stage / 'benchmark-selection.json') != selection:
             raise ValueError('S0 已冻结的选择发生变化')
     else:
         with (stage / 'benchmark-selection.json').open('x', encoding='utf-8') as file:
             json.dump(selection, file, ensure_ascii=False, indent=2)
-        # 新增：长文本题含固定词元编号。更换分词器时按原长度、种子重建题目。
+        # 长文本题含固定词元编号。更换分词器时按原长度、种子重建题目。
         from tempfile import TemporaryDirectory
         current_dir = Path(site['stack']['model']['path'])
         original_dir = Path(read(reference_site)['stack']['model']['path'])
@@ -136,7 +136,7 @@ try:
         raise ValueError('SGLang source differs from the confirmed reference source')
 
     step = 'smoke'
-    _, weight_bytes = require_model(site)  # 修改：启动前复查本轮权重和实际显存。
+    _, weight_bytes = require_model(site)  # 启动前复查本轮权重和实际显存。
     while True:
         status('queued')
         if fixed_gpu(site, driver, weight_bytes)['busy']:
@@ -151,7 +151,7 @@ try:
             print(result.stderr, file=sys.stderr, flush=True)
         if result.returncode == 0:
             break
-        # 新增：检查与正式拿锁之间若被另一任务抢先，重新排队。
+        # 检查与正式拿锁之间若被另一任务抢先，重新排队。
         if not any(line.startswith('drive.py: ValueError: GPU lock: ') and ' busy' in line
                    for line in result.stderr.splitlines()):
             result.check_returncode()
@@ -165,14 +165,14 @@ except Exception:
     status('failed')
     raise
 finally:
-    # 新增：冒烟结束后立即归还预留，异常退出时由目录锁兜底。
+    # 冒烟结束后立即归还预留，异常退出时由目录锁兜底。
     (run/'.api-gpu-reservation.json').unlink(missing_ok=True)
 """
 
-# 新增：为后台任务保存可恢复的启动信息。
+# 为后台任务保存可恢复的启动信息。
 from .run_control import LAUNCH
 
-from .gpu_reservations import GPU_RESERVATIONS  # 新增：在 S0 目录锁内接手预留。
+from .gpu_reservations import GPU_RESERVATIONS  # 在 S0 目录锁内接手预留。
 
 START_S0 = LAUNCH + GPU_RESERVATIONS + r"""
 import fcntl
@@ -186,7 +186,6 @@ from pathlib import Path
 root_arg, run_id, reference_arg, driver_arg, approval = sys.argv[1:]
 root = Path(root_arg).resolve()
 run = root / run_id
-# 修改：只匹配标准任务编号，去掉旧实例的专用例外。
 if (not re.fullmatch(r'\d{8}-api-[0-9a-f]{24}', run_id)
         or run.is_symlink() or not (run / 'state.json').is_file()):
     sys.exit(4)
@@ -218,7 +217,7 @@ try:
         elif any((stage / name).exists() for name in ('freeze.json', 'smoke', 'benchmark-selection.json')):
             print(json.dumps({'status': 'external_evidence'}))
         else:
-            # 新增：手动启动或确认较晚时，重新核对原卡组，不能抢走别人的预留。
+            # 手动启动或确认较晚时，重新核对原卡组，不能抢走别人的预留。
             with (root/'.submit.lock').open('a') as submit:
                 fcntl.flock(submit, fcntl.LOCK_EX)
                 site = json.loads((run/'site.json').read_bytes())
@@ -226,7 +225,7 @@ try:
                 if reservation_conflict(root, run, indices, site['port']):
                     print(json.dumps(dict(status='conflict', reason='原定 GPU 或端口已被其他任务预留，请稍后重试')))
                     sys.exit()
-                # 修改：所有标准任务均需预留设备。
+                # 所有标准任务均需预留设备。
                 reserve_gpus(run, indices, site['port'], s0_locked=True)
                 temporary = status_file.with_suffix('.tmp')
                 temporary.write_text(json.dumps({'status': 'queued', 'step': 'validate_reference'}), encoding='utf-8')
@@ -241,7 +240,7 @@ try:
                         pass_fds=(lock,),
                     )
             except Exception:
-                (run/'.api-gpu-reservation.json').unlink(missing_ok=True)  # 新增：启动失败立即释放。
+                (run/'.api-gpu-reservation.json').unlink(missing_ok=True)  # 启动失败立即释放。
                 temporary.write_text(json.dumps({'status': 'failed', 'step': 'start_worker'}), encoding='utf-8')
                 temporary.replace(status_file)
                 raise

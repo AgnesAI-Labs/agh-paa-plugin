@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""S4 local original/candidate check: timing plus the reference-error gate (TODO L1).
+"""S4 local original/candidate check: timing plus the reference-error gate.
 
 Fill make_inputs/original/candidate/reference and CASE_METADATA for your candidate.
 reference(*inputs) computes the same op at higher precision (see REFERENCE_KINDS) and
@@ -25,7 +25,7 @@ CASE_METADATA = dict(id='unconfigured', dtype='bfloat16', weight_dtype='bfloat16
                      N=48, K=5120, quant_method='none', source=dict(kind='unconfigured'),
                      reference_kind='unconfigured')
 
-# Which reference each op class needs (TODO L1). The reference's own error must be at least
+# Which reference each op class needs. The reference's own error must be at least
 # ~100x below the error of the paths being compared.
 REFERENCE_KINDS = {
     'fp64': 'BF16/FP16/FP32 compute: same inputs upcast to float64',
@@ -52,7 +52,7 @@ def candidate(*args):
 
 
 def candidate_off(*args):
-    # The candidate's code path with its switch OFF (TODO L17 point 5): CAND_<ID> unset for a patch.py
+    # The candidate's code path with its switch OFF: CAND_<ID> unset for a patch.py
     # candidate, or the in-source switch (e.g. SGLANG_ENABLE_*) at 0 for a source change. It must reproduce
     # original() bit for bit at every M; otherwise turning the switch off cannot isolate the candidate.
     raise NotImplementedError('implement candidate_off: the candidate code path with its switch off')
@@ -133,7 +133,7 @@ def main(argv=None):
         scanner.positive_number(args.ref_err_ratio, 'ref_err_ratio')
         scanner.write_new_json(freeze_path, dict(
             schema_version=1, kind='micro_freeze', script_sha256=scanner.sha256(__file__),
-            # run.py done S4 compares this with a dispatch candidate's declared shape domain (B3 D6).
+            # run.py done S4 compares this with a dispatch candidate's declared shape domain (D6).
             created_at=datetime.now(timezone.utc).isoformat(timespec='microseconds'),
             scanner_sha256=scanner.sha256(scanner.__file__),
             case_metadata=meta if not args.fixture_smoke else {'source': {'kind': 'fixture'}},

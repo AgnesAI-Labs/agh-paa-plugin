@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Token-forcing quality judgment with SpecPilot's margin-event rule (TODO L17 point 1). CPU only.
+"""Token-forcing quality judgment with the margin-event rule. CPU only.
 
 Input: per-step logs recorded while each arm is teacher-forced along the same reference continuation
 (the baseline engine's own greedy output). One JSONL file per arm; each line is
@@ -13,7 +13,7 @@ Definitions (baseline = the original engine, candidate = one patched arm):
   margin: top-1 logprob - reference-token logprob in that arm (nats, >= 0 when it disagrees).
   delta: max margin over the baseline's FIRST disagreement in each task, rounded up to 1/8 nat.
   event: a candidate disagreement with margin > 2*delta. Explained when the baseline also disagrees at
-    the same (task, step). The second SpecPilot explanation (argmax changes with prefill length) needs
+    the same (task, step). The alternative explanation (argmax changes with prefill length) needs
     extra runs; without them such events count as unexplained (conservative).
 Rejection (either rule):
   R1 rate: candidate - baseline disagreement rate, 95% task-level paired bootstrap lower bound > 0.5pp.
@@ -111,7 +111,7 @@ def main(argv=None):
   if a.out.exists(): raise ValueError(f'{a.out} exists; refusing to overwrite')
   lengths = load_lengths(a.lengths); base = load_arm(a.baseline, lengths)
   arms = {str(p): judge(base, load_arm(p, lengths), a.rate_margin, boot=a.bootstrap) for p in a.candidate}
-  report = dict(kind='token_forcing_margin_rule', rule='SpecPilot margin events (TODO L17 point 1)',
+  report = dict(kind='token_forcing_margin_rule', rule='Token margin events',
                 baseline=str(a.baseline), lengths=str(a.lengths), arms=arms)
   a.out.parent.mkdir(parents=True, exist_ok=True); a.out.write_text(json.dumps(report, indent=1) + '\n')
  except (OSError, ValueError, KeyError, IndexError, TypeError) as e:

@@ -1,7 +1,7 @@
 # Candidate patch skeleton. bin/server.py imports this file and calls apply(log) once per process.
 # Rules: do nothing unless the env flag is set; check the trigger condition on every call and fall back to the
 # original path otherwise.
-# log(hit=..., **shape) must be called on EVERY call of the target op, hit or miss (TODO L2):
+# log(hit=..., **shape) must be called on EVERY call of the target op, hit or miss:
 #   - hits prove coverage (rank x eager/Graph) for the shapes S3 declared;
 #   - misses let hit_share.py report how much real traffic the candidate actually covers.
 # Use the same shape keys for hits and misses (e.g. M, N, K). Do not log calls of unrelated ops.

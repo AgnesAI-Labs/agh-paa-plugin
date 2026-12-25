@@ -1,4 +1,4 @@
-"""新增：构造临时 Nsight 表验证补采，不需要显卡或真实权重。"""
+"""构造临时 Nsight 表验证补采，不需要显卡或真实权重。"""
 import hashlib
 import importlib.util
 import json

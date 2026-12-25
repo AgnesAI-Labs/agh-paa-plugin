@@ -24,7 +24,7 @@ AGH PAA 是 [Agnes Harness（AGH）](https://github.com/AgnesAI-Labs/agnes-harne
 在 **插件 → 添加插件 → 本地路径** 选择 AGH 主机上的 `.tgz`，核对来源和权限后信任并启用。也可以在主机上执行以下命令，将示例文件名替换为实际包名：
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.21.2.tgz
+agh plugins add ./agh-paa-plugin-0.21.3.tgz
 ```
 
 ## 跑通第一次调优

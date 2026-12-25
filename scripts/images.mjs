@@ -23,11 +23,7 @@ const tools = join(root, '.tools')
 const uv = existsSync(join(tools, 'bin/uv')) ? join(tools, 'bin/uv') : 'uv'
 const lock = join(root, 'scripts/requirements.lock')
 
-function archive(path, args) {
-  execFileSync('tar', ['-czf', path, '--exclude=__pycache__', ...args], {
-    env: { ...process.env, COPYFILE_DISABLE: '1' },
-  })
-}
+const runtimeArchive = join(root, 'scripts/runtime.py')
 
 // Derive the read-only UI projection from the exact bytes shipped to the GPU host.
 function publicCatalog() {
@@ -53,15 +49,15 @@ async function interpreter(stage, path, { build, platform, site, files }) {
   run(['python', 'install', '--no-bin', '--install-dir', installs, spec])
   run(['pip', 'install', '--target', join(deps, site), '--python-version', python, '--python-platform', platform,
     '--only-binary', ':all:', '--require-hashes', '--link-mode', 'copy', '-r', lock])
-  archive(path, ['--exclude=pip', '--exclude=pip-*.dist-info', '--exclude=*.pyc', '--exclude=*.a',
-    '-C', prefix, ...files, '-C', deps, site])
+  execFileSync('python3', ['-I', '-B', runtimeArchive, path, prefix, deps, site, ...files], { stdio: 'inherit' })
 }
 
 export async function images() {
   await mkdir(dist, { recursive: true })
   const stage = await mkdtemp(join(dist, '.build-'))
   try {
-    const inputs = createHash('sha256').update(await readFile(import.meta.filename)).update(await readFile(lock)).digest('hex')
+    const inputs = createHash('sha256').update(await readFile(import.meta.filename))
+      .update(await readFile(runtimeArchive)).update(await readFile(lock)).digest('hex')
     const manifest = {}
     // Always validate the vendored files. Only the Python runtimes use the toolchain cache.
     const engine = join(stage, 'engine.tar.gz')

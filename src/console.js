@@ -121,7 +121,7 @@ function s3Submissions(run) {
   return ["check", "review", "ready", "hold"].includes(dev.step) ? submissionLabel(dev.attempt, dev.max_attempts) : "";
 }
 
-// 新增：开发候选交付运行时补丁，单独标明与独立引擎复测的区别。
+// 开发候选交付运行时补丁，单独标明与独立引擎复测的区别。
 function runtimePatch(run) {
   return run?.delivery?.kind === "runtime_patch" || /^DEV_/.test(run?.delivery?.candidate || run?.candidate || "");
 }
@@ -134,7 +134,7 @@ function stageTitle(run, code) {
 }
 
 function labelFor(run) {
-  // 新增：首先显示任务控制状态，保留下面的阶段进度。
+  // 首先显示任务控制状态，保留下面的阶段进度。
   if (run.control === "stopping") return "正在暂停";
   if (run.automation?.mode === "autonomous" && run.next_stage === "S3") {
     return "AGH · " + automationLabel(run.automation);
@@ -155,19 +155,19 @@ function labelFor(run) {
   if (run.delivery?.status === "not_eligible") return "失败报告已登记";
   if (run.next_stage === "S6" && run.status === "running" && run.s6?.planned_sessions) {
     if (run.s6.worker_step === "probes") return "长上下文探针运行中";
-    // 修改：顶部显示真实答题轮次，汇总期间不显示下一轮。
+    // 顶部显示真实答题轮次，汇总期间不显示下一轮。
     if (run.s6.worker_step === "register") return "正在登记质量结果";
     if (run.s6.completed_sessions >= run.s6.planned_sessions) return "正在汇总答题结果";
     return qualityRoundLabel(run, run.s6) || "准备质量验收";
   }
-  // 修改：S5 分别显示当前测试次数和已完成次数，机制追踪另有状态。
+  // S5 分别显示当前测试次数和已完成次数，机制追踪另有状态。
   if (run.next_stage === "S5" && run.status === "running" && run.s5) {
     if (run.s5.worker_step === "mechanism") return "机制核对中";
     const {completed_sessions: completed, planned_sessions: total, current_session: current} = run.s5;
     if (total) {
-      // 修改：全部测完时显示汇总，不出现“第 9/8 次”。
+      // 全部测完时显示汇总，不出现“第 9/8 次”。
       if (completed >= total) return `已完成 ${completed}/${total} 次 · 正在汇总结果`;
-      // 修改：确认有当前测试时才显示进行中的次数，O/Q 分别对应原版/补丁版。
+      // 确认有当前测试时才显示进行中的次数，O/Q 分别对应原版/补丁版。
       if (current && /^[OQ]\d+$/.test(current)) {
         const version = current.startsWith("O") ? "原版" : "补丁版";
         return `第 ${completed + 1}/${total} 次测试中（${version}）· 已完成 ${completed} 次`;
@@ -253,9 +253,9 @@ function pausedRound(info, total) {
   return `第 ${info.current_round}/${total} 轮已暂停 · 累计运行${elapsed}`;
 }
 
-// 新增：子步骤只读取当前任务的进度和报告。完成登记与验收通过分开显示。
+// 子步骤只读取当前任务的进度和报告。完成登记与验收通过分开显示。
 function baselineRoundLabel(run, info) {
-  // 新增：已暂停、已结束或尚未启动时，不把下一轮报成测试中。
+  // 已暂停、已结束或尚未启动时，不把下一轮报成测试中。
   const finished = info.rounds_completed;
   if (run.next_stage === "S1" && run.status === "paused") {
     const round = pausedRound(info, 4);
@@ -282,7 +282,7 @@ function comparisonRoundLabel(run, info) {
   return `第 ${count + 1}/${total} 轮测试中（${version}）${time}`;
 }
 
-// 新增：qO 为原版，qQ 为补丁版。只有收到启动记录才显示运行时长。
+// qO 为原版，qQ 为补丁版。只有收到启动记录才显示运行时长。
 function qualityRoundLabel(run, info) {
   const {planned_sessions: total, completed_sessions: count, current_session: session,
     current_round: number, round_elapsed_minutes: minutes} = info;
@@ -316,7 +316,7 @@ function stageSteps(run, code, evidence) {
       ["选择测试集", files.benchmark_selected],
       ["固定模型和测试配置", files.inputs_frozen],
       [Number.isInteger(smoke?.requests) ? `冒烟测试 · ${smoke.requests} 条请求` : "发送请求，检查模型能否正常回复", files.smoke_recorded],
-      // 新增：排队时先显示真正的等待原因。
+      // 排队时先显示真正的等待原因。
       ...(step === "wait_for_9b_s7" ? [[run.status === "interrupted" ? "排队进程已停止" : "等待 9B 完成 S7 验收", false]] : []),
       ["复核冒烟结果", registered],
     ];
@@ -333,7 +333,7 @@ function stageSteps(run, code, evidence) {
       ["登记分析结果", registered],
     ];
     case "S3": {
-      // 新增：草稿完成只代表可以送审，复核和登记仍以阶段证据为准。
+      // 草稿完成只代表可以送审，复核和登记仍以阶段证据为准。
       const dev = developmentInfo(run);
       const summary = screen || info;
       return [
@@ -378,7 +378,7 @@ function inspectStage(code) {
   renderStageDetail(state.run);
 }
 
-// 新增：所有候选名称、文件和原因均经 textContent 显示，不执行模型输出。
+// 所有候选名称、文件和原因均经 textContent 显示，不执行模型输出。
 function appendDevelopment(row, info) {
   const {candidate, files, reason, updated_at} = info.dev;
   const detail = element("div", "");
@@ -402,7 +402,7 @@ function renderStageDetail(run) {
   const failedPerf = evidence.s5_performance?.verdict === "性能未通过" || run.s5?.worker_step === "performance_gate";
   const paused = ["paused","interrupted","pausing"].includes(run.status) || run.control === "resume";
   const heading = element("div", "");
-  // 修改：切换阶段和刷新进度时，只展示当前阶段的操作。
+  // 切换阶段和刷新进度时，只展示当前阶段的操作。
   const start = code === current ? nextStart(run) : null;
   $("stage-action").hidden = !start;
   if (start) {
@@ -410,7 +410,7 @@ function renderStageDetail(run) {
     $("start-stage").textContent = start.label;
   }
   heading.className = registered && code !== current ? "step-heading completed" : "step-heading";
-  // 修改：S5 和 S6 的步骤行显示本轮进度，标题显示累计完成数。
+  // S5 和 S6 的步骤行显示本轮进度，标题显示累计完成数。
   const progress = run[code.toLowerCase()] || {};
   const showCount = (code === "S5" && comparisonRoundLabel(run, progress))
     || (code === "S6" && qualityRoundLabel(run, progress));
@@ -460,7 +460,7 @@ function renderStageDetail(run) {
 }
 
 function renderStages(run) {
-  // 修改：自动跟随当前阶段，查看其他阶段不会触发任何任务操作。
+  // 自动跟随当前阶段，查看其他阶段不会触发任何任务操作。
   const context = archive + "/" + run.run_id + "/" + run.next_stage;
   if (context !== stageContext) inspectedStage = null;
   stageContext = context;
@@ -515,15 +515,15 @@ function nextStart(run) {
     }
     if (run.control !== "pause" && run.control !== "stopping") return null;
   }
-  // 新增：只恢复排队，不跳过 9B 的验收。
+  // 只恢复排队，不跳过 9B 的验收。
   if (run.next_stage === "S0" && run.s0?.worker_step === "wait_for_9b_s7") {
     if (run.control === "pause") return {url: "/pause", label: "暂停排队", detail: "冒烟结果已保存。等 9B 完成 S7 后，27B 会自动继续。", body: {}};
     if (run.control === "resume") return {url: "/resume", label: "断点续跑", detail: "恢复排队，保留冒烟结果。9B 完成 S7 后才会继续。", body: {}};
     return null;
   }
-  // 新增：自动任务全流程使用同一组控制按钮。
+  // 自动任务全流程使用同一组控制按钮。
   if (run.control === "stopping") return {url: "/pause", label: "确认暂停", detail: "正在释放资源，如长时间未结束可重新检查。", body: {}};
-  // 新增：仅在服务器已开放恢复入口时提供接续开发，查看进度不会派发任务。
+  // 仅在服务器已开放恢复入口时提供接续开发，查看进度不会派发任务。
   if (run.control === "resume" && run.next_stage === "S3" && run.s3?.blocked && !run.s3.development) {
     return {url: "/resume", label: "接续开发", detail: "保留已有测量结果，从 S3 继续研究并开发新补丁。", body: {}};
   }
@@ -589,7 +589,7 @@ function nextStart(run) {
     if (run.status === "pending") {
       return {
         url: "/s5", label: "启动 S5 性能对照",
-        // 修改：界面说明和请求都沿用冻结门槛。
+        // 界面说明和请求都沿用冻结门槛。
         detail: "沿用冻结流量和全部验收门槛。通过后采集两份机制追踪。",
         body: {launch_config: "frozen_site", p2_role: "frozen_site", confirmation: "同意沿用冻结配置及全部验收门槛启动 S5，通过后采集两份追踪。"},
       };
@@ -654,7 +654,7 @@ function renderRun(run) {
   renderStages(run);
   const index = state.runs.findIndex((row) => row.run_id === run.run_id);
   if (index >= 0) {
-    // 修改：缓存始终更新，只有展示标签变化才重绘列表。
+    // 缓存始终更新，只有展示标签变化才重绘列表。
     const changed = labelFor(state.runs[index]) !== labelFor(run) || runPolicy(state.runs[index]) !== runPolicy(run);
     state.runs[index] = run;
     if (changed) renderRuns();
@@ -685,7 +685,7 @@ function quantity(value, scale, places, unit) {
 
 function renderReport(report, run) {
   state.report = report;
-  if (run && state.run?.run_id === run.run_id) renderStageDetail(state.run); // 新增：补充报告里的实测数字。
+  if (run && state.run?.run_id === run.run_id) renderStageDetail(state.run); // 补充报告里的实测数字。
   const evidence = report?.evidence || {};
   const baseline = evidence.baseline_performance;
   $("report-meta").textContent = baseline ? (baseline.human_accepted ? "已验收" : "待验收") : "";
@@ -733,7 +733,7 @@ function renderReport(report, run) {
   if (s5) other.push(["S5 P1 每输出 token 耗时变化", quantity(s5.change_pct, 1, 2, "%")]);
   const p2 = evidence.s5_stress?.arms;
   if (p2) {
-    // 修改：依据实际指标角色标注；缺少证据时不猜验收口径。
+    // 依据实际指标角色标注；缺少证据时不猜验收口径。
     const measuredRole = evidence.s5_performance?.metrics?.["P2:e2e_mean"]?.role;
     const primary = evidence.s5_stress?.primary_metrics?.includes("e2e_mean");
     const role = measuredRole === "primary" ? "主验收"
@@ -755,7 +755,7 @@ function renderReport(report, run) {
   const reportLink = $("s7-report-link");
   const hasReport = Boolean(evidence.s7_report);
   reportLink.hidden = !hasReport;
-  // 新增：展示本轮补丁的适用提交，切换任务时清除旧链接。
+  // 展示本轮补丁的适用提交，切换任务时清除旧链接。
   const patchLink = $("s7-patch-link");
   const patchLabel = run?.delivery?.status === "patch_ready" ? (runtimePatch(run) ? "下载运行时补丁" : "下载 SGLang 补丁") : "";
   patchLink.textContent = patchLabel;
@@ -1061,7 +1061,7 @@ $("delete-run").addEventListener("click", async (event) => {
 });
 
 let checkSequence = 0;
-// 新增：预检结果只对应当时的模型和卡数，改动任一项立即作废。
+// 预检结果只对应当时的模型和卡数，改动任一项立即作废。
 let checkedModel = null;
 const createButton = $("create-form").querySelector('button[type="submit"]');
 const modelPath = $("create-model-path");
@@ -1112,7 +1112,7 @@ async function checkModel(delay = false) {
     createButton.disabled = !optimization.valid();
   } catch (error) {
     if (sequence !== checkSequence) return;
-    // 修改：失败后仍可修改卡数，或重查同一组合。
+    // 失败后仍可修改卡数，或重查同一组合。
     message.dataset.state = "error";
     message.textContent = error.message;
     createButton.textContent = "重新检查";
@@ -1147,7 +1147,7 @@ async function openCreate(modelId) {
   await checkModel();
 }
 $("cancel-create").addEventListener("click", () => $("create-dialog").close());
-// 新增：提交已发出时避免用 Esc 关闭后重开，导致旧响应操作新表单。
+// 提交已发出时避免用 Esc 关闭后重开，导致旧响应操作新表单。
 $("create-dialog").addEventListener("cancel", (event) => {
   if ($("cancel-create").disabled) event.preventDefault();
 });
@@ -1157,14 +1157,14 @@ $("create-form").addEventListener("submit", async (event) => {
   const payload = Object.fromEntries(new FormData(event.currentTarget));
   payload.model = picker.value();
   payload.gpu_num = Number(payload.gpu_num);
-  // 修改：重查只更新预检结果，用户核对后再提交。
+  // 重查只更新预检结果，用户核对后再提交。
   if (!checkedModel || checkedModel.model !== payload.model || checkedModel.gpuNum !== payload.gpu_num) {
     await checkModel();
     return;
   }
   if (!optimization.valid()) return;
   Object.assign(payload, optimization.payload());
-  // 新增：提交期间固定本次选择，失败后重试沿用同一个提交编号。
+  // 提交期间固定本次选择，失败后重试沿用同一个提交编号。
   const controls = [createButton, $("create-model"), $("create-gpus"), $("cancel-create"), $("new-run"), optimization.fields];
   if (!modelPath.disabled) controls.push(modelPath);
   for (const control of controls) control.disabled = true;
@@ -1235,7 +1235,7 @@ $("review-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (signal.aborted || !isVisible() || readOnlyReason() || !fresh || reportError || state.run?.task_managed || state.run?.required_action !== "accept_baseline") return;
   const id = state.id;
-  // 修改：绑定提交时的任务与选择版本。
+  // 绑定提交时的任务与选择版本。
   const selectionVersion = state.selectionVersion;
   const isCurrent = () => state.id === id && state.selectionVersion === selectionVersion;
   const form = event.currentTarget;
@@ -1253,7 +1253,7 @@ $("review-form").addEventListener("submit", async (event) => {
     await post(endpoint(id, "/s1/review"), {
       decision, criteria, aa_sha256: digest, confirmation: "通过控制台提交：" + decisionNames[decision] + "。",
     });
-    // 修改：提交前捕获的任务与选择版本必须仍匹配，才操作当前表单。
+    // 提交前捕获的任务与选择版本必须仍匹配，才操作当前表单。
     if (!isCurrent()) {
       notice(`任务 ${id} 的验收决定已提交。`);
       return;

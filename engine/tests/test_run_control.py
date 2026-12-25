@@ -1,4 +1,4 @@
-"""新增：任务控制回归测试。真实进程部分只在 Linux 临时目录内执行。"""
+"""任务控制回归测试。真实进程部分只在 Linux 临时目录内执行。"""
 import os
 import json
 import subprocess
@@ -61,11 +61,11 @@ def test_linux_control():
     assert 'OK' in run_tests()
 
 
-# 新增：临时目录与普通子进程模拟测量，测试期间不访问模型或 GPU。
+# 临时目录与普通子进程模拟测量，测试期间不访问模型或 GPU。
 import hashlib, json, os, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 
-# 新增：使用合法的小权重和真实配置加载路径。老任务只有卡型号、卡数。
+# 使用合法的小权重和真实配置加载路径。老任务只有卡型号、卡数。
 def write_site(run, count=1, legacy=False):
     model = run/'TestModel'
     model.mkdir()
@@ -91,7 +91,7 @@ def write_site(run, count=1, legacy=False):
 
 
 def run_tests():
-    # 修改：仅替换系统探测，原有 Linux 进程、文件锁和恢复流程仍完整执行。
+    # 仅替换系统探测，原有 Linux 进程、文件锁和恢复流程仍完整执行。
     fake_host = """
 import os, sys, subprocess, types
 os.environ.pop('CUDA_VISIBLE_DEVICES',None)
@@ -193,7 +193,7 @@ else:
 
 
 
-# 新增：跨平台执行控制脚本，只模拟 nvidia-smi 输出和系统锁状态。
+# 跨平台执行控制脚本，只模拟 nvidia-smi 输出和系统锁状态。
 @pytest.fixture
 def resume_host(monkeypatch, tmp_path):
     from types import SimpleNamespace
@@ -236,7 +236,7 @@ def resume_host(monkeypatch, tmp_path):
     return host
 
 
-# 新增：执行整个控制脚本，模拟阶段交接时没有运行中的 worker。
+# 执行整个控制脚本，模拟阶段交接时没有运行中的 worker。
 @pytest.mark.parametrize('stage,action,mode,blocked',[
     ('S0','confirm_s0_protocol','paused',True),
     ('S1',None,'paused',True),
@@ -246,7 +246,7 @@ def resume_host(monkeypatch, tmp_path):
     ('S5','resume_s5','paused',True),
     ('S6',None,'paused',True),
     ('S1','accept_baseline','paused',False),
-    ('S5','review_api_s5','paused',False),  # 新增：复核已有追踪不读取显卡。
+    ('S5','review_api_s5','paused',False),  # 复核已有追踪不读取显卡。
     ('S3',None,'paused',False),
     ('S7',None,'paused',False),
 ])
@@ -260,7 +260,7 @@ def test_resume_between_stages_checks_gpu_before_unpausing(tmp_path,monkeypatch,
         marker.write_bytes(b'{"status":"paused"}')
     if mode=='finished_record':
         job.write_text(json.dumps(dict(stage='S0',token='a'*32)))
-    # 修改：复用完整模型和显卡环境，设备不可见时仍要保留暂停状态。
+    # 复用完整模型和显卡环境，设备不可见时仍要保留暂停状态。
     digest=write_site(run)
     (run/'state.json').write_text(json.dumps(dict(stages={'S0':{}},site_sha256=digest)))
     row={'next_stage':stage,'control':'resume','required_action':None,stage.lower():{'required_action':action}}
@@ -284,7 +284,7 @@ def test_resume_between_stages_checks_gpu_before_unpausing(tmp_path,monkeypatch,
     assert launched==[rid] and not marker.exists() and not job.exists()
 
 
-# 新增：四卡中任意一张不可用时，半轮目录、完成记录和暂停标记一律保留。
+# 四卡中任意一张不可用时，半轮目录、完成记录和暂停标记一律保留。
 @pytest.mark.parametrize('with_record',[False,True])
 @pytest.mark.parametrize('problem,reason',[
     ('low','显存不足'), ('unknown','无法确认'), ('busy','占用'),
@@ -333,7 +333,7 @@ def test_resume_rejects_unavailable_original_gpu(tmp_path,monkeypatch,resume_hos
         assert json.loads(job.read_bytes())==record and (stage/'O0/partial').read_bytes()==b'partial'
 
 
-# 新增：暂停前尚未启动测量时，释放本任务的短期预留。
+# 暂停前尚未启动测量时，释放本任务的短期预留。
 def test_pause_releases_own_reservation(tmp_path,monkeypatch,resume_host):
     rid='20261215-api-'+'e'*24
     run=tmp_path/rid

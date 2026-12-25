@@ -5,7 +5,7 @@
   validate [PKG ...] [--strict] [--tree SRC]
                                         validate packages (default: everything in kb/pending/); with --tree, also
                                         apply every `patch` item to its pre-image from that git source tree and check
-                                        the result reproduces the post-image blob exactly (L17 point 8)
+                                        the result reproduces the post-image blob exactly
   accept   <id> --reviewer NAME         after review: move pending/<id> -> entries/<id>, append kb/index.jsonl
   search   [--op S] [--kernel S] [--m N] [--arch S] [--dtype S] [--status S] [--category S]
            [--phase S] [--text S] [--pending] [--json]
@@ -14,7 +14,7 @@
            [--arch sm120] [--min-pct 1]
                                         S3: search the knowledge base for every kernel >= min-pct of GPU time,
                                         and mark each hit against the run's environment (constraints vs tested)
-                                        plus every memory / kv_pool entry (memory_entries, GATES 2026-11-27)
+                                        plus every memory / kv_pool entry (memory_entries)
   search   ... [--site <run>/site.json]  also mark each hit against that environment
 
 Methods (kb/METHOD_SPEC.md): how to find an optimization direction, or how to measure and accept one.
@@ -444,7 +444,7 @@ MEMORY_TAGS = {'memory', 'kv_pool'}
 
 
 def memory_rows(entries, env):
-    """GATES revision 2026-11-27: entries that save memory or enlarge the KV pool (tags memory / kv_pool). Their gain is not
+    """entries that save memory or enlarge the KV pool (tags memory / kv_pool). Their gain is not
     kernel time, so S3 reviews them whether or not their kernels are hot; each row needs a conclusion."""
     rows = []
     for where, p, e in entries:
@@ -535,7 +535,7 @@ def _base_by_sha(git, path, want, limit=300):
 
 
 def apply_check(pkg, tree):
-    """L17 point 8 (SpecPilot): a patch counts when applying it to its exact base reproduces the source code.
+    """A patch counts when applying it to its exact base reproduces the source code.
     For every `patch` item: rebuild each touched file's pre-image from git tree `tree` (by the diff's blob id, else
     the applies_to file's base_sha256 found in that file's history), check base_sha256, apply in a scratch dir, and
     when the diff records post-image blob ids require the result to hash to them.
@@ -1125,7 +1125,6 @@ def main():
     x = sub.add_parser('method-new'); x.add_argument('id')
     x = sub.add_parser('validate'); x.add_argument('packages', nargs='*')
     x.add_argument('--strict', action='store_true'); x.add_argument('--json', action='store_true')
-    # 修改：命令帮助不包含机器上的源码路径示例。
     x.add_argument('--tree', help='git source tree holding the patch bases: also apply each patch and check it reproduces the source exactly')
     x = sub.add_parser('accept'); x.add_argument('id'); x.add_argument('--reviewer', required=True)
     x = sub.add_parser('index'); x.add_argument('--check', action='store_true', required=True)

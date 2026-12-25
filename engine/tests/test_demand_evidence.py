@@ -1,4 +1,4 @@
-"""新增：用两组样例报告验证开发、复核、登记和 S4，不启动 AI 或 GPU。"""
+"""用两组样例报告验证开发、复核、登记和 S4，不启动 AI 或 GPU。"""
 import hashlib
 import json
 import os

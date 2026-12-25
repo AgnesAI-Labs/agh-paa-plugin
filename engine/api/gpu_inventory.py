@@ -17,7 +17,7 @@ def gpu_query(option):
     return list(csv.reader(data.splitlines(), skipinitialspace=True))
 
 def cuda_uuids():
-    # 新增：CUDA 可以重排设备。通过驱动读取实际可见 UUID，不创建张量或推理上下文。
+    # CUDA 可以重排设备。通过驱动读取实际可见 UUID，不创建张量或推理上下文。
     import uuid
     try:
         lib = ctypes.CDLL('libcuda.so.1')
@@ -42,7 +42,7 @@ def cuda_uuids():
         raise ValueError('无法读取 CUDA 可见设备，已停止选卡') from exc
 
 def visible_devices():
-    # 新增：先取容器内可见范围，不能把宿主机所有设备当成已分配的卡。
+    # 先取容器内可见范围，不能把宿主机所有设备当成已分配的卡。
     allowed = os.getenv('NVIDIA_VISIBLE_DEVICES', 'all').strip()
     mask = os.getenv('CUDA_VISIBLE_DEVICES')
     if allowed.lower() in ('', 'void', 'none', '-1') or (mask is not None and mask.strip() in ('', '-1')):
@@ -68,7 +68,7 @@ def visible_devices():
     return devices
 
 def gpu_devices():
-    # 修改：任务分配和硬件清单按同一份 UUID、算力和显存数据判断。
+    # 任务分配和硬件清单按同一份 UUID、算力和显存数据判断。
     cards = [dict(index=int(idx), uuid=uid, name=name) for idx,uid,name in visible_devices()]
     if cards:
         query = '--query-gpu=uuid,memory.total,memory.used,memory.free,utilization.gpu,driver_version'
@@ -93,11 +93,11 @@ def gpu_devices():
     return cards
 
 def gpu_group(card):
-    # 新增：分配和恢复按同一组硬件属性核对。
+    # 分配和恢复按同一组硬件属性核对。
     return card['name'], card['sm'], card['memory_total_mib']
 
 def gpu_profile(cards):
-    # 新增：只记录固定信息，空闲显存和占用率会随时间变化。
+    # 只记录固定信息，空闲显存和占用率会随时间变化。
     if not cards or len({gpu_group(c) for c in cards}) != 1:
         raise ValueError('多卡任务需要型号、架构和显存容量一致的 GPU')
     first = cards[0]
@@ -111,7 +111,7 @@ def gpu_profile(cards):
                 uuids=[c['uuid'] for c in cards])
 
 def verify_assignment(site, devices=None):
-    # 新增：从真实设备重新核对冻结信息。旧任务只记录过型号，仍按原型号校验。
+    # 从真实设备重新核对冻结信息。旧任务只记录过型号，仍按原型号校验。
     frozen = site['stack']['gpu']
     indices = str(site['gpus']).split(',')
     cards = {str(c['index']):c for c in (gpu_devices() if devices is None else devices)}
@@ -127,7 +127,7 @@ def verify_assignment(site, devices=None):
     return profile
 
 def gpu_cards(site, driver, fixed=False, pending=None):
-    # 修改：按实际架构判断可分配性，继续排除保留、占用和已锁定的卡。
+    # 按实际架构判断可分配性，继续排除保留、占用和已锁定的卡。
     cards = gpu_devices()
     if not cards:
         return []
@@ -141,10 +141,10 @@ def gpu_cards(site, driver, fixed=False, pending=None):
         idx, uid = str(card['index']), card['uuid']
         port = site['port'] if fixed else gpu_port(site, card['index'])
         locked = any(locks.get(key) is not None for key in gpu_lock.resources(idx, port))
-        # 新增：新任务从提交到冒烟启动期间也会占用卡和端口。
+        # 新任务从提交到冒烟启动期间也会占用卡和端口。
         held = bool(pending and (card['index'] in pending[0] or port in pending[1]))
         busy = bool(processes[uid]) or locked or held
-        # 修改：容量未知不能当成同容量，空闲显存未知不能当成可用。
+        # 容量未知不能当成同容量，空闲显存未知不能当成可用。
         total, free = card['memory_total_mib'], card['memory_free_mib']
         supported = bool(card['sm'] and total and free is not None and 0 <= free <= total)
         card.update(compute_processes=processes[uid], locked=locked, pending=held, reserved=idx in reserved,
@@ -152,7 +152,7 @@ def gpu_cards(site, driver, fixed=False, pending=None):
     return cards
 """
 
-# 新增：仅显式查询详情时读取 CUDA 和 PyTorch 版本，任务轮询无需加载 PyTorch。
+# 仅显式查询详情时读取 CUDA 和 PyTorch 版本，任务轮询无需加载 PyTorch。
 from .gpu_reservations import GPU_RESERVATIONS
 
 GPU_DETAILS = GPU_RESERVATIONS + r"""
@@ -183,7 +183,7 @@ print(json.dumps([v.get("__version__"), v.get("cuda")]))
     return None, None
 
 def gpu_inventory(site, driver, root=None):
-    # 修改：页面和新建任务共用可用卡口径。
+    # 页面和新建任务共用可用卡口径。
     cards = gpu_cards(site, driver, pending=pending_gpus(root))
     driver_version = cards[0]['driver_version'] if cards else None
     torch_version, torch_cuda = torch_build(site.get('python'))

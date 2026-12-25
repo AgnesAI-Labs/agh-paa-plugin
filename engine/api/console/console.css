@@ -14,8 +14,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; }
-/* 修改：数字输入框沿用现有表单样式。 */
-/* 新增：模型路径输入框沿用表单字体。 */
+/* 数字输入框沿用现有表单样式。 */
+/* 模型路径输入框沿用表单字体。 */
 button, select, textarea, input[type="number"], #create-model-path { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .64; }
@@ -82,7 +82,7 @@ h2 { font-size: 1.05rem; letter-spacing: -.01em; }
 .dialog-error { padding: 10px; border-radius: 8px; font-size: .87rem; }
 
 .overview { padding: 24px 26px 22px; }
-/* 修改：窄窗口下允许状态换行，避免较长的进度文字挤出卡片。 */
+/* 窄窗口下允许状态换行，避免较长的进度文字挤出卡片。 */
 .run-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .run-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .eyebrow { font-size: .8rem; font-weight: 700; color: var(--blue); margin-bottom: 11px; }
@@ -103,7 +103,7 @@ h2 { font-size: 1.05rem; letter-spacing: -.01em; }
 .stage.done { border-color: #3a9779; color: #16644d; }
 .stage.current { border-color: #dc9c36; color: #704311; font-weight: 650; }
 .stage.running { border-color: var(--blue); color: var(--blue); }
-/* 新增：按流程条实际宽度换行，避免把一个阶段名称拆成两行。 */
+/* 按流程条实际宽度换行，避免把一个阶段名称拆成两行。 */
 .overview { container-type: inline-size; }
 .stage { padding-top: 4px; }
 .stage button {
@@ -116,7 +116,7 @@ h2 { font-size: 1.05rem; letter-spacing: -.01em; }
 .stage-detail { margin-top: 14px; border-radius: 12px; padding: 15px 17px; background: #f5f8fc; }
 .step-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 14px; justify-content: space-between; font-size: .91rem; }
 .step-heading span { font-size: .8rem; color: var(--muted); }
-/* 新增：完成状态与下方对勾同色。 */
+/* 完成状态与下方对勾同色。 */
 .step-heading.completed span { color: #16644d; font-weight: 650; }
 .step-list { display: grid; gap: 9px; list-style: none; padding: 0; margin: 13px 0 0; }
 .step-list li { display: grid; grid-template-columns: 20px 1fr auto; gap: 9px; align-items: center; color: var(--muted); font-size: .84rem; }
@@ -126,7 +126,7 @@ h2 { font-size: 1.05rem; letter-spacing: -.01em; }
 .step-list .saved small { color: #16644d; }
 .step-list .next { color: var(--blue); font-weight: 650; }
 .step-list .next > span:first-child { background: var(--blue); color: white; }
-/* 新增：开发记录跟在实际步骤下，窄屏时长文件名和原因自动换行。 */
+/* 开发记录跟在实际步骤下，窄屏时长文件名和原因自动换行。 */
 .step-list .dev-detail {
   grid-column: 2 / -1; display: grid; gap: 3px; min-width: 0;
   color: var(--muted); line-height: 1.55; font-size: .81rem; font-weight: 400;
@@ -160,7 +160,7 @@ fieldset { display: grid; gap: 5px; margin: 0 0 13px; border: 0; padding: 0; }
 .decision:has(input:checked) { background: #edf2ff; border-color: #8fa6eb; }
 input[type="radio"] { accent-color: var(--blue); }
 .field { display: block; margin: 12px 0 6px; font-size: .83rem; font-weight: 650; }
-/* 新增：模型路径输入框与 GPU 张数输入框对齐。 */
+/* 模型路径输入框与 GPU 张数输入框对齐。 */
 textarea, select, input[type="number"], #create-model-path { width: 100%; padding: 8px 9px; border: 1px solid #bfcbd9; border-radius: 7px; color: var(--ink); background: white; font-size: .88rem; }
 textarea { resize: vertical; }
 .form-footer, .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }

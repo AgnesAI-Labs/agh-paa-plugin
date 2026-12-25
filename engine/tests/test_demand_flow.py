@@ -1,4 +1,4 @@
-"""新增：串联真实 S2 追踪分析、AI 补采交互和草稿校验。仅模拟模型与显卡。"""
+"""串联真实 S2 追踪分析、AI 补采交互和草稿校验。仅模拟模型与显卡。"""
 import json
 import shutil
 import subprocess

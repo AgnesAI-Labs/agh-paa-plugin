@@ -18,16 +18,16 @@ const policies = `    optimization: Literal['autonomous']
     executionConsent: Literal['yes'] | None = None
 `
 const edits = [
-  ['api/paa_s3.py', '53f52b54316200d08ff70e66181c51324d291c40696b2e1207139bdd962c946f', [
+  ['api/paa_s3.py', '4b4dbcb771ee7780bc65a1575ccf5ecd1d5d9e16f1098df0cc668a803360db8e', [
     ['代理依据用户授权：DeepSeek 复核当前 S3 证据。', '代理依据用户授权：AGH 后台模型复核当前 S3 证据。'],
   ]],
-  ['api/opencode_stage.py', 'afd3623540dd4ba83e84bd45f09d2fe7b4bd20ba1f0baca95619d34d626b8c60', [
+  ['api/opencode_stage.py', '6d6f586f557bb28b5ab5ce9ddf53a765c9496c11944b203b17b1145888c1f72d', [
     ['def run_review_cli(command):', '', 'def ask_reviewer('],
     ['        with tempfile.TemporaryDirectory()', `        from .agh_flow import review
         answer = json.loads(review(prompt, agent))
 `, '        reason = answer.get('],
   ]],
-  ['api/auto_drive.py', 'ceb6db7e91e40ba5f00f8112dc75aa3343620298f2a1d85af441aa14c8097996', [
+  ['api/auto_drive.py', 'b39ac48484d7558d4a4af6f6902a0e1142e50a22ad20ac908d690f2d4659c0e0', [
     ["print(json.dumps(dict(status='research')))", `print(json.dumps(dict(status='research', auto_capture=state.get('auto_capture'), capture_policy=state.get('capture_policy'), task_managed=bool(state.get('task_owner')))))`],
     ['    from .development import develop, enabled\n    from .opencode_stage', `    from .agh_flow import dispatch
     result = paa._run_paa(CANDIDATE_POLICY, [os.environ['PAA_RUNS_ROOT'], run_id], '核对候选来源失败')
@@ -40,10 +40,10 @@ const edits = [
     ['    cli = env.get("PAA_OPENCODE_BIN")', `    env.update(PYTHONIOENCODING='utf-8', PAA_MANAGED_DRIVE='1')
 `, '    return env'],
   ]],
-  ['api/s3_auto.py', '5f9dd916a45ae68117eb3f3d6d56900244862daa223931317f8bccc8ac31a6e7', [
+  ['api/s3_auto.py', '1e1836fcb73a2c56c6b5874dd5f9a28cf903b14cfa4c6400c615a2b59396970c', [
     ['from .dev_probe import check_or_repair', 'from .agh_remote import check_or_repair'],
   ]],
-  ['api/paa_s67.py', '48e73dd19735a276fff6f18e1797a8718efb4ef11192712885665d856ba3218d', [
+  ['api/paa_s67.py', 'efbce9c1eaa77aa203ce2909996a3d544328d54ad85226afbd1ce300ce3daca4', [
     // Keep these checks out of S67_COMMON: historical checkpoints pin S6_WORKER.
     ['S67_PROGRESS = S67_COMMON + DEV_DELIVERY + r"""', `_S6_START_CHECKS = r"""
 def s6_job_exists(run):
@@ -122,12 +122,12 @@ import fcntl`],
                 work.rename(run/('.s6-start-failed-' + uuid.uuid4().hex))
             work.mkdir(parents=True)`],
   ]],
-  ['api/paa.py', 'dc0977b33cbeb86de2c37db04fddf2e4793cb270027a755e03e6ea4afd7fa46e', [
+  ['api/paa.py', '7761a219d6c4fb577870e07a11ee270afb24379d0796922c6fb8ad3e25f21b61', [
     ['class PAARunCreate(CaptureRequest):', `from . import agh_runs
 
 class PAARunCreate(CaptureRequest):
 ${policies}`],
-    ['    selected = {**SUPPORTED_TASK_PROFILE, **request.model_dump()}  # 修改：传递用户实际提交的卡数。', `    try:
+    ['    selected = {**SUPPORTED_TASK_PROFILE, **request.model_dump()}  # 传递用户实际提交的卡数。', `    try:
         agh_runs.check_policy(request)
     except agh_runs.StageReviewError as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -137,7 +137,7 @@ ${policies}`],
     ['    retry = LOG_ROOT / result["run_id"] / "launch-failed"', `    if not result['created']:
         agh_runs.check_retry(result['run_id'], request)
     retry = LOG_ROOT / result["run_id"] / "launch-failed"`],
-    ['    from .auto_drive import LOG_ROOT, driver_env, start_driver  # 新增：提交前核对自动复核配置。', '    from .auto_drive import LOG_ROOT, driver_env'],
+    ['    from .auto_drive import LOG_ROOT, driver_env, start_driver  # 提交前核对自动复核配置。', '    from .auto_drive import LOG_ROOT, driver_env'],
     ['            await asyncio.to_thread(start_driver, result["run_id"], env)', `            if result['created']:
                 agh_runs.create(result['run_id'], request, result)
             await asyncio.to_thread(agh_runs.launch, result["run_id"], env)`],
@@ -167,7 +167,7 @@ ${policies}`],
             if API_CREATED_RUN_ID.fullmatch(rid) and row.get("managed") and row.get("next_stage") == "S3" and agh_runs.read(rid):
                 row["control"] = "pause" if is_active("paa:" + rid) else "resume"`],
   ]],
-  ['tools/drive_run.py', 'dccce1eb884c39244ddf02f61059997534e0131d56b372ac6b1040afedb83504', [
+  ['tools/drive_run.py', 'defe0def6cd086fab9492aa484999db960ca06767bc1fda5feb857f009b4e0c1', [
     ['review_stage, run_review_cli', 'review_stage'],
     ['from api.s3_auto import auto_review_s3', 'from api.s3_auto import auto_review_s3\nfrom api import agh_flow'],
     ['        result = run_review_cli([', `        if agh_flow.call('review', prompt) != 'PASS':
@@ -181,10 +181,10 @@ ${policies}`],
     ['                    if os.getenv("PAA_MANAGED_DRIVE") == "1" or snapshot.get("candidate_policy") == "research_only":', `                    log(agh_flow.review_candidate(run_id, auto_review_s3, os.environ["PAA_AGH_PORT"]))
 `, '                except StageReviewError as refusal:'],
     ['sys.exit(main() if acquired else 0)', 'sys.exit(agh_flow.drive(main) if acquired else 0)'],
-    ['        if action:\n            # 新增：复核并登记', `        if time.time() >= deadline:
+    ['        if action:\n            # 复核并登记', `        if time.time() >= deadline:
             return 2
         if action:
-            # 新增：复核并登记`],
+            # 复核并登记`],
     ['        step = step_plan[0]', `        if time.time() >= deadline:
             return 2
         step = step_plan[0]`],

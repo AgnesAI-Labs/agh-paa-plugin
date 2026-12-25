@@ -12,9 +12,9 @@
                                                          start a candidate after S3 (S4..S7 loop); --derived-from
                                                          names the earlier candidate it continues (same direction);
                                                          --combine makes it the combination of earlier candidates;
-                                                         --gate-profile fixes its primary targets (GATES 2026-11-26);
+                                                         --gate-profile fixes its primary targets;
                                                          a knowledge entry is ported as an ordinary S3 candidate
-                                                         (GATES 2026-11-27: kb_refs use "移植代码", S4 port record)
+                                                         (kb_refs use "移植代码", S4 port record)
   rebase --run R [--candidate ID]                        add ONE tested candidate; redo S1..S3
   declare-domain --run R --candidate C --m 2-8 [--n ...] [--k ...] --reason TEXT
                                                          dispatch candidates: declare the shape domain BEFORE
@@ -39,9 +39,9 @@ verified=true and sources (run-relative file paths). S6 requires long_context_pr
 probe results are report-only, never a determinism or quality gate. Referenced files are hashed.
 S0/S4 facts and S3/S7 prose remain human-reviewed; this manager checks their presence, not truth.
 S4 also requires (unless S4.json waivers.<gate> gives a reason): micro_file with a passing reference
-gate (L1), launch_confirmation_file bound to launch-sha (L2), and a passing hit_share_file (L2).
+gate, launch_confirmation_file bound to launch-sha, and a passing hit_share_file.
 dispatch candidates also need the shape domain declared before micro.py measured it, with micro rows
-covering exactly the declared M (B3 D6, waivers.domain); done S4 then writes S4-domain-report.json (no gate).
+covering exactly the declared M (D6, waivers.domain); done S4 then writes S4-domain-report.json (no gate).
 S3 requires kb-lookup.json from `kb.py lookup`; S4 requires kb_refs (knowledge entries consulted, may be []).
 S3 also requires closed.json from `kb.py closed --kernels S2/kernels.csv --site <run>/site.json`: every listed
 closed direction answered avoided + reason or reopened + reason + candidates (soft: reopening is allowed).
@@ -49,13 +49,13 @@ S3 also requires methods.json from `kb.py methods --stage S3 --site <run>/site.j
 method answered (executed + result, or skipped + reason); methods are listed for reference, never forced.
 kb-draft writes a knowledge-package draft to kb/pending/ only on request: after S7, for a candidate whose S5
 verdict is pass, with the user's confirmation quoted (bin/kb_draft.py). done never writes one.
-Runs created after the B3 holdout split (state.holdout) count S6 uses of the holdout set per direction: a
+Runs created after the holdout split (state.holdout) count S6 uses of the holdout set per direction: a
 candidate and every candidate --derived-from it share one count. The 3rd use of a direction is refused
 unless --holdout-confirm quotes the user's approval; done S6 writes cand/C/S6/holdout-usage.json and S7's
 report.md must state "封存集已被同一方向使用 N 次". Runs created before the split are not counted.
 Those runs also freeze a development / holdout split of the quality set at S0 (quality_split in freeze.json):
 S1 quality A/A and S6 must cover exactly the holdout questions; drive.py dev-quality uses the development ones.
-B3 D5 combinations (those runs only): `cand --combine A,B` checks each component (current baseline, S7 done, S4 without
+Combinations (those runs only): `cand --combine A,B` checks each component (current baseline, S7 done, S4 without
 reference/switch-off waivers, every S5 non-inferiority row passed, S6 not failed; no nesting) and writes components.json.
 Its S4 (development_type combination) reuses the components' micro_file on the same baseline (fresh ones in
 component_micro_files otherwise), and needs switch_off_file from bin/combo_off.py plus a per-component hit_share_file.
@@ -194,7 +194,7 @@ def validate_aa(run,data,G,files):
  return quality
 
 def validate_stress_s1(run,data,site):
- """GATES revision 2026-11-26: S1 of a site with a stress phase reports the noise and N for gate_profile memory candidates."""
+ """S1 of a site with a stress phase reports the noise and N for gate_profile memory candidates."""
  if not stress_config(site):return
  import analyze_perf
  expected=analyze_perf.memory_noise(data.get('log_sd',{}),stress_gates(site['gates'],load(Path(run)/'S0/freeze.json')))
@@ -205,7 +205,7 @@ def json_eq(a,b):
  return json.loads(json.dumps(a))==json.loads(json.dumps(b))
 
 def validate_stress_s0(run,frozen,site):
- """GATES revision 2026-11-26: with a stress phase, S0 needs the baseline calibration and its k frozen in freeze.json."""
+ """with a stress phase, S0 needs the baseline calibration and its k frozen in freeze.json."""
  cfg=stress_config(site)
  if not cfg:return []
  name='S0/stress-calibration.json';path=Path(run)/name
@@ -229,7 +229,7 @@ def validate_s1_review(run):
 
 
 def prediction_record(run,c,analysis,G):
- """TODO L17 N4 / L5: put the three predictions of one candidate side by side with what S5 measured:
+ """Compare the three predictions of one candidate with what S5 measured:
  micro-benchmark speedup (S4 micro_file) -> end-to-end gain bound (S4 hit_share_file) -> S5 primary change.
  Missing or waived inputs become null with a note; this never blocks done. Change is in %, negative = faster."""
  run=Path(run);notes=[]
@@ -254,7 +254,7 @@ def prediction_record(run,c,analysis,G):
   bound=dict(op_time_share=hits.get('op_time_share') if hits else None,op_speedup=hits.get('op_speedup') if hits else None,
              hit_share=hits.get('hit_share') if hits else None,gain_bound_pct=None if bound is None else 100*bound,source=s4.get('hit_share_file')),
   measured=measured,realized_over_bound=realized,notes=notes,
-  use='S7 report three-level table (L5) and calibration of S3 rule 3 budgets (N4); not a gate')
+  use='S7 report three-level table and calibration of S3 rule 3 budgets; not a gate')
 
 def validate_perf(run,data,G,files,expected_n):
  results=data.get('results',{})
@@ -298,7 +298,7 @@ def validate_perf(run,data,G,files,expected_n):
 def pct(x,signed=True):return '—' if not isinstance(x,(int,float)) or isinstance(x,bool) else (f'{x:+.2f}' if signed else f'{x:.2f}')
 
 def combination_record(run,st,c,analysis,G):
- """B3 D5 report input: each component's own S5 estimate, their sum (the expectation if gains simply add), and the
+ """report input: each component's own S5 estimate, their sum (the expectation if gains simply add), and the
  combination as measured, per primary metric. Change in %, negative = faster. Not a gate; S7 must reproduce the table."""
  run=Path(run);parts=combination_of(st,c);rows=[]
  own={p:(document(run/f'cand/{p}/S5/analysis.json').get('results') or {}) for p in parts}
@@ -344,7 +344,7 @@ def validate_kb_lookup(run):
    die(f'S3 kb-lookup {name}: write a conclusion for its {len(hits)} knowledge hit(s)')
   for h in hits:
    if not isinstance(h,dict) or h.get('id') not in known:die(f'S3 kb-lookup {name}: unknown knowledge entry {h!r:.80}')
- # GATES revision 2026-11-27: memory / kv_pool entries are reviewed whether or not their kernels are hot
+ # memory / kv_pool entries are reviewed whether or not their kernels are hot
  mem=doc.get('memory_entries')
  if not isinstance(mem,list):die('S3 kb-lookup lacks memory_entries; regenerate it with the current kb.py lookup')
  want={e['id'] for _,_,e in kbmod.load_entries(kbmod.default_kb()) if kbmod.MEMORY_TAGS & set(e.get('tags') or [])}
@@ -417,7 +417,7 @@ def validate_kb_refs(data):
   if r.get('id') not in known:die(f"S4 kb_refs: unknown knowledge entry {r.get('id')}")
 
 def validate_domain(run,st,c,data,files):
- """B3 D6: a dispatch candidate's micro.py rows cover exactly the shape domain declared before measuring."""
+ """a dispatch candidate's micro.py rows cover exactly the shape domain declared before measuring."""
  rec=st['cands'][c].get('domain');name=domain_file(c)
  if not rec or not (Path(run)/name).exists():
   die(f'dispatch S4 needs the shape domain declared first: run.py declare-domain --run R --candidate {c} --m ... --reason ...; '
@@ -462,7 +462,7 @@ def harmonic(pairs):
  return sum(w for w,_ in pairs)/sum(w/x for w,x in pairs) if pairs else None
 
 def domain_report(run,c,domain,micro,data):
- """B3 D6 report (no gate): speedup at each declared M, and the aggregate weighted by S4 hit counts."""
+ """report (no gate): speedup at each declared M, and the aggregate weighted by S4 hit counts."""
  hits={};outside=0;note=None;name=data.get('hit_share_file')
  if isinstance(name,str) and (Path(run)/name).exists():
   for r in document(Path(run)/name).get('rows') or []:
@@ -489,7 +489,7 @@ def domain_report(run,c,domain,micro,data):
              note=note)
 
 def validate_s4(run,data,site,files,st=None,c=None):
- """TODO L1/L2 S4 gates. Each needs its evidence file; a user waiver must name the reason."""
+ """S4 validation gates. Each needs its evidence file; a user waiver must name the reason."""
  validate_kb_refs(data)
  G=site['gates'];waivers=data.get('waivers',{})
  if not isinstance(waivers,dict):die('S4 waivers must be an object {gate: reason}')
@@ -498,7 +498,7 @@ def validate_s4(run,data,site,files,st=None,c=None):
   if reason is None:return False
   if not isinstance(reason,str) or not reason.strip():die(f'S4 waiver for {gate} needs a reason')
   return True
- # L1: reference-error gate from micro.py
+ # reference-error gate from micro.py
  if not waived('reference'):
   name=data.get('micro_file')
   if not isinstance(name,str):die('S4 needs micro_file (micro.py output with the reference gate), or waivers.reference')
@@ -510,14 +510,14 @@ def validate_s4(run,data,site,files,st=None,c=None):
    reference(run,data['discrete_check_file'],files)
   elif ref.get('passed') is not True:die(f"S4 reference gate failed at M={ref.get('failed_m')}")
   elif ref.get('err_ratio')!=G['ref_err_ratio']:die(f"micro.py --ref-err-ratio {ref.get('err_ratio')} differs from gates.ref_err_ratio {G['ref_err_ratio']}")
- # L17 point 5: with its switch off the candidate code path must reproduce the original bit for bit
+ # With its switch off the candidate code path must reproduce the original bit for bit
  if not waived('switch_off'):
   name=data.get('micro_file')
   if not isinstance(name,str):die('S4 needs micro_file with the switch-off check, or waivers.switch_off')
   off=document(reference(run,name,files)).get('switch_off')
   if not isinstance(off,dict):die('S4 micro_file lacks switch_off; implement candidate_off in micro.py and rerun')
   if off.get('passed') is not True:die(f"S4 switch-off check failed at M={off.get('failed_m')}: with the switch off the candidate path is not bit-exact with the original")
- # L2: launch command freshness, then two-way hit share
+ # launch command freshness, then two-way hit share
  if not waived('launch_confirmation'):
   name=data.get('launch_confirmation_file')
   if not isinstance(name,str):die('S4 needs launch_confirmation_file (the confirmation drive.py smoke --candidate used), or waivers.launch_confirmation')
@@ -530,11 +530,11 @@ def validate_s4(run,data,site,files,st=None,c=None):
   if hits.get('passed') is not True:die('S4 hit share gate failed: '+'; '.join(hits.get('failures',[])))
   share=number(hits.get('hit_share'),'hit_share');bound=number(hits.get('gain_bound'),'gain_bound')
   if share<G['hit_share_min'] or bound<G['hit_gain_bound_min']:die('S4 hit share below site gates')
- # B3 D6: dispatch candidates are scored over a shape domain declared before measuring
+ # dispatch candidates are scored over a shape domain declared before measuring
  if data.get('development_type')=='dispatch' and not waived('domain'):return validate_domain(run,st,c,data,files)
 
 def validate_combination_s4(run,st,c,data,site,files):
- """B3 D5 S4 of a combination: components' micro-benchmarks are reused on the same baseline and must be redone after a
+ """S4 of a combination: components' micro-benchmarks are reused on the same baseline and must be redone after a
  baseline change; the combination redoes the smoke, each component's hit share (each passes the S4 gates) and the
  whole switch-off check (combo_off.py: every switch off, all patches loaded, bit-exact with the original)."""
  run=Path(run);G=site['gates'];cand=st['cands'][c];parts=combination_of(st,c)
@@ -607,7 +607,7 @@ def validate_combination_s4(run,st,c,data,site,files):
   if hits.get('passed') is not True:die('S4 combination hit share failed: '+'; '.join(hits.get('failures',[])))
 
 def validate_split(s):
- """B3 D1: runs with the holdout split freeze disjoint development and holdout question lists covering the quality set."""
+ """runs with the holdout split freeze disjoint development and holdout question lists covering the quality set."""
  lists=isinstance(s,dict) and all(isinstance(s.get(k),list) and all(type(i) is int and i>=0 for i in s[k]) for k in ('dev','holdout'))
  if not lists or not isinstance(s.get('rule'),str) or not s['rule'].strip() or type(s.get('seed')) is not int:
   die('S0 freeze.json needs quality_split with rule, seed, dev and holdout question lists (drive.py freeze)')
@@ -616,7 +616,7 @@ def validate_split(s):
   die('S0 quality_split lists must be disjoint, cover every question once and match dev_size/holdout_size')
 
 def holdout_questions(run,st,data,stage):
- """B3: on runs with the holdout split, S1 quality A/A and the S6 gate use exactly the frozen holdout questions."""
+ """on runs with the holdout split, S1 quality A/A and the S6 gate use exactly the frozen holdout questions."""
  if not st.get('holdout'):return
  n=load(Path(run)/'S0/freeze.json')['quality_split']['holdout_size']
  if data.get('questions')!=n:die(f'{stage} quality must cover exactly the {n} frozen holdout questions, got {data.get("questions")}')
@@ -661,7 +661,7 @@ def s3_package_sha(run,entry):
  return None
 
 def validate_port(run,st,c,data,files):
- """GATES revision 2026-11-27 item 4: a candidate whose kb_refs say it ports a knowledge entry's code ("移植代码") records
+ """a candidate whose kb_refs say it ports a knowledge entry's code ("移植代码") records
  how it was ported; the entry was reviewed at S3 and its package is unchanged since S3/kb-lookup.json."""
  refs=[r.get('id') for r in data.get('kb_refs') or [] if isinstance(r,dict) and PORT_USE in str(r.get('use',''))]
  if not refs:
@@ -694,10 +694,10 @@ def validate_port(run,st,c,data,files):
  files.append('S3/kb-lookup.json')
 
 def validate_candidate_extras(run,st,c,data,site):
- """At done S4: port record (GATES 2026-11-27), appended server args and gate_profile memory evidence (2026-11-26)."""
+ """At done S4: port record, appended server args and gate_profile memory evidence."""
  files=[];run=Path(run)
  validate_port(run,st,c,data,files)
- # 修改：独立候选源码必须与启动时一致，并纳入 S4 的正式证据哈希。
+ # 独立候选源码必须与启动时一致，并纳入 S4 的正式证据哈希。
  source_record=run/f'cand/{c}/sglang-source.json'
  if source_record.is_file():
   selected=document(source_record);source=selected.get('sglang')
@@ -759,7 +759,7 @@ def cmd_new(a):
   profile=dict(source=a.profile) if a.profile else None,
   stages={},cands={},current_cand=None,baseline=[],baseline_revision=0,baseline_provenance=[],history=[],
   holdout=dict(version=1,approved='2026-11-19'))
- if hit:st['gpu_approval']=dict(gpus=','.join(hit),user_response=a.gpu_approval,at=now())  # B3 development/holdout split; runs created before it lack this key
+ if hit:st['gpu_approval']=dict(gpus=','.join(hit),user_response=a.gpu_approval,at=now())  # development/holdout split; runs created before it lack this key
  write(run,st);print(run)
 
 def cmd_launch_confirm(a):
@@ -770,7 +770,7 @@ def cmd_launch_confirm(a):
  try:conf['sglang_source']=sglang_source_state(site)
  except ValueError as e:conf['sglang_source']=dict(error=str(e))  # recorded; drive.py refuses to launch on an unreadable tree
  c=st.get('current_cand')
- if c and (run/f'cand/{c}/{SERVER_ARGS_FILE}').is_file():   # candidate arm appends these (GATES revision 2026-11-26)
+ if c and (run/f'cand/{c}/{SERVER_ARGS_FILE}').is_file():   # candidate arm appends these
   conf['candidate_server_args']=dict(candidate=c,add=candidate_server_args(run/f'cand/{c}',site['server']['args']))
   print(f"candidate {c} arm appends: {' '.join(conf['candidate_server_args']['add'])}")
  out=run/'launch-confirmation.json';save(out,conf)
@@ -808,12 +808,12 @@ def cmd_status(a):
    print('    stale: evaluated on a different baseline; retest under a new candidate id')
  s,c=next_stage(st)
  if s is None:print(f'next      {c}');return
- print(f"next      {s}"+(f' (cand {c})' if c else '')+'  — see docs/STAGES.md')
+ print(f"next      {s}"+(f' (cand {c})' if c else ''))
  for f in required(s,c):print(f"  needs   {f}  {'(exists)' if (run/f).exists() else '(missing)'}")
  if s=='S1':print('  review  wait for user acceptance of baseline performance; record S1/review.json before done')
  if s=='S4':print('  gates   micro_file (reference gate), launch_confirmation_file (consumed by smoke), hit_share_file; dispatch: declare-domain before micro.py; see STAGES S4')
  print('  launch  before every drive.py stage that starts a server: ask the user which SGLang + launch command (default or custom), then run.py launch-confirm')
- if s=='S0':print('  review  search suitable benchmarks and wait for user selection before freezing; see docs/STAGES.md')
+ if s=='S0':print('  review  search suitable benchmarks and wait for user selection before freezing')
  v=' --verdict pass|fail' if s in VERDICT_STAGES else ''
  print(f"  then    python3 bin/run.py done --run {a.run} --stage {s}{v}")
 
@@ -881,7 +881,7 @@ def cmd_done(a):
   contract=run/f'cand/{c}/S5/ab-frozen.json';contract=load(contract) if contract.is_file() else {}
   G5=effective_gates(run,load(st['site'])['gates'],contract)   # GATES revisions recorded by this S5's contract only
   for name in sorted(contract.get('gates_revisions') or {}):files.append(f'freeze/{name}')
-  import analyze_perf   # GATES revision 2026-11-26: the candidate's declared gate_profile picks the primary targets
+  import analyze_perf   # the candidate's declared gate_profile picks the primary targets
   profile=st['cands'][c].get('gate_profile','kernel')
   if contract and contract.get('gate_profile','kernel')!=profile:die('S5 contract was written for another gate_profile')
   G5=analyze_perf.gate_profile(stress_gates(G5,load(run/'S0/freeze.json')),profile)
@@ -942,7 +942,7 @@ def cmd_kb_draft(a):
  write(a.run,st);print(msg)
 
 def cmd_declare_domain(a):
- """B3 D6: a dispatch candidate fixes the shapes it will be scored on before measuring them."""
+ """a dispatch candidate fixes the shapes it will be scored on before measuring them."""
  st=read(a.run);run=Path(a.run)
  check_integrity(run,st)
  c=st.get('current_cand')
@@ -963,7 +963,7 @@ def current_evaluation(st,candidate):
  return (candidate.get('evaluated_baseline')==st['baseline'] and
          candidate.get('evaluated_revision')==st.get('baseline_revision',0))
 
-HOLDOUT_LIMIT=2  # S6 uses of the holdout set per direction before the user must approve (B3 D2)
+HOLDOUT_LIMIT=2  # S6 uses of the holdout set per direction before the user must approve (D2)
 HOLDOUT_RUN_LIMIT=10  # beyond this many S6 uses in a run, freeze a new holdout set in a new run
 
 def lineage(st,c):return st['cands'][c].get('lineage',c)
@@ -975,7 +975,7 @@ def holdout_usage(st,c):
 def usage_sentence(n):return f'封存集已被同一方向使用 {n} 次'
 
 def combination_of(st,c):
- """Component ids of a combination candidate (B3 D5), or None for an ordinary candidate."""
+ """Component ids of a combination candidate (D5), or None for an ordinary candidate."""
  return (st['cands'].get(c) or {}).get('components')
 
 def ni_rows_pass(analysis):
@@ -989,7 +989,7 @@ def ni_rows_pass(analysis):
  return (False,f'S5 non-inferiority not passed: {bad}') if bad else (True,None)
 
 def combination_eligibility(run,st,ids):
- """B3 D5 (user 2026-11-19, details 2026-11-20): who may join a combination. Each component passed S4 on the current
+ """Eligibility for a combined candidate. Each component passed S4 on the current
  baseline without waiving the reference or switch-off check, passed every S5 non-inferiority row (primary target may be
  证据不足 or <1%), and did not fail S6. Combinations never nest."""
  run=Path(run);rows=[]
@@ -1019,7 +1019,7 @@ def cmd_cand(a):
  check_integrity(a.run,st)
  if any(s not in st['stages'] for s in GLOBAL):die('candidates are chosen after S3')
  profile=a.gate_profile or 'kernel'
- if profile=='memory':   # GATES revision 2026-11-26 item 2
+ if profile=='memory':
   if not (a.gate_reason or '').strip():die('--gate-profile memory needs --gate-reason: why it saves memory (expected KV pool tokens change)')
   if not stress_config(load(st['site'])):die('--gate-profile memory needs a site with a stress phase (gates.stress)')
   fz=load(Path(a.run)/'S0/freeze.json').get('stress') or {}
@@ -1029,11 +1029,11 @@ def cmd_cand(a):
  if not re.fullmatch(r'[A-Za-z0-9_]+',a.id):die('id: letters, digits, _ only (it becomes CAND_<ID>)')
  if a.id in st['cands']:die(f'candidate {a.id} already used in this run')
  if a.derived_from:
-  if not st.get('holdout'):die('--derived-from applies only to runs created with the B3 holdout split')
+  if not st.get('holdout'):die('--derived-from applies only to runs created with the holdout split')
   if a.derived_from not in st['cands']:die(f'--derived-from {a.derived_from}: no such candidate in this run')
  rows=None
  if a.combine is not None:
-  if not st.get('holdout'):die('--combine applies only to runs created with the B3 holdout split')
+  if not st.get('holdout'):die('--combine applies only to runs created with the holdout split')
   rows=combination_eligibility(a.run,st,[x.strip() for x in a.combine.split(',') if x.strip()])
  directory=Path(a.run)/'cand'/a.id
  if not directory.resolve().is_relative_to(Path(a.run).resolve()):die('candidate directory outside run')
@@ -1086,7 +1086,7 @@ def cmd_rebase(a):
  st.setdefault('baseline_provenance',[]).append(dict(candidate=selected,evaluated_baseline=list(st['baseline']),
                                                     evaluated_revision=revision,history=archive))
  parts=combination_of(st,selected)
- if parts:  # B3 D5: merged as one unit; drive.py loads it as its components
+ if parts:  # merged as one unit; drive.py loads it as its components
   st['baseline_provenance'][-1].update(components=list(parts),record=f"{selected} = {' + '.join(parts)}",
                                        components_sha256=st['cands'][selected]['components_sha256'])
   entry['components']=list(parts)
@@ -1107,8 +1107,8 @@ def main():
  x.add_argument('--holdout-confirm',help="S6 beyond the 2nd holdout use of a direction: the user's approval, quoted")
  x=sub.add_parser('cand');x.add_argument('--run',required=True);x.add_argument('--id',required=True)
  x.add_argument('--derived-from',help='earlier candidate of this run that this one continues (shares its holdout count)')
- x.add_argument('--combine',help='B3 D5: make this candidate the combination of earlier candidates A,B[,...] (no patch.py of its own)')
- x.add_argument('--gate-profile',choices=['kernel','memory'],help='GATES 2026-11-26: kernel (default) or memory; fixed for the candidate')
+ x.add_argument('--combine',help='make this candidate the combination of earlier candidates A,B[,...] (no patch.py of its own)')
+ x.add_argument('--gate-profile',choices=['kernel','memory'],help='kernel (default) or memory; fixed for the candidate')
  x.add_argument('--gate-reason',help='--gate-profile memory: why it reduces memory (e.g. expected KV pool tokens change)')
  x=sub.add_parser('launch-sha');x.add_argument('--run',required=True)
  x=sub.add_parser('launch-confirm');x.add_argument('--run',required=True);x.add_argument('--choice',required=True,choices=['default','custom'])

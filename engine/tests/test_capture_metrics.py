@@ -1,4 +1,4 @@
-"""新增：用小型追踪库核对每行补采统计，不启动模型或显卡。"""
+"""用小型追踪库核对每行补采统计，不启动模型或显卡。"""
 from contextlib import closing
 import csv
 import json

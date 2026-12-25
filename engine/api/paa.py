@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-import base64  # 新增：跨主机传递已核验的运行时补丁 ZIP。
+import base64  # 跨主机传递已核验的运行时补丁 ZIP。
 import hashlib
 import json
 import os
@@ -18,12 +18,12 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .schemas import CaptureRequest  # 新增：与任务入口共用补采授权校验。
+from .schemas import CaptureRequest  # 与任务入口共用补采授权校验。
 from .paa_delete import DELETE_RUN
-from .run_control import GUARD, OBSERVE, CONTROL  # 新增：全阶段任务控制
+from .run_control import GUARD, OBSERVE, CONTROL  # 全阶段任务控制
 from .paa_s0 import S0_WORKER, START_S0
-from .model_check import MODEL_CHECK, MODEL_REFERENCE  # 新增：接口与主机共用路径规则。
-from .gpu_reservations import GPU_RESERVATIONS  # 新增：提交和查询共用启动预留。
+from .model_check import MODEL_CHECK, MODEL_REFERENCE  # 接口与主机共用路径规则。
+from .gpu_reservations import GPU_RESERVATIONS  # 提交和查询共用启动预留。
 from .paa_s1 import S1_HOST, S1_WORKER
 from .paa_s2 import S2_WORKER, START_S2
 from .paa_s3 import S3_HOST, S3_PROGRESS
@@ -65,7 +65,7 @@ def s0_progress(run, read, completed):
                 worker_step=worker['step'] if worker else None)
 
 
-# 修改：S1、S5、S6 共用本轮启动记录计时，重跑时使用新记录。
+# S1、S5、S6 共用本轮启动记录计时，重跑时使用新记录。
 def round_timing(directory, number):
     import os
     try:
@@ -169,7 +169,7 @@ def snapshot(run, report):
     s1 = s1_progress(run, read, 'S1' in completed) if next_stage == 'S1' or 'S1' in completed else None
     # S2 依据真实工作进程和采集证据报告进度。
     s2 = s2_progress(run, read, 'S2' in completed) if next_stage == 'S2' or 'S2' in completed else None
-    # 修改：S3 进度按本轮记录的研究策略展示。
+    # S3 进度按本轮记录的研究策略展示。
     s3 = s3_progress(run, 'S3' in completed, state) if next_stage == 'S3' or 'S3' in completed else None
     s4 = s4_progress(run, read, site, state) if 'S3' in completed else None
     if next_stage == 'S0':
@@ -197,7 +197,7 @@ def snapshot(run, report):
             # API 发起的 S5 额外跟踪追踪材料和人工核对。
             s5 = s5_api_progress(run, read, s5_progress(run, read, site, candidate_id), candidate_id)
             status, action = s5['status'], s5['required_action']
-            # 新增：只给正在对比的原版或补丁版计时，排队和机制核对不计时。
+            # 只给正在对比的原版或补丁版计时，排队和机制核对不计时。
             if status == 'running' and s5['worker_step'] == 'ab' and s5['current_session']:
                 directory = run / 'cand' / candidate_id / 'S5' / s5['current_session']
                 s5.update(round_timing(directory, s5['completed_sessions'] + 1))
@@ -219,11 +219,11 @@ def snapshot(run, report):
         'required_action': action,
         'candidate': candidate_id,
         'candidate_result': result,
-        # 新增：从任务记录读取创建时的策略和授权，历史任务不补授权。
+        # 从任务记录读取创建时的策略和授权，历史任务不补授权。
         'candidate_policy': state.get('candidate_policy'),
         'auto_capture': state.get('auto_capture') is True,
         **({'capture_policy': state['capture_policy']} if 'capture_policy' in state else {}),
-        'task_managed': bool(state.get('task_owner')),  # 新增：只显示所属入口，不公开内部编号。
+        'task_managed': bool(state.get('task_owner')),  # 只返回任务所属入口，不返回所有者标识。
         'updated_at': state.get('updated'),
         's0': s0,
         's1': s1,
@@ -238,8 +238,8 @@ def snapshot(run, report):
     delivery = s7_delivery(candidate_stages)
     if delivery is not None:
         # 只使用本轮 S4 登记且未被改写的源码记录，路径不参与补丁匹配。
-        # 修改：交付按候选编号、S4 证据、基础版本和真实补丁指纹隔离。
-        # 新增：开发候选仅使用当前实验的独立运行时包。列表和报告不传输包内容。
+        # 交付按候选编号、S4 证据、基础版本和真实补丁指纹隔离。
+        # 开发候选仅使用当前实验的独立运行时包。列表和报告不传输包内容。
         if candidate_id and candidate_id.startswith('DEV_'):
             delivery['kind'] = 'runtime_patch'
             if 'S7' in candidate_stages:
@@ -304,7 +304,7 @@ def snapshot(run, report):
                 if (run / path).is_file():
                     response['evidence'][key] = read(path)
         if s3 and s3['screening_ready']:
-            # 修改：报告只返回性能统计和公开参考。
+            # 报告只返回性能统计和公开参考。
             response['evidence']['s3_screening'] = public_screening(read('S3/api-screening/summary.json'))
         if s0 and s0['evidence']['smoke_recorded']:
             response['evidence']['s0_smoke'] = read('S0/smoke.json')
@@ -345,7 +345,6 @@ def snapshot(run, report):
 
 existing, managed, run_id, mode, limit = sys.argv[1:]
 root = Path(managed).resolve() if managed else None
-# 修改：只匹配标准任务编号，去掉旧实例的专用例外。
 managed_id = re.compile(r'\d{8}-api-[0-9a-f]{24}')
 
 
@@ -364,7 +363,7 @@ else:
     paths = []
     if existing:
         path = Path(existing)
-        # 修改：配置路径同样遵守软删除标记。
+        # 配置路径同样遵守软删除标记。
         if (path / '.api-deleted').exists():
             pass
         elif (path / 'state.json').is_file():
@@ -374,25 +373,25 @@ else:
     if root is not None and root.is_dir():
         recent = sorted(root.iterdir(), key=lambda path: path.name, reverse=True)
         paths.extend((path, bool(managed_id.fullmatch(path.name))) for path in recent if visible_managed(path))
-    # 修改：同一实际目录只保留一项；重复时保留可管理的记录。
+    # 同一实际目录只保留一项；重复时保留可管理的记录。
     unique_paths = {}
     for path, is_managed in paths:
         key = path.resolve()
         if key not in unique_paths or is_managed:
             unique_paths[key] = (path, is_managed)
-    # 修改：去重后再限制数量，避免重复项占用列表名额。
+    # 去重后再限制数量，避免重复项占用列表名额。
     paths = list(unique_paths.values())[:int(limit)]
 
-# 修改：单个损坏实验不会阻断其他实验；明确显示读取失败。
+# 单个损坏实验不会阻断其他实验；明确显示读取失败。
 results = []
 for path, is_managed in paths:
     try:
         item = dict(snapshot(path, mode == 'report'), managed=is_managed)
-        # 新增：手动暂停优先于原阶段显示，保留原始进度。
+        # 手动暂停优先于原阶段显示，保留原始进度。
         if is_managed:
             control_status(path,item)
         json.dumps(item, allow_nan=False)
-    # 修改：JSON 结构错误也只影响当前这一条实验。
+    # JSON 结构错误也只影响当前这一条实验。
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
         item = dict(run_id=path.name, source='paa', model='实验记录读取失败',
                     status='failed', next_stage=None, required_action=None,
@@ -411,16 +410,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-# 修改：接收请求并验证模板，不改动模板或冻结配置。
-# 修改：调度归属随创建命令单独传入，不能混入模型和显卡参数。
+# 接收请求并验证模板，不改动模板或冻结配置。
+# 调度归属随创建命令单独传入，不能混入模型和显卡参数。
 root_arg, driver_arg, template_arg, name, *owner_args, request_arg = sys.argv[1:]
 owner, = owner_args or [None]
 requested = json.loads(request_arg)
-# 新增：补采必须明确授权。策略由程序固定，不能通过请求切回预置补丁。
+# 补采必须明确授权。策略由程序固定，不能通过请求切回预置补丁。
 auto_capture = requested.pop('auto_capture', False)
 if type(auto_capture) is not bool:
     raise ValueError('auto_capture 必须是布尔值')
-# 新增：主机再次校验，新策略须单独提交，不把旧授权升级为多次补采。
+# 主机再次校验，新策略须单独提交，不把旧授权升级为多次补采。
 capture_policy = requested.pop('capture_policy', None)
 if capture_policy is not None and (capture_policy != 'on_demand' or auto_capture is not True):
     raise ValueError('按需补采需要同时提交 auto_capture=true 和 capture_policy=on_demand')
@@ -429,7 +428,7 @@ root = Path(root_arg).resolve()
 driver = Path(driver_arg).resolve(strict=True)
 template = Path(template_arg).resolve(strict=True)
 site = json.loads(template.read_text(encoding='utf-8'))
-# 修改：完整路径与原模型标识共用同一个提交入口。
+# 完整路径与原模型标识共用同一个提交入口。
 leaf = model_leaf(requested.get('model'))
 target = requested_directory(site, requested['model']) if 'path' in site['stack']['model'] else None
 if target is None and requested['model'].startswith('/'):
@@ -440,7 +439,7 @@ if (requested != dict(model=requested['model'], objective='tpot',
         or ('path' not in site['stack']['model'] and site['stack']['model']['name'] != leaf)
         or 'tpot_tokw' not in [metric for _, metric in site['gates']['primary']]):
     raise ValueError('Site does not match the requested model and objective')
-# 修改：接受正整数，实际数量交给 select_gpu 检查。
+# 接受正整数，实际数量交给 select_gpu 检查。
 if type(requested.get('gpu_num')) is not int or requested['gpu_num'] < 1:
     raise ValueError('GPU 卡数必须是大于 0 的整数')
 gpus = [value.strip() for value in str(site['gpus']).split(',') if value.strip()]
@@ -458,20 +457,20 @@ with (root / '.submit.lock').open('a') as lock:
         # 旧幂等键仍绑定原任务，重试不会恢复已删除的任务。
         if (existing / '.api-deleted').exists():
             sys.exit(4)
-        # 新增：同一幂等键不能把另一模型或卡数的任务返回给用户。
+        # 同一幂等键不能把另一模型或卡数的任务返回给用户。
         prior = json.loads((existing/'site.json').read_bytes())
-        # 新增：相同名称在不同目录下是不同模型，不能返回另一目录的旧任务。
+        # 相同名称在不同目录下是不同模型，不能返回另一目录的旧任务。
         previous = prior['stack']['model']
         if (previous['name'] != leaf or previous.get('path') != (str(target) if target else None)
                 or len(str(prior['gpus']).split(',')) != requested['gpu_num']):
             print(json.dumps(dict(preflight_error='该提交编号已用于不同的模型或卡数')))
             sys.exit(0)
-        # 新增：重复提交不允许改变授权，也不改写历史任务的候选策略。
+        # 重复提交不允许改变授权，也不改写历史任务的候选策略。
         recorded = json.loads((existing/'state.json').read_bytes())
         if recorded.get('candidate_policy') == 'research_only' and recorded.get('task_owner') != owner:
             print(json.dumps(dict(preflight_error='该提交编号已由另一任务入口使用')))
             sys.exit(0)
-        # 修改：同一个提交编号不可扩大或缩减原有授权。
+        # 同一个提交编号不可扩大或缩减原有授权。
         if (recorded.get('auto_capture', False) is not auto_capture
                 or recorded.get('capture_policy') != capture_policy):
             print(json.dumps(dict(preflight_error='该提交编号已用于不同的自动补采授权')))
@@ -481,11 +480,11 @@ with (root / '.submit.lock').open('a') as lock:
     else:
         # 只对真正的新建做检查；重复提交仍返回原实验。
         try:
-            # 修改：重新读取用户选定的模型，原模板和旧任务不变。
+            # 重新读取用户选定的模型，原模板和旧任务不变。
             if requested['model'].startswith('/') or leaf != site['stack']['model']['name']:
                 site = model_site(site,requested['model'],requested['gpu_num'])
             _, weight_bytes = require_model(site)
-            # 新增：同名预置模型的原模板可能没有指纹，单独保存，不能改写冻结模板。
+            # 同名预置模型的原模板可能没有指纹，单独保存，不能改写冻结模板。
             model = site['stack']['model']
             if 'path' in model:
                 directory = Path(model['path'])
@@ -493,13 +492,13 @@ with (root / '.submit.lock').open('a') as lock:
                 if model.get('config_sha256', info['config_sha256']) != info['config_sha256']:
                     raise ValueError('模型配置已变化')
                 validate_protocol(site,directory,info,requested['gpu_num'])
-            # 修改：在提交锁内按最新占用和权重大小重新选卡。
+            # 在提交锁内按最新占用和权重大小重新选卡。
             gpu = select_gpu(site, driver, requested['gpu_num'], weight_bytes, pending_gpus(root))
         except (ValueError,OSError,KeyError,TypeError,AttributeError) as error:
             print(json.dumps(dict(preflight_error=str(error))))
             sys.exit(0)
         # 持锁生成本次配置；模型启动参数和可见卡数保持一致。
-        # 修改：由服务端写入刚核对过的硬件信息。
+        # 由服务端写入刚核对过的硬件信息。
         configured = allocated_site(site, gpu['gpu_indices'], gpu['port'], gpu['gpu_profile'])
         config_dir = root / '.submitted-sites'
         config_dir.mkdir(exist_ok=True)
@@ -516,22 +515,22 @@ with (root / '.submit.lock').open('a') as lock:
         state_file = run / 'state.json'
         state = json.loads(state_file.read_bytes())
         state['site_source'] = str(template)  # S0 用原模板核对分卡差异。
-        # 新增：两个入口的新任务均自主开发，续跑沿用本轮授权和模型指纹。
+        # 两个入口的新任务均自主开发，续跑沿用本轮授权和模型指纹。
         state['candidate_policy'] = 'research_only'
         state['auto_capture'] = auto_capture
-        state.update(capture_fields)  # 新增：仅保存本次明确提交的补采策略。
+        state.update(capture_fields)  # 仅保存本次明确提交的补采策略。
         if owner:
             state['task_owner'] = owner
         if 'path' in model:
             state['model_config_sha256'] = info['config_sha256']
         state_file.write_text(json.dumps(state), encoding='utf-8')
-        # 新增：新任务测量前登记已批准的四项非劣门槛，不改参考模板和旧任务。
+        # 新任务测量前登记已批准的四项非劣门槛，不改参考模板和旧任务。
         if 'ni' in configured['gates']:
             from datetime import datetime, timezone
             metrics = ['ttft_p50', 'ttft_long_p50', 'itl_p99_med', 'ttft_p95']
             if sorted(row[0] for row in configured['gates']['ni']) != sorted(metrics):
                 raise ValueError('Unexpected non-inferiority metrics')
-            # 修改：创建时冻结八项共用的两个容错名额，旧任务保留原修订。
+            # 创建时冻结八项共用的两个容错名额，旧任务保留原修订。
             revision = dict(kind='gates_revision', title='八项中最多两项超过 2%，均不得超过 5%',
                             reason='按单侧 95% 上界判断，P1 和 P2 共用两个名额',
                             basis='新任务首次测量前登记，主目标和质量门槛沿用冻结配置',
@@ -541,7 +540,7 @@ with (root / '.submit.lock').open('a') as lock:
                             gates={'ni': [[metric, 0.02] for metric in metrics]})
             with (run/'freeze/gates-revision-ni-budget.json').open('x', encoding='utf-8') as output:
                 json.dump(revision, output, ensure_ascii=False, indent=2)
-        # 新增：持提交锁写入，下一单立即可见。重复提交原任务不延长预留。
+        # 持提交锁写入，下一单立即可见。重复提交原任务不延长预留。
         reserve_gpus(run, gpu['gpu_indices'], gpu['port'])
         print(json.dumps(dict(run_id=run.name, created=True,
                               candidate_policy=state['candidate_policy'], auto_capture=auto_capture, **capture_fields)))
@@ -549,20 +548,19 @@ with (root / '.submit.lock').open('a') as lock:
 
 
 API_CREATED_RUN_ID = re.compile(r"\d{8}-api-[0-9a-f]{24}")
-# 修改：只匹配标准任务编号，去掉旧实例的专用例外。
 MANAGED_RUN_ID = re.compile(r"\d{8}-api-[0-9a-f]{24}")
 
 
-# 修改：同时接受原模型标识和服务器上的完整目录。
+# 同时接受原模型标识和服务器上的完整目录。
 MODEL_ID = re.compile(MODEL_REFERENCE)
 
 
 class PAARunCreate(CaptureRequest):
     model_config = ConfigDict(extra="forbid")
 
-    model: str = Field(max_length=4095, pattern="^" + MODEL_ID.pattern + "$")  # 修改：允许服务器完整路径。
+    model: str = Field(max_length=4095, pattern="^" + MODEL_ID.pattern + "$")  # 允许服务器完整路径。
     objective: Literal["tpot"] = "tpot"
-    gpu_num: int = Field(default=1, ge=1, strict=True)  # 修改：用户手填正整数卡数。
+    gpu_num: int = Field(default=1, ge=1, strict=True)  # 用户手填正整数卡数。
 
 
 class PAAS0Start(BaseModel):
@@ -574,7 +572,7 @@ class PAAS0Start(BaseModel):
 
 
 def _run_paa(script: str, args: list[str], error_detail: str, *, timeout: int = 12):
-    # 新增：页面和自动推进器都在同一入口受暂停锁保护。
+    # 页面和自动推进器都在同一入口受暂停锁保护。
     if script not in (READ_SNAPSHOT, DELETE_RUN) and not script.endswith(CONTROL) and len(args) >= 3:
         for pos in (1, 2):
             if len(args) > pos and API_CREATED_RUN_ID.fullmatch(args[pos]) and args[pos-1] == os.getenv("PAA_RUNS_ROOT"):
@@ -611,7 +609,7 @@ DELIVERY_ROOT = Path(__file__).resolve().parents[1] / "delivery"
 
 
 def _patch_name(candidate):
-    # 新增：文件名从受限的候选标识生成，不接受下载路径。
+    # 文件名从受限的候选标识生成，不接受下载路径。
     if isinstance(candidate,str) and re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}",candidate):
         return candidate.lower().replace("_","-")
     return None
@@ -682,19 +680,19 @@ def _query_runs(run_dir: str, root: str, run_id: str, mode: str, limit: int) -> 
     rows = _run_paa(
         READ_SNAPSHOT, [run_dir, root, run_id, mode, str(limit)], "读取 PAA run 失败",
     )
-    # 新增：短阶段和复核期间也可以暂停；推进器意外退出后可单独接回。
+    # 短阶段和复核期间也可以暂停；推进器意外退出后可单独接回。
     for row in rows:
         _resolve_delivery(row)
         rid = row.get("run_id", "")
-        # 新增：任务接口自行处理取消与审批。控制台只可查看，不能另启推进器。
+        # 任务接口自行处理取消与审批。控制台只可查看，不能另启推进器。
         if row.get("task_managed"):
             row.pop("control", None)
             continue
-        # 修改：原先只跑到 S2 的任务没有 driver.log，允许由控制台接续，读取本身绝不派发。
+        # 原先只跑到 S2 的任务没有 driver.log，允许由控制台接续，读取本身绝不派发。
         development = (row.get("s3") or {}).get("development")
         if (API_CREATED_RUN_ID.fullmatch(rid) and row.get("managed") and row.get("next_stage") == "S3"
                 and row.get("required_action") == "review_s3_candidates"
-                # 修改：纯自主开发任务没有固定补丁匹配结果，初筛后同样允许接续。
+                # 纯自主开发任务没有固定补丁匹配结果，初筛后同样允许接续。
                 and (row.get("candidate_policy") == "research_only" or (row.get("s3") or {}).get("blocked") or development)
                 and row.get("status") == "needs_human" and enabled()):
             active = is_active("paa:" + rid) or is_active("dev:" + rid)
@@ -720,7 +718,7 @@ def _query_runs(run_dir: str, root: str, run_id: str, mode: str, limit: int) -> 
     return rows
 
 
-# 修改：sglang:baseline 表示沿用已配置的基线环境，不接受未接通的自定义镜像。
+# sglang:baseline 表示沿用已配置的基线环境，不接受未接通的自定义镜像。
 SUPPORTED_TASK_PROFILE = {
     "model": "Qwen/Qwen3.5-9B",
     "objective": "tpot",
@@ -736,19 +734,19 @@ def validate_task_request(request: dict | None = None) -> dict:
     }
     mismatches = [key for key, value in SUPPORTED_TASK_PROFILE.items()
                   if key not in ("model","gpu_num") and selected.get(key) != value]
-    # 修改：不再按模型名称过滤，创建时由服务器校验实际文件。
+    # 不再按模型名称过滤，创建时由服务器校验实际文件。
     if (not isinstance(selected["model"],str) or len(selected["model"]) > 4095
             or not MODEL_ID.fullmatch(selected["model"])):
         mismatches.append("model")
-    # 修改：取消固定卡数限制，保留正整数检查。
+    # 取消固定卡数限制，保留正整数检查。
     if type(selected.get("gpu_num")) is not int or selected["gpu_num"] < 1:
         mismatches.append("gpu_num")
-    # 新增：旧请求不携带此字段，不能把字符串或数字当成补采授权。
+    # 旧请求不携带此字段，不能把字符串或数字当成补采授权。
     if request is not None and "auto_capture" in request:
         if type(request["auto_capture"]) is not bool:
             raise HTTPException(422, "auto_capture 必须是布尔值")
         selected["auto_capture"] = request["auto_capture"]
-    # 新增：队列和内部调用也按相同规则校验，不给旧任务添加新字段。
+    # 队列和内部调用也按相同规则校验，不给旧任务添加新字段。
     if request is not None and request.get("capture_policy") is not None:
         if request["capture_policy"] != "on_demand" or selected.get("auto_capture") is not True:
             raise HTTPException(422, "按需补采需要同时提交 auto_capture=true 和 capture_policy=on_demand")
@@ -764,9 +762,9 @@ def validate_task_request(request: dict | None = None) -> dict:
 
 
 def _create_run(idempotency_key: str | None, *, request: dict | None = None) -> dict:
-    # 修改：直接调用创建函数时也必须检查参数。
+    # 直接调用创建函数时也必须检查参数。
     selected = validate_task_request(request)
-    # 新增：内部调用携带的任务标记不会从控制台表单转发。
+    # 内部调用携带的任务标记不会从控制台表单转发。
     owner_args = [idempotency_key] if request and request.get("task_managed") is True else []
     root = os.environ.get("PAA_RUNS_ROOT")
     driver = os.environ.get("PAA_DRIVER")
@@ -780,7 +778,7 @@ def _create_run(idempotency_key: str | None, *, request: dict | None = None) -> 
     )
     result = _run_paa(
         CREATE_RUN, [root, driver, template, f"api-{token}", *owner_args,
-                     json.dumps(selected, ensure_ascii=True)],  # 修改：传递请求供远端核对。
+                     json.dumps(selected, ensure_ascii=True)],  # 传递请求供远端核对。
         "创建 PAA run 失败",
         timeout=20,
     )
@@ -789,7 +787,7 @@ def _create_run(idempotency_key: str | None, *, request: dict | None = None) -> 
     return result
 
 
-# 新增：启动失败时仅撤回本次尚未开始的预留。主机失联时由短期超时兜底。
+# 启动失败时仅撤回本次尚未开始的预留。主机失联时由短期超时兜底。
 def release_pending_gpus(run_id: str) -> None:
     root = os.getenv("PAA_RUNS_ROOT")
     if not root or not API_CREATED_RUN_ID.fullmatch(run_id):
@@ -820,7 +818,7 @@ def _read_snapshot(run_id: str | None = None, *, report: bool = False) -> dict:
     path_type = PurePosixPath if os.environ.get("PAA_SSH_TARGET") else Path
     configured_id = path_type(run_dir).name if run_dir else None
     target_id = run_id or configured_id
-    # 修改：默认目录内的实验统一查找；目录外的显式配置保留原有路径。
+    # 默认目录内的实验统一查找；目录外的显式配置保留原有路径。
     configured_in_root = bool(run_dir and root and path_type(run_dir).parent == path_type(root))
     if (target_id and root and MANAGED_RUN_ID.fullmatch(target_id)
             and (target_id != configured_id or configured_in_root)):
@@ -837,7 +835,7 @@ def _read_snapshot(run_id: str | None = None, *, report: bool = False) -> dict:
 
 
 async def model_catalog() -> dict:
-    # 新增：仅扫描指定模型根目录的一层，预检时再读取完整权重头。
+    # 仅扫描指定模型根目录的一层，预检时再读取完整权重头。
     template, driver = os.getenv("PAA_SITE_CONFIG"), os.getenv("PAA_DRIVER")
     if not template or not driver:
         return {"models": [], "available_gpus": 0}
@@ -845,7 +843,7 @@ async def model_catalog() -> dict:
 site = json.loads(Path(sys.argv[1]).read_bytes())
 base = Path(site['stack']['model']['path'])
 models = []
-# 新增：只有自备模型时，预置目录可以不存在，仍返回空列表和可用卡数。
+# 只有自备模型时，预置目录可以不存在，仍返回空列表和可用卡数。
 directories = base.parent.iterdir() if base.parent.is_dir() else ()
 for directory in sorted(directories, key=lambda p: (p!=base,p.name.casefold())):
     try:
@@ -879,7 +877,7 @@ async def model_preflight(model: str, gpu_num: Annotated[int | None, Query(ge=1)
     template, driver = os.getenv("PAA_SITE_CONFIG"), os.getenv("PAA_DRIVER")
     if not template or not driver:
         raise HTTPException(503, "未配置 PAA 模型预检")
-    # 修改：预检与提交接受相同的模型目录。
+    # 预检与提交接受相同的模型目录。
     if len(model) > 4095 or not MODEL_ID.fullmatch(model):
         raise HTTPException(422, "请选择模型或填写服务器上的完整模型目录，不能包含 . 或 .. 路径段")
     script = MODEL_CHECK + GPU_RESERVATIONS + """
@@ -888,17 +886,17 @@ try:
     site = model_site(json.loads(Path(sys.argv[1]).read_bytes()), sys.argv[3], count)
     directory = Path(site['stack']['model']['path'])
     info = model_info(directory)
-    # 修改：表单初次打开未填卡数，不能用单卡限制用户改选多卡。
+    # 表单初次打开未填卡数，不能用单卡限制用户改选多卡。
     shards, weight_bytes = require_model(site)
     gpu = select_gpu(site,Path(sys.argv[2]),count or 1, weight_bytes if count else None, pending_gpus(sys.argv[5]))
-    # 修改：只检查模型与 GPU，预置补丁是否匹配不影响自主开发。
+    # 只检查模型与 GPU，预置补丁是否匹配不影响自主开发。
     print(json.dumps(dict(ready=True,model=sys.argv[3],path=str(directory),shards=shards,
                           quant=info['quant'],architecture=info['architecture'],**gpu)))
 except (OSError,ValueError,TypeError,KeyError,AttributeError) as error:
     print(json.dumps(dict(ready=False, reason=str(error))))
 """
     args = [template, driver, model, str(gpu_num or 0), os.getenv("PAA_RUNS_ROOT", "")]
-    # 新增：预检只告知是否能自动开发，不触发开发或 GPU 测量。
+    # 预检只告知是否能自动开发，不触发开发或 GPU 测量。
     from .development import enabled
     result = await asyncio.to_thread(_run_paa, script, args, "GPU 主机预检失败", timeout=18)
     return {**result, "development_enabled": enabled()}
@@ -920,17 +918,17 @@ async def submit_run(
     response: Response,
     idempotency_key: Annotated[str | None, Header(min_length=1, max_length=128)] = None,
 ) -> dict:
-    # 修改：模型来自用户选择，目标与运行环境仍按原协议。
-    selected = {**SUPPORTED_TASK_PROFILE, **request.model_dump()}  # 修改：传递用户实际提交的卡数。
-    from .auto_drive import LOG_ROOT, driver_env, start_driver  # 新增：提交前核对自动复核配置。
+    # 模型来自用户选择，目标与运行环境仍按原协议。
+    selected = {**SUPPORTED_TASK_PROFILE, **request.model_dump()}  # 传递用户实际提交的卡数。
+    from .auto_drive import LOG_ROOT, driver_env, start_driver  # 提交前核对自动复核配置。
     env = driver_env()
     result = await asyncio.to_thread(_create_run, idempotency_key, request=selected)
     retry = LOG_ROOT / result["run_id"] / "launch-failed"
-    if result["created"] or retry.is_file():  # 新增：只允许重试未能启动的进程。
+    if result["created"] or retry.is_file():  # 只允许重试未能启动的进程。
         try:
             await asyncio.to_thread(start_driver, result["run_id"], env)
         except Exception:
-            # 新增：启动器未能启动，立即归还尚未交给 S0 的预留。
+            # 启动器未能启动，立即归还尚未交给 S0 的预留。
             await asyncio.to_thread(release_pending_gpus, result["run_id"])
             raise
         retry.unlink(missing_ok=True)
@@ -942,7 +940,7 @@ async def submit_run(
         "source": "paa",
         "model": request.model,
         "objective": request.objective,
-        # 修改：仅返回本次创建或复用的任务实际记录的策略和授权。
+        # 仅返回本次创建或复用的任务实际记录的策略和授权。
         **{k: result[k] for k in ("candidate_policy", "auto_capture", "capture_policy") if k in result},
     }
 
@@ -962,7 +960,7 @@ async def start_s0(run_id: str, request: PAAS0Start, response: Response) -> dict
         [root, run_id, reference, driver, request.confirmation.strip()],
         "启动 PAA S0 失败",
     )
-    if result["status"] == "conflict":  # 修改：暂停时拒绝直接启动。
+    if result["status"] == "conflict":  # 暂停时拒绝直接启动。
         raise HTTPException(409, result["reason"])
     if result["status"] == "external_evidence":
         raise HTTPException(409, "S0 已有外部产物，需要先核对")
@@ -1113,7 +1111,7 @@ class PAAS5Start(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     launch_config: Literal["frozen_site"]
-    p2_role: Literal["frozen_site"] = "frozen_site"  # 修改：禁止请求静默降级 P2。
+    p2_role: Literal["frozen_site"] = "frozen_site"  # 禁止请求静默降级 P2。
     confirmation: str = Field(min_length=1, max_length=1000)
 
 
@@ -1215,16 +1213,16 @@ async def get_s7_report(run_id: str) -> PlainTextResponse:
     409: {"description": "本轮尚无通过验收的对应补丁"},
 })
 async def download_patch(run_id: str) -> Response:
-    # 新增：只交付本轮已验收源码对应的补丁，并校验实际发送的字节。
+    # 只交付本轮已验收源码对应的补丁，并校验实际发送的字节。
     snapshot = await asyncio.to_thread(_read_snapshot, run_id)
     if snapshot.get("delivery", {}).get("status") != "patch_ready":
         raise HTTPException(409, "本轮尚无通过验收的对应补丁")
     # 下载时重新核对实际发送的字节，不回退到其他版本。
     delivery = snapshot["delivery"]
-    # 修改：下载与列表使用同一候选的验收凭据。
+    # 下载与列表使用同一候选的验收凭据。
     candidate = snapshot.get("candidate","LT_SMALL_DENSE")
     if delivery.get("kind") == "runtime_patch":
-        # 新增：只允许按任务编号读取，重新核对同一候选和实际发送的内容。
+        # 只允许按任务编号读取，重新核对同一候选和实际发送的内容。
         root = os.getenv("PAA_RUNS_ROOT")
         if not root or not MANAGED_RUN_ID.fullmatch(run_id) or not _patch_name(candidate):
             raise HTTPException(409, "本轮运行时补丁不可用")
@@ -1315,7 +1313,7 @@ def _legacy_s5_control(run_id, command, row, root):
     return result
 
 
-# 新增：停止本机对应的推进器，不能中断其他任务或 API 服务。
+# 停止本机对应的推进器，不能中断其他任务或 API 服务。
 def _stop_driver(run_id):
     import psutil
     from .task_execution import is_active
@@ -1355,10 +1353,10 @@ def _control_run(run_id, command):
         if row.get("control") != command and not (command == "pause" and row.get("control") == "stopping"):
             raise HTTPException(409, "任务状态已变化，请刷新进度")
         stage = row["next_stage"]
-        # 新增：等待其他实验时，由服务器原来的排队进程接续。
+        # 等待其他实验时，由服务器原来的排队进程接续。
         waiting = stage == "S0" and (row.get("s0") or {}).get("worker_step") == "wait_for_9b_s7"
         workers = dict(S0=S0_WORKER, S1=S1_WORKER, S2=S2_WORKER, S4=S4_WORKER, S5=S5_API_WORKER, S6=S6_WORKER)
-        # 新增：暂停会清空顶层动作。用阶段详情区分继续测量和仅登记结果。
+        # 暂停会清空顶层动作。用阶段详情区分继续测量和仅登记结果。
         action = row.get("required_action") or (row.get((stage or "").lower()) or {}).get("required_action")
         resume_gpu = stage in workers and action in (
             None, "confirm_s0_protocol", "choose_candidate", "resume_s5", "review_s5_interruption"

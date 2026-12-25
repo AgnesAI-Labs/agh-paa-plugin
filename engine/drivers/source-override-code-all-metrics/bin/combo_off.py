@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""B3 D5: whole-combination switch-off check at the micro-benchmark level.
+"""whole-combination switch-off check at the micro-benchmark level.
 
 With every component's switch OFF, loading all component patches together must leave each component's
-target op bit-exact with the unpatched original (user decision 2026-11-20: micro level, because two
+target op bit-exact with the unpatched original at the micro level (two
 server launches of the original itself do not reproduce each other's text).
 
   combo_off.py --run R --candidate AB [--out cand/AB/S4-switch-off.json] [--micro A=cand/A/micro2.json]

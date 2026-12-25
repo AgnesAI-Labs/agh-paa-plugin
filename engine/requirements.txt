@@ -2,5 +2,5 @@ fastapi>=0.115
 uvicorn[standard]>=0.30
 pydantic>=2.7
 httpx>=0.27
-# 新增：按实验号核对本地推进器
+# 按实验号核对本地推进器
 psutil>=5.9

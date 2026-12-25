@@ -1,24 +1,24 @@
 """自动任务的暂停、进程归属及断点恢复。下列脚本在运行实验的 Linux 主机执行。"""
 
 from .gpu_inventory import GPU_DISCOVERY
-# 新增：续跑复用提交和实际启动时的设备检查。
+# 续跑复用提交和实际启动时的设备检查。
 from .gpu_reservations import GPU_RESERVATIONS
 from .model_check import MODEL_CHECK
 
-# 新增：只保存恢复参数及代码指纹，恢复时使用服务端的 worker，绝不执行存档里的脚本。
+# 只保存恢复参数及代码指纹，恢复时使用服务端的 worker，绝不执行存档里的脚本。
 LAUNCH = GPU_DISCOVERY + r"""
 def check_job_gpu(directory, expected_sha=None):
-    # 新增：运行阶段和断点恢复都复查卡号对应的物理设备，不改写旧任务。
+    # 运行阶段和断点恢复都复查卡号对应的物理设备，不改写旧任务。
     import hashlib, json
     raw = (directory/'site.json').read_bytes()
-    # 新增：交接时也要确保用来复查的设备信息仍是原配置。
+    # 交接时也要确保用来复查的设备信息仍是原配置。
     if expected_sha is not None and hashlib.sha256(raw).hexdigest() != expected_sha:
         raise ValueError('任务配置已变化，已保留断点')
     site = json.loads(raw)
     if site.get('stack', {}).get('gpu', {}).get('model'):
         verify_assignment(site)
 
-# 修改：取得控制锁后、写任何排队状态前检查，复核和登记无需 GPU。
+# 取得控制锁后、写任何排队状态前检查，复核和登记无需 GPU。
 if '_control_dir' in globals() and (_pos == 2 or sys.argv[1] in ('start','resume','trace')):
     try:
         check_job_gpu(_control_dir)
@@ -44,7 +44,7 @@ def launch_stage(stage_name, argv, **options):
     return subprocess.Popen([*argv[:3],code,*argv[4:]], env=dict(os.environ,PAA_JOB_TOKEN=token), **options)
 """
 
-# 新增：启动、登记和暂停共用任务锁，防止旧推进器在暂停后又启动下一阶段。
+# 启动、登记和暂停共用任务锁，防止旧推进器在暂停后又启动下一阶段。
 GUARD = r"""
 import fcntl, json, sys
 from pathlib import Path
@@ -75,7 +75,7 @@ def owners(token):
         except (FileNotFoundError, ProcessLookupError, PermissionError):
             continue
 
-# 新增：只有等待进程持有锁才允许操作，旧文件不能冒充运行中的队列。
+# 只有等待进程持有锁才允许操作，旧文件不能冒充运行中的队列。
 def queue_alive(run):
     import fcntl
     try:
@@ -91,7 +91,7 @@ def control_status(run,item):
     import json
     marker = run/'.api-pause.json'
     job = run/'.api-job.json'
-    # 新增：排队有独立的等待进程，不能走普通阶段的重启逻辑。
+    # 排队有独立的等待进程，不能走普通阶段的重启逻辑。
     if item.get('next_stage')=='S0' and (item.get('s0') or {}).get('worker_step')=='wait_for_9b_s7':
         if queue_alive(run):
             paused = (run/'.api-queue-paused').exists()
@@ -119,7 +119,7 @@ def control_status(run,item):
             item.update(status='interrupted',required_action=None,control='resume')
 """
 
-# 新增：两种续跑入口共用提交时的权重和显存检查。
+# 两种续跑入口共用提交时的权重和显存检查。
 RESUME_GPU_CHECK = GPU_RESERVATIONS + MODEL_CHECK + r"""
 def check_resume_gpu(run, driver, state):
     import hashlib, json
@@ -169,9 +169,9 @@ def stop(record):
     raise ValueError('进程仍未退出，请重新暂停')
 
 def check_next_gpu(state):
-    # 新增：阶段交接时可能没有执行记录。复核、报告和专门的排队流程不在这里启动显卡。
+    # 阶段交接时可能没有执行记录。复核、报告和专门的排队流程不在这里启动显卡。
     if globals().get('resume_gpu', stage in ('S0','S1','S2','S4','S5','S6')):
-        # 修改：交接时同样复查指定设备上的显存、锁和短期预留。
+        # 交接时同样复查指定设备上的显存、锁和短期预留。
         check_resume_gpu(run, driver, state)
 
 def restore(record,state):
@@ -179,7 +179,7 @@ def restore(record,state):
     cid = state.get('current_cand')
     rec = state.get('cands',{}).get(cid,{})
     if name in state['stages'] or name in rec.get('stages',{}):
-        check_next_gpu(state)  # 新增：先核对下一阶段，再清除已完成阶段的记录。
+        check_next_gpu(state)  # 先核对下一阶段，再清除已完成阶段的记录。
         job.unlink()
         return
     worker = workers[name]
@@ -209,7 +209,7 @@ def restore(record,state):
             raise ValueError('候选工作目录不匹配')
     else:
         work=dest=run/name
-    # 修改：先核对原卡的身份、占用和剩余显存，再移动任何未完成的结果。
+    # 先核对原卡的身份、占用和剩余显存，再移动任何未完成的结果。
     check_resume_gpu(run, driver, state)
     lockpath = dest if name in ('S0','S1') else run/('.api-'+name.lower()+'.lock')
     fd = os.open(lockpath,os.O_RDONLY)
@@ -272,7 +272,7 @@ def restore(record,state):
             args[-1]='start'
             save(work/'plan.json')
     if name == 'S0':
-        # 新增：恢复冒烟时重新交给 S0 进程锁保护。
+        # 恢复冒烟时重新交给 S0 进程锁保护。
         site = json.loads((run/'site.json').read_bytes())
         reserve_gpus(run, list(map(int, str(site['gpus']).split(','))), site['port'], s0_locked=True)
     with (run/'api-resume.log').open('ab') as out:
@@ -282,7 +282,7 @@ def restore(record,state):
 
 def control():
     with (run/'.api-control.lock').open('a') as guard:
-        # 修改：S3 补采独占任务控制锁，不能并发恢复或反复占卡。
+        # S3 补采独占任务控制锁，不能并发恢复或反复占卡。
         if stage == 'S3':
             try:
                 fcntl.flock(guard,fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -292,7 +292,7 @@ def control():
             fcntl.flock(guard,fcntl.LOCK_EX)
         if (run/'.api-deleted').exists():
             sys.exit(4)
-        # 新增：在交接锁内复查排队状态，续跑只解除排队暂停。
+        # 在交接锁内复查排队状态，续跑只解除排队暂停。
         if globals().get('waiting'):
             state = json.loads((run/'S0/api-status.json').read_bytes())
             paused = run/'.api-queue-paused'
@@ -313,13 +313,13 @@ def control():
             mark('pausing')
             if record:
                 stop(record)
-            # 新增：停止成功后只释放本任务自己的预留。
+            # 停止成功后只释放本任务自己的预留。
             (run/'.api-gpu-reservation.json').unlink(missing_ok=True)
             mark('paused')
             return dict(status='paused')
         if marker.exists() and json.loads(marker.read_bytes())['status']!='paused':
             raise ValueError('任务正在停止')
-        # 新增：与新提交共用锁。检查、恢复和解除暂停之间不能插入另一笔分配。
+        # 与新提交共用锁。检查、恢复和解除暂停之间不能插入另一笔分配。
         with (run.parent/'.submit.lock').open('a') as submit:
             fcntl.flock(submit,fcntl.LOCK_EX)
             state = json.loads((run/'state.json').read_bytes())
@@ -330,7 +330,7 @@ def control():
                     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
                     restore(record,state)
             else:
-                # 新增：校验失败直接返回冲突，保留原暂停标记。
+                # 校验失败直接返回冲突，保留原暂停标记。
                 check_next_gpu(state)
             marker.unlink(missing_ok=True)
         return dict(status='queued')

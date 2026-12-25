@@ -39,8 +39,8 @@ def _scripted_paa(monkeypatch, snapshots: list[dict]) -> dict:
     calls: dict[str, list] = {"create": [], "read": [], "dispatch": []}
 
     def fake_create(_task_id, *, request):
-        # 修改：同时验证驱动确实传递了请求参数。
-        # 修改：确认控制台不能接管任务接口创建的实验。
+        # 同时验证驱动确实传递了请求参数。
+        # 确认控制台不能接管任务接口创建的实验。
         assert request == dict(paa.SUPPORTED_TASK_PROFILE, task_managed=True)
         calls["create"].append(_task_id)
         return {"run_id": "20261207-api-deadbeefdeadbeefdeadbeef", "created": True}
@@ -292,7 +292,7 @@ def test_approve_actually_advances_past_the_gate(temp_store, monkeypatch):
     assert row["status"] == TaskStatus.needs_human.value
 
     # 模拟 /approve 记下决定
-    # 修改：模拟真实审批接口，绑定本任务的 S1 复核。
+    # 模拟真实审批接口，绑定本任务的 S1 复核。
     store.update(task_id, status=TaskStatus.running.value,
                  payload_patch={"approval": {
                      "decision": "continue", "run_id": "r1",
@@ -433,7 +433,7 @@ def test_full_walk_s0_through_s7(temp_store, monkeypatch):
             action = row["payload"].get("required_action")
             decision = approvals.get(action)
             assert decision, f"{action} 不在闸门表里，无法放行"
-            # 修改：每个复核步骤单独批准，不沿用上一步的批准。
+            # 每个复核步骤单独批准，不沿用上一步的批准。
             store.update(task_id, status=TaskStatus.running.value,
                          payload_patch={"approval": {
                              "decision": decision, "run_id": "r1",

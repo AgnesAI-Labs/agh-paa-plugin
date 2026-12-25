@@ -67,7 +67,7 @@ def change_spec(run, **changes):
 
 
 def worker(run, monkeypatch):
-    # 新增：真实 worker 脚本只初始化，以临时驱动替代正式运行入口。
+    # 真实 worker 脚本只初始化，以临时驱动替代正式运行入口。
     driver = run/'bin/run.py'
     write(driver.with_name('shape_scan.py'), '# fixture')
     monkeypatch.setitem(sys.modules, 'fcntl', types.ModuleType('fcntl'))
@@ -122,7 +122,7 @@ def test_pool_rejects_invalid_contract(pool, field, bad):
 def test_wrapper_rechecks_code_and_hides_control_secrets(pool, monkeypatch):
     ns = worker(pool, monkeypatch)
     script = ns['cand']/'patch.py'
-    # 新增：只在被测字典中模拟凭据，不影响测试进程或本机环境。
+    # 只在被测字典中模拟凭据，不影响测试进程或本机环境。
     example = 'unit'
     env = {'DEEPSEEK_API_KEY': example, 'PAA_SSH_KEY': example, 'OPENCODE_CONFIG': example,
            'CUDA_HOME': '/cuda', 'PAA_JOB_TOKEN': 'process-id', 'PAA_DEV_MODEL_DIR': 'model'}

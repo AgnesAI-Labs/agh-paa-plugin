@@ -1,4 +1,4 @@
-"""新增：先核对本轮 S3 命中的知识包，再给开发角色提供原补丁、方法或自主研究任务。"""
+"""先核对本轮 S3 命中的知识包，再给开发角色提供原补丁、方法或自主研究任务。"""
 import hashlib
 import json
 from pathlib import Path
@@ -8,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from .dev_candidate import git, kernel_rows, read, require, sha
-from .kb_source import kb_root  # 修改：与实验主机共用按任务选择知识库的规则。
+from .kb_source import kb_root  # 与实验主机共用按任务选择知识库的规则。
 
 
 def package_hash(folder):
@@ -105,7 +105,7 @@ def choose(run, driver, site, source):
     lookup = read(bundle/'kb-lookup.json')
     methods = read(bundle/'methods.json')
     closed = read(bundle/'closed.json')['rows']
-    kb = kb_root(driver, run)  # 修改：使用初筛时的同一份知识库。
+    kb = kb_root(driver, run)  # 使用初筛时的同一份知识库。
     if 'kernels_csv_sha256' in lookup or 'site_sha256' in lookup:
         require(lookup.get('kernels_csv_sha256')==sha(run/'S2/kernels.csv')
                 and lookup.get('site_sha256')==sha(run/'site.json'), '知识库初筛与本轮热点或配置不符')
@@ -197,7 +197,7 @@ def choose(run, driver, site, source):
 
 
 def bind_knowledge(priority, plan, source, spec):
-    """新增：绑定所选条目、形状和移植说明。候选不能自己改选知识条目或自报直接应用。"""
+    """绑定所选条目、形状和移植说明。候选不能自己改选知识条目或自报直接应用。"""
     if priority['mode']=='explore':
         require(not plan.get('knowledge'), '没有选中可引用的知识条目')
         return
@@ -227,7 +227,7 @@ def bind_knowledge(priority, plan, source, spec):
     patches = [f for f in priority['files'] if f['kind']=='patch']
     require(isinstance(changes,dict) and set(changes)=={f['path'] for f in patches}
             and all(isinstance(v,str) and v.strip() for v in changes.values()),'须逐个说明所有原补丁如何转换到运行时实现')
-    # 新增：复核角色需要原始实现与适配后代码逐项对照。资料不进入交付 ZIP。
+    # 复核角色需要原始实现与适配后代码逐项对照。资料不进入交付 ZIP。
     record['files']=priority['files']
     spec['port_of']=key
     spec['port']=dict(sglang_branch=git(source,'branch','--show-current') or 'detached-HEAD',
@@ -241,7 +241,7 @@ def bind_knowledge(priority, plan, source, spec):
 
 
 def verify_choice(priority, driver, run=None):
-    # 修改：发布草稿前继续核对本轮原包。
+    # 发布草稿前继续核对本轮原包。
     if priority['mode']!='explore':
         folder=kb_root(driver, run)/priority['where']/checked_id(priority['id'])
         require(package_hash(folder)==priority['package_sha256'],'开发期间知识包发生变化，保留现场')

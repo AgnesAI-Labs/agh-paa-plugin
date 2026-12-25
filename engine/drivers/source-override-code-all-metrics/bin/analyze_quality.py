@@ -1,4 +1,4 @@
-"""S1/S6 quality analysis per docs/GATES.md. Per question, each arm's score is the mean over its runs; paired d = cand - base;
+"""S1/S6 quality analysis. Per question, each arm's score is the mean over its runs; paired d = cand - base;
 one-sided 95% t and bootstrap bounds, stricter side gates. Thresholds from site.json 'gates'.
   analyze_quality.py <run_dir> --base qO0 qO1 .. --cand qQ0 qQ1 .. [--seed N]
   analyze_quality.py <run_dir> --base qO0 qO1            (A/A: only within-arm consistency is reported)

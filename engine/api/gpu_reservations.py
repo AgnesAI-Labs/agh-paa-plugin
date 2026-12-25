@@ -1,6 +1,6 @@
 """新提交的任务在 S0 拿到执行锁前也要计入选卡。以下代码在实验主机执行。"""
 
-# 新增：预留只覆盖提交到首次冒烟的交接，正式测量仍由原 GPU 锁互斥。
+# 预留只覆盖提交到首次冒烟的交接，正式测量仍由原 GPU 锁互斥。
 GPU_RESERVATIONS = r"""
 def reserve_gpus(run, indices, port, *, s0_locked=False):
     import json
@@ -23,7 +23,7 @@ def pending_gpus(root, own_run=None):
         try:
             data = json.loads(marker.read_bytes())
             s0 = folder/'S0'
-            # 新增：已有锁就立即交接，覆盖进程在写状态前异常退出的情况。
+            # 已有锁就立即交接，覆盖进程在写状态前异常退出的情况。
             if data.get('s0_locked') or (s0/'api-status.json').exists():
                 # worker 继承 S0 目录锁。进程退出后旧状态文件不能继续占卡。
                 import fcntl

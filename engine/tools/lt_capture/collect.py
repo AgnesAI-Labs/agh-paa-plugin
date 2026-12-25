@@ -1,4 +1,4 @@
-"""新增：只对已完成 S2、未登记 S3 的单卡原版任务执行一次独立追踪。"""
+"""只对已完成 S2、未登记 S3 的单卡原版任务执行一次独立追踪。"""
 import argparse
 from contextlib import ExitStack
 import fcntl
@@ -15,9 +15,9 @@ sys.path.insert(0, str(BIN))
 import attribute
 import drive
 import gpu_lock
-# 修改：命令行和离线测试共用同一诊断实现。
+# 命令行和离线测试共用同一诊断实现。
 if __package__:
-    from . import demand, research  # 新增：按本轮 S2 行号核对回放需求。
+    from . import demand, research  # 按本轮 S2 行号核对回放需求。
     from .analyze import analyze
 else:
     import demand
@@ -25,14 +25,14 @@ else:
     from analyze import analyze
 
 LABEL = 'LT_LAYER_NSYS'
-DEMAND_LABEL = 'DEMAND_NSYS'  # 新增：按需回放独立存档，不混入 LT 标记。
+DEMAND_LABEL = 'DEMAND_NSYS'  # 按需回放独立存档，不混入 LT 标记。
 
 
 def check_authorization(run, state, site, *, on_demand=False):
-    # 新增：只认创建本次实验时保存的授权，不能借用另一个阶段的启动确认。
+    # 只认创建本次实验时保存的授权，不能借用另一个阶段的启动确认。
     if state.get('candidate_policy') != 'research_only' or state.get('auto_capture') is not True:
         raise ValueError('本次实验未授权自动补采')
-    # 新增：历史的一次 LT 授权不能用来发起按需回放。
+    # 历史的一次 LT 授权不能用来发起按需回放。
     if on_demand:
         if not demand.authorized(state):
             raise ValueError('本次实验未授权按需补采')
@@ -56,7 +56,7 @@ def check_authorization(run, state, site, *, on_demand=False):
 
 def prepare(run, *, automatic=False, demand_lines=None):
     p = drive.plan(SimpleNamespace(run=run, stage='diagnose', candidate=None))
-    # 修改：新任务只允许以独立诊断模式补采。
+    # 新任务只允许以独立诊断模式补采。
     on_demand = demand_lines is not None
     if on_demand and not automatic:
         raise ValueError('--demand-lines 只能配合 --research 使用')
@@ -67,11 +67,11 @@ def prepare(run, *, automatic=False, demand_lines=None):
     stages = p['state']['stages']
     dest = run/'S3/lt-capture'
     if on_demand:
-        # 新增：同一组行号归入同一目录，失败和成功的现场都不能覆盖。
+        # 同一组行号归入同一目录，失败和成功的现场都不能覆盖。
         if 'S2' not in stages or 'S3' in stages or not str(p['site']['gpus']).isdigit():
             raise ValueError('按需回放仅支持已完成 S2、未登记 S3 的单卡原版任务')
         lines = demand.validate_lines(run,demand_lines)
-        # 新增：独立调用采集器也不能通过更换行号组合重复消耗显卡。
+        # 独立调用采集器也不能通过更换行号组合重复消耗显卡。
         root = run/'S3/demand'
         if root.resolve() != root:
             raise ValueError('按需回放目录不可重定向')
@@ -107,10 +107,10 @@ def prepare(run, *, automatic=False, demand_lines=None):
     window = contract['nsys_window_s']
     if len(window) != 2 or not all(math.isfinite(v) for v in window) or not 0 <= window[0] < window[1]:
         raise ValueError('原 S2 采样窗口无效')
-    # 修改：自主研究只读取已校验的运算签名数据，不安装或依赖旧候选。
+    # 自主研究只读取已校验的运算签名数据，不安装或依赖旧候选。
     extra = []
     if on_demand:
-        # 新增：通用回放依赖原版批次追踪，不查 LT 签名或安装候选。
+        # 通用回放依赖原版批次追踪，不查 LT 签名或安装候选。
         entries = []
         extra = [run/'state.json',run/'S0/workload.json']
     elif automatic:
@@ -135,7 +135,7 @@ def prepare(run, *, automatic=False, demand_lines=None):
 
 
 def verify_replay(run, folder):
-    """新增：回放必须完整执行冻结的请求，且来自本轮未加载候选的 NVTX 会话。"""
+    """回放必须完整执行冻结的请求，且来自本轮未加载候选的 NVTX 会话。"""
     files = ('trace.sqlite','done.json','launch.json','P1.json','trace-start.txt','trace-stop.txt')
     for name in files:
         path = folder/name
@@ -164,9 +164,9 @@ def verify_replay(run, folder):
 def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument('--run', required=True, type=Path)
-    # 新增：研究模式仍须显式指定 --capture 才会实际占卡。
+    # 研究模式仍须显式指定 --capture 才会实际占卡。
     args.add_argument('--research', action='store_true', help='按本轮授权补采原版，不加载已有补丁')
-    # 新增：显式指定本轮解码热点才按需补采，未指定时保持原 LT 流程。
+    # 显式指定本轮解码热点才按需补采，未指定时保持原 LT 流程。
     args.add_argument('--demand-lines',type=int,nargs='+',help='按需回放并分析指定 S2 解码行')
     args.add_argument('--capture', action='store_true', help='消耗本轮启动确认并占用一张卡，默认仅预检')
     a = args.parse_args()
@@ -174,7 +174,7 @@ def main():
     if not __debug__:
         raise ValueError('禁止关闭 Python 断言')
     with ExitStack() as locks:
-        # 新增：与暂停、恢复按相同次序取锁，遇到并发操作就停止。
+        # 与暂停、恢复按相同次序取锁，遇到并发操作就停止。
         if a.research:
             control = locks.enter_context((run/'.api-control.lock').open('a'))
             fcntl.flock(control, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -196,7 +196,7 @@ def main():
             what = 'S2 demand replay' if on_demand else 'LT layer capture'
             with gpu_lock.hold(p['site']['gpus'], p['site']['port'],
                                dict(what=what,run=str(run),stage='S3'), wait=False):
-                # 修改：获得 GPU 及端口后，再为这一次原版回放生成并消费启动确认。
+                # 获得 GPU 及端口后，再为这一次原版回放生成并消费启动确认。
                 if a.research:
                     check_authorization(run, drive.load(run/'state.json'), p['site'], on_demand=on_demand)
                     message = 'PAA 依据任务创建时的 auto_capture=true 自动授权，沿用冻结参数补采一次原版投影。'
@@ -227,7 +227,7 @@ def main():
                     rt.stop()
         folder = dest/label
         if on_demand:
-            # 新增：只在核对完整回放和冻结输入后交给按需分析，任何异常均保留现场。
+            # 只在核对完整回放和冻结输入后交给按需分析，任何异常均保留现场。
             check_authorization(run,drive.load(run/'state.json'),p['site'],on_demand=True)
             drive.pin_sglang_source(run,p['site'])
             drive.verify_inputs(p)
@@ -247,7 +247,7 @@ def main():
         files = [folder/name for name in ('trace.sqlite','launch.json','done.json','P1.json')]
         files.extend(sorted(folder.glob('layers-*.jsonl')))
         files.extend([dest/'lt-capture-frozen.json',dest/'markers.so'])
-        # 新增：将自动授权的启动依据一并交给复核。
+        # 将自动授权的启动依据一并交给复核。
         if a.research:
             files.append(used)
         report = dict(run=run.name, inputs=frozen, window=p['nsys_window_s'], stats=stats,

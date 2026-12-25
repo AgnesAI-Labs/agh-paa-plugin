@@ -1,4 +1,4 @@
-"""新增：没有实际命中、没有替换或合并成本抵消收益都不能放行。"""
+"""没有实际命中、没有替换或合并成本抵消收益都不能放行。"""
 import pytest
 
 from api.lt_mechanism import LT_CHECK

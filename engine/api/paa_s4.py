@@ -9,7 +9,7 @@ must appear in the registered S3/candidates.md.
 from .candidate_profiles import COMPATIBILITY
 from .dev_s4 import DEV_CHECKS, DEV_WORKER
 
-# 新增：开发候选与已登记的固定补丁共用同一套输入校验。
+# 开发候选与已登记的固定补丁共用同一套输入校验。
 S4_COMMON = COMPATIBILITY + DEV_CHECKS + r"""
 import csv
 import hashlib
@@ -23,7 +23,7 @@ S4_SOURCE_COMMIT = '75f5732866aa93dff5810aea16928be3bc52a6ce'
 S4_CANDIDATE_RECORD = 'S3/candidates.md'
 
 # 每个候选的形状、参考 bundle 与归属签名。worker 按 id 取参数，
-# 不再把一个候选写死在模块顶层，否则换候选时 run.py cand 必然冲突。
+# 根据实验选择候选，确保 run.py cand 使用当前候选的配置。
 S4_CANDIDATES = {
     'FFN_DOWN_LT': dict(
         study='S3/ffn-down-proj-study',
@@ -51,13 +51,13 @@ S4_CANDIDATES = {
 def s4_spec(run, cid):
     if not re.fullmatch(r'[A-Z][A-Z0-9_]{1,63}', cid):
         raise ValueError('Invalid S4 candidate ID')
-    # 新增：先阻止旧候选，开发候选仍需核验代码、模型和本轮证据。
+    # 先阻止旧候选，开发候选仍需核验代码、模型和本轮证据。
     if not cid.startswith('DEV_') and json.loads((run/'state.json').read_bytes()).get('candidate_policy') == 'research_only':
         raise ValueError('自主研究任务不接受已有补丁')
     if cid in S4_CANDIDATES and json.loads((run / 'state.json').read_text())['site_sha256'] == S4_SITE_SHA:
         return S4_CANDIDATES[cid]
     manifest = run / 'S3' / 'candidates' / cid / 'manifest.json'
-    # 修改：配置及哈希来自同一次读取。
+    # 配置及哈希来自同一次读取。
     manifest_bytes = manifest.read_bytes()
     spec = json.loads(manifest_bytes)
     spec['manifest_sha256'] = hashlib.sha256(manifest_bytes).hexdigest()
@@ -70,7 +70,7 @@ def s4_spec(run, cid):
         path = (run / name).resolve()
         if not path.is_relative_to(run.resolve()) or not path.is_file() or not re.fullmatch(r'[0-9a-f]{64}', digest):
             raise ValueError(f'Invalid S4 pinned file: {name}')
-        # 修改：任何参考输入都不能位于本次候选输出目录中。
+        # 任何参考输入都不能位于本次候选输出目录中。
         if path.is_relative_to((run / 'cand' / cid).resolve()):
             raise ValueError(f'S4 input overlaps candidate output: {name}')
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
@@ -80,7 +80,7 @@ def s4_spec(run, cid):
             raise ValueError(f'Unpinned S4 input: {name}')
     if not (run / spec['study']).resolve().is_relative_to(run.resolve()):
         raise ValueError('S4 study is outside the run')
-    # 修改：开发清单固定使用 /，Windows 预检和 Linux 实测引用同一路径。
+    # 开发清单固定使用 /，Windows 预检和 Linux 实测引用同一路径。
     micro_file = Path(spec['reference_patch']).with_name('micro.py')
     micro_path = micro_file.as_posix() if cid.startswith('DEV_') else str(micro_file)
     if micro_path not in spec['pins']:
@@ -105,16 +105,16 @@ def s4_available_ids(run, state):
 """
 
 
-# 新增：S3 安装前和 S4 实测复用同一套算子归属规则。
+# S3 安装前和 S4 实测复用同一套算子归属规则。
 KERNEL_MATCH = r"""
 def matched_kernel_rows(kernels, mapping, spec):
     signatures = defaultdict(set)
-    groups = spec.get('signature_groups', {})  # 修改：先取得显式映射。
-    # 修改：安装前使用已校验的包内容，已登记候选仍从文件读取。
+    groups = spec.get('signature_groups', {})  # 先取得显式映射。
+    # 安装前使用已校验的包内容，已登记候选仍从文件读取。
     data = mapping if isinstance(mapping, bytes) else mapping.read_bytes()
     for tag, entries in json.loads(data).items():
         # 按清单解释组合签名；旧清单仍使用原来的第二段。
-        # 修改：只有未提供显式映射时，才解析旧格式。
+        # 只有未提供显式映射时，才解析旧格式。
         operator = groups[tag] if tag in groups else tag.split('|')[1]
         for entry in entries:
             signatures[tuple(entry)].add(operator)
@@ -154,7 +154,7 @@ def reviewed_order(run, state, ids):
 
 
 def s4_active_id(run, state):
-    # 新增：只认本轮已登记的开发候选，不从旧列表或说明文字中另选补丁。
+    # 只认本轮已登记的开发候选，不从旧列表或说明文字中另选补丁。
     if state.get('candidate_policy') == 'research_only':
         try:
             review = json.loads((run/'S3/agent-candidate-review.json').read_bytes())
@@ -189,14 +189,14 @@ def s4_active_id(run, state):
 
 
 def s4_candidate_available(run, state, cid):
-    # 新增：手工指定候选和断点恢复同样受本轮来源限制。
+    # 手工指定候选和断点恢复同样受本轮来源限制。
     if state.get('candidate_policy') == 'research_only' and not cid.startswith('DEV_'):
         return False
     if not re.fullmatch(r'[A-Z][A-Z0-9_]{1,63}', cid):
         return False
     try:
         spec = s4_spec(run, cid)
-        # 新增：不能靠候选名称或自算哈希替代 S3 对本次输入的审核。
+        # 不能靠候选名称或自算哈希替代 S3 对本次输入的审核。
         if cid.startswith('DEV_'):
             verify_dev_review(run, state, cid, spec)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -270,7 +270,7 @@ run, driver, reference = map(Path, sys.argv[1:4])
 cid = sys.argv[4]
 is_dev = cid.startswith('DEV_')
 confirmation = sys.argv[5]
-# 修改：使用启动器已经选定的工作目录，清单读取失败也能登记失败。
+# 使用启动器已经选定的工作目录，清单读取失败也能登记失败。
 work = Path(sys.argv[6]) if len(sys.argv) > 6 else s4_work(run, cid)
 try:
     spec = s4_spec(run, cid)
@@ -311,7 +311,7 @@ def status(value, step):
 
 
 def paa(*arguments):
-    # 修改：S4 登记时必须能查到 S3 实际引用的知识包。
+    # S4 登记时必须能查到 S3 实际引用的知识包。
     subprocess.run([sys.executable, str(driver), *arguments], cwd=driver.parent.parent, check=True,
                    env=dict(os.environ, PERF_AGENT_KB=str(kb_root(driver, run))))
 
@@ -332,14 +332,14 @@ def approvals():
         raise ValueError('S4 candidate or frozen site no longer matches the selection')
     pinned = read(run / 'sglang-source.json')['state']
     original = read(reference / 'sglang-source.json')['state']
-    # 新增：进入实测前再次核对，防止直接复制其他模型的候选。
+    # 进入实测前再次核对，防止直接复制其他模型的候选。
     if cid in profiles and cid not in compatible_candidates(read(run/'site.json'),pinned):
         raise ValueError('候选与当前模型、卡数或源码不兼容')
     if pinned != original or not pinned.get('clean'):
         raise ValueError('SGLang source does not match the validated candidate')
-    # 新增：新开发补丁只能在实测的干净原版上加载，不接受替换后的候选包。
+    # 新开发补丁只能在实测的干净原版上加载，不接受替换后的候选包。
     if is_dev:
-        verify_kb_source(run,driver,spec)  # 新增：测试前重核知识库来源。
+        verify_kb_source(run,driver,spec)  # 测试前重核知识库来源。
         if s4_spec(run, cid) != spec:
             raise ValueError('S4 开发清单在启动时变化')
         sys.path.insert(0, str(driver.parent))
@@ -348,7 +348,7 @@ def approvals():
         if sglang_source_state(frozen) != pinned:
             raise ValueError('S4 实际源码与本轮固定的版本不一致')
         dev_environment(frozen)
-    # 修改：首次实验的固定提交只适用于旧任务，开发补丁按本轮冻结的提交核验。
+    # 首次实验的固定提交只适用于旧任务，开发补丁按本轮冻结的提交核验。
     if (state.get('candidate_policy') != 'research_only' and state['site_sha256'] == S4_SITE_SHA
             and pinned.get('commit') != S4_SOURCE_COMMIT):
         raise ValueError('SGLang source does not match the validated candidate')
@@ -364,10 +364,10 @@ def approvals():
 
 
 def lt_source_inputs():
-    # 新增：以已审核源码的实际 Git 状态核对候选，基线对照从固定提交读取。
+    # 以已审核源码的实际 Git 状态核对候选，基线对照从固定提交读取。
     site = read(run / 'site.json')
     baseline = read(run / 'sglang-source.json')['state']
-    # 新增：按候选清单选择已审核源码，旧清单仍使用原版本。
+    # 按候选清单选择已审核源码，旧清单仍使用原版本。
     expected = '7350956d299ba4ec264ca2be094d08bdad02ef26cc6863b25a28f32dac5ae7d1'
     root = Path(baseline['path']).with_name('sglang-official-v0.5.22-lt-small-dense')
     if 'candidate_source_sha256' in spec:
@@ -380,7 +380,7 @@ def lt_source_inputs():
     from common import sglang_source_state
     record = dict(sglang=source, state=sglang_source_state(dict(sglang=source)))
     if (record['state']['commit'] != baseline['commit'] or record['state']['merge_in_progress']
-            or record['state']['dirty_sha256'] != expected):  # 修改：按对应版本校验。
+            or record['state']['dirty_sha256'] != expected):  # 按对应版本校验。
         raise ValueError('LT_SMALL_DENSE candidate source differs from reviewed implementation')
     rel = 'sglang/srt/layers/quantization/unquant.py'
     original = subprocess.check_output(['git', '-C', baseline['path'], 'show',
@@ -391,10 +391,10 @@ def lt_source_inputs():
 
 
 def install_candidate(share):
-    # 修改：在创建候选和冻结形状前验证输入。
+    # 在创建候选和冻结形状前验证输入。
     lt_inputs = lt_source_inputs() if cid == 'LT_SMALL_DENSE' else None
     paa('cand', '--run', str(run), '--id', cid)
-    # 修改：仅分派类候选使用分派形状域，内核改动另做访存检查。
+    # 仅分派类候选使用分派形状域，内核改动另做访存检查。
     if not is_dev or spec['development_type'] == 'dispatch':
         paa('declare-domain', '--run', str(run), '--candidate', cid,
             '--m', ','.join(str(m) for m in M_VALUES),
@@ -424,15 +424,15 @@ def install_candidate(share):
 
 def microbench_family(site, m_values, family=None):
     interpreter = site['python']
-    # 新增：微基准不继承 API 和模型服务凭据。
+    # 微基准不继承 API 和模型服务凭据。
     development = cand.name.startswith('DEV_')
     env = dev_environment(site) if development else os.environ.copy()
     if development:
         check_dev_install()
         env['PAA_DEV_MODEL_DIR'] = site['stack']['model']['path']
-    # 新增：与本轮服务使用相同的 CUDA 头文件、动态库及编译缓存。
+    # 与本轮服务使用相同的 CUDA 头文件、动态库及编译缓存。
     env.update(site.get('remote_env', {}))
-    # 修改：两个形状族都从经过核验的独立源码导入实现。
+    # 两个形状族都从经过核验的独立源码导入实现。
     source = site['sglang'] if family is None else read(cand / 'sglang-source.json')['sglang']
     if family is not None:
         env['LT_FAMILY'] = family
@@ -446,9 +446,9 @@ def microbench_family(site, m_values, family=None):
         'temporary.replace(out)\n'
         'subprocess.run(sys.argv[2:], check=True)\n'
     )
-    # 修改：已生成的微基准仍须通过下面的校验。
+    # 已生成的微基准仍须通过下面的校验。
     if not micro.exists():
-        # 新增：中断后只归档同一脚本未完成的冻结记录，保留已完成结果。
+        # 中断后只归档同一脚本未完成的冻结记录，保留已完成结果。
         freeze = micro.with_suffix('.json.freeze.json')
         if freeze.exists():
             import time
@@ -480,14 +480,14 @@ def microbench_family(site, m_values, family=None):
 def microbench(site):
     if cid != 'LT_SMALL_DENSE':
         return microbench_family(site, M_VALUES)
-    # 新增：down 的 M=1 走回退路径，两组结果分别保存，取较小加速比。
+    # down 的 M=1 走回退路径，两组结果分别保存，取较小加速比。
     square = microbench_family(site, M_VALUES, 'square')
     down = microbench_family(site, [m for m in M_VALUES if m != 1], 'down')
     return min(square, down)
 
 
 def smoke(site, pinned, share, speedup):
-    # 新增：正式冒烟前再核对代码，保留原有负载及验收门槛。
+    # 正式冒烟前再核对代码，保留原有负载及验收门槛。
     if is_dev:
         check_dev_install()
     paa('launch-confirm', '--run', str(run), '--choice', 'custom', '--user-response', confirmation)
@@ -518,12 +518,12 @@ def register():
     write_new(normalized, hits)
     coverages = sorted((root / 'smoke').glob(f'coverage-{cid}-*.jsonl'))
     coverage = [json.loads(line) for file in coverages for line in file.read_text().splitlines() if line.strip()]
-    # 新增：将独立源码和第二组实测结果一同登记。
+    # 将独立源码和第二组实测结果一同登记。
     lt_files = {}
     if cid == 'LT_SMALL_DENSE':
         lt_files = dict(candidate_sglang_source_sha256=sha(cand/'sglang-source.json'),
                         additional_micro_files=[relative(cand/'down-micro.json')])
-    # 修改：开发候选的验证结论来自实测文件，不能使用模型自行填写的通过记录。
+    # 开发候选的验证结论来自实测文件，不能使用模型自行填写的通过记录。
     checks = dev_results(hits, normalized) if is_dev else [
             dict(check='真实权重 FP64 及关闭开关检查', result='通过', evidence=relative(cand/'micro.json')),
             dict(check='服务冒烟、输出长度及实际命中份额', result='通过', evidence=relative(normalized)),
@@ -535,7 +535,7 @@ def register():
         micro_file=relative(cand/'micro.json'), hit_share_file=relative(normalized),
         launch_confirmation_file=relative(root/'launch-confirmation-0.json'),
         kb_refs=spec.get('kb_refs', []) if is_dev else [], coverage=coverage, **lt_files,
-        # 新增：真实代码移植保留逐文件记录，交给原版驱动 validate_port 二次校验。
+        # 真实代码移植保留逐文件记录，交给原版驱动 validate_port 二次校验。
         **({'port_of':spec['port_of'],'port':spec['port']} if is_dev and 'port_of' in spec else {}),
     ))
     evidence = [cand/'patch.py', cand/'micro.py', cand/'s2-op-share.json',
@@ -552,7 +552,7 @@ def register():
         evidence.extend([cand/'sglang-source.json', cand/'original-unquant.py', cand/'down-micro.json'])
     with (run / '.drive.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        # 修改：登记前检查清单和全部输入仍与实际执行时一致。
+        # 登记前检查清单和全部输入仍与实际执行时一致。
         if s4_spec(run, cid) != spec:
             raise ValueError('S4 manifest changed during execution')
         if is_dev:
@@ -564,12 +564,12 @@ def main():
     step = 'setup'
     try:
         status('running', step)
-        # 新增：候选建档是一个整体，避免暂停时只写入一半。
+        # 候选建档是一个整体，避免暂停时只写入一半。
         with (run / '.api-control.lock').open('a') as guard, (run / '.drive.lock').open('a') as lock:
             fcntl.flock(guard, fcntl.LOCK_EX)
             fcntl.flock(lock, fcntl.LOCK_EX)
             pinned, share = approvals()
-            # 修改：续跑时核实原候选，不能重复建候选或替换输入。
+            # 续跑时核实原候选，不能重复建候选或替换输入。
             if read(run/'state.json').get('current_cand') == cid:
                 if read(cand/'s2-op-share.json') != share or sha(cand/'micro.py') != sha(reference_patch.with_name('micro.py')):
                     raise ValueError('候选数据已变化')
@@ -597,7 +597,7 @@ if __name__ == '__main__':
     main()
 """
 
-# 新增：为后台任务保存可恢复的启动信息。
+# 为后台任务保存可恢复的启动信息。
 from .run_control import LAUNCH
 
 START_S4 = LAUNCH + S4_COMMON + r"""
@@ -610,7 +610,6 @@ from pathlib import Path
 
 root, run_id, driver_arg, reference_arg, cid, confirmation = sys.argv[1:]
 run = Path(root).resolve() / run_id
-# 修改：只匹配标准任务编号，去掉旧实例的专用例外。
 if (not re.fullmatch(r'\d{8}-api-[0-9a-f]{24}', run_id)
         or run.is_symlink() or not (run / 'state.json').is_file()):
     sys.exit(4)
@@ -644,7 +643,7 @@ with (run / '.api-s4.lock').open('a') as lock:
                 emit('conflict', reason='existing_s4_evidence')
             else:
                 driver = Path(driver_arg).resolve(strict=True)
-                # 修改：即使站点与历史实验相同，AI 生成的文件也只存在于本轮。
+                # 即使站点与历史实验相同，AI 生成的文件也只存在于本轮。
                 reference = (run if state.get('candidate_policy') == 'research_only' or state['site_sha256'] != S4_SITE_SHA
                              else Path(reference_arg).resolve(strict=True))
                 work.mkdir(parents=True)
@@ -652,7 +651,7 @@ with (run / '.api-s4.lock').open('a') as lock:
                 try:
                     with (work / 'worker.log').open('x') as log:
                         launch_stage('S4',
-                            # 修改：显式传入已确定的工作目录。
+                            # 显式传入已确定的工作目录。
                             [sys.executable, '-u', '-c', WORKER, str(run), str(driver),
                              str(reference), cid, confirmation, str(work)],
                             cwd=driver.parent.parent, stdin=subprocess.DEVNULL, stdout=log,

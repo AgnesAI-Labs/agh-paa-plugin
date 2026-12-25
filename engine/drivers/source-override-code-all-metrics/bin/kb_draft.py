@@ -135,7 +135,7 @@ class Draft:
 
         # code
         code = []
-        parts = self.cand.get('components') or []  # B3 D5: a combination is one package holding every component's code
+        parts = self.cand.get('components') or []  # a combination is one package holding every component's code
         if self.attach('code/patch.py', self.cdir / 'patch.py'):
             code.append(dict(path='code/patch.py', kind='source'))
         for part in parts:
@@ -293,7 +293,7 @@ class Draft:
         t = e['target']
         lines = [f'# {e["title"]}', '', f'<!-- {MARK}：由 run.py kb-draft 在 {self.stage} 之后经用户确认生成。补全占位符后按 kb/SPEC.md 走 PR。 -->', '']
         lines += ['## 1. 做了什么', '',
-                  f'方案A v4 候选 `{self.cid}`，开发类型 `{s4.get("development_type")}`，开关 `{e["switch"]["name"]}`（默认关闭）。代码见 `code/`。',
+                  f'PAA 候选 `{self.cid}`，开发类型 `{s4.get("development_type")}`，开关 `{e["switch"]["name"]}`（默认关闭）。代码见 `code/`。',
                   '', f'分类依据：{s4.get("type_reason") or "S4.json 未写 type_reason"}', '']
         lines += ['## 2. 为什么有效', '', self.meta.get('summary') or 'S2→S3 的来源、筛查规则和收益预估见 `evidence/candidate.md`。', '']
         cond = f'M 范围 {t["m_ranges"] or "未知"}，阶段 {", ".join(t["phase"])}。'
@@ -329,7 +329,7 @@ class Draft:
         lines += ['', '## 8. 已知限制与风险', '']
         lines += [f'- {x}' for x in e['limits']] or ['无']
         lines += ['', '## 9. 复现步骤', '',
-                  f'在方案A v4 仓库中按 run `{self.run}` 复现：S4 微基准见 `evidence/S4.json` 的 `micro_file`；'
+                  f'在PAA 仓库中按 run `{self.run}` 复现：S4 微基准见 `evidence/S4.json` 的 `micro_file`；'
                   f'S5 用 `python3 bin/ab.py --run {self.run} --candidate {self.cid}`；S6 用 `python3 bin/drive.py quality --run {self.run} --candidate {self.cid}`。', '']
         return '\n'.join(lines)
 

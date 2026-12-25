@@ -8,7 +8,7 @@ SITE=load_site();ROOT=SITE['remote_root'];PORT=int(os.environ.get('SCHEME_A_PORT
 proc=None;t0=time.time();DEADLINE=float(os.environ.get('SCHEME_A_DEADLINE','86400'))
 def gpu_apps():
  """PIDs of compute processes on this run's GPUs (site.json gpus, nvidia-smi indices). Other cards may run other
- jobs (L7: one card group per job; gpu_lock.py queues jobs on the same cards)."""
+ jobs (one card group per job; gpu_lock.py queues jobs on the same cards)."""
  q=lambda f:[[c.strip() for c in l.split(',')] for l in subprocess.check_output(['nvidia-smi',f'--query-{f}','--format=csv,noheader'],text=True).splitlines() if l.strip()]
  index={u:i for i,u in q('gpu=index,uuid')};mine=set(SITE['gpus'].split(','))
  return '\n'.join(p for p,u in q('compute-apps=pid,gpu_uuid') if index.get(u) in mine)
@@ -23,7 +23,7 @@ def own_pids():
  for _ in range(30):own|={p for p,q in rows if q in own}
  return own
 def candidate_sglang_source(cand_dirs):
- # 修改：候选可使用独立源码；固定文件和源码内容都必须与首次测量时一致。
+ # 候选可使用独立源码；固定文件和源码内容都必须与首次测量时一致。
  selected=None
  for cand,_ in cand_dirs:
   record=Path(cand)/'sglang-source.json'
@@ -45,12 +45,12 @@ def launch(session,cand_dirs=(),observers=(),prefix=(),sglang_source=None):
  global proc
  assert proc is None and not gpu_apps(),'GPU busy at launch'
  with socket.socket() as s:s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',PORT))
- candidate_source=candidate_sglang_source(cand_dirs)  # 修改：启动前核对候选源码哈希。
+ candidate_source=candidate_sglang_source(cand_dirs)  # 启动前核对候选源码哈希。
  if candidate_source and sglang_source and candidate_source['state']['commit']!=sglang_source['commit']:
-  raise ValueError('candidate SGLang must start from the pinned baseline commit')  # 修改：固定官方起点。
+  raise ValueError('candidate SGLang must start from the pinned baseline commit')  # 固定官方起点。
  d=Path(session);assert not d.exists(),f'{d} exists';d.mkdir(parents=True)
  env=os.environ.copy();env.update(SITE['server']['env']);env.update(CUDA_VISIBLE_DEVICES=SITE['gpus'],CUDA_DEVICE_ORDER='PCI_BUS_ID',SCHEME_A_SESSION=str(d))
- sg=candidate_source['sglang'] if candidate_source else SITE.get('sglang')  # 修改：只给候选臂换源码。
+ sg=candidate_source['sglang'] if candidate_source else SITE.get('sglang')  # 只给候选臂换源码。
  if sg:  # Selected SGLang source tree (user-confirmed per launch), ahead of the env's installed package.
   assert Path(sg['pythonpath']).is_dir(),f"SGLang path missing: {sg['pythonpath']}"
   env['PYTHONPATH']=os.pathsep.join(filter(None,[sg['pythonpath'],env.get('PYTHONPATH','')]))
@@ -59,7 +59,7 @@ def launch(session,cand_dirs=(),observers=(),prefix=(),sglang_source=None):
  env['SCHEME_A_CANDIDATES']=os.pathsep.join(str(Path(c).resolve()) for c,_ in cand_dirs)
  for _,flags in cand_dirs:env.update(flags)
  for o in observers:env[o]='1'
- from common import candidate_server_args   # GATES revision 2026-11-26: a loaded candidate's server_args.json only appends
+ from common import candidate_server_args   # a loaded candidate's server_args.json only appends
  extra={str(c):candidate_server_args(c,SITE['server']['args']) for c,_ in cand_dirs};extra={k:v for k,v in extra.items() if v}
  argv=[*prefix,SITE['python'],str(BIN/'server.py'),*SITE['server']['args'],*[x for v in extra.values() for x in v],'--host','127.0.0.1','--port',str(PORT)]
  try:
@@ -89,7 +89,7 @@ def last_line(path,size=8192):
 STOP_GPU_WAIT_S=120
 def stop():
  """Kill this server's process group, then wait until none of its processes still holds one of this run's GPUs
- (nvidia-smi lags the exit; 2026-11-25 S1 AA1 was refused 'GPU busy at launch' 1 s after AA0 stopped). Only our
+ (nvidia-smi can report a process briefly after it exits). Only our
  own pids are awaited, never another job's; still listed after STOP_GPU_WAIT_S -> AssertionError."""
  global proc
  if proc:
@@ -178,7 +178,7 @@ def quality(label,session,indices=None):
  Q=SITE['quality'];raw=Path(Q['inputs']).read_bytes();assert hashlib.sha256(raw).hexdigest()==Q['input_sha256'],'quality input hash mismatch'
  inputs=json.loads(raw);tasks=json.loads(Path(Q['tasks']).read_text())
  if len(inputs)!=len(tasks) or not inputs:raise ValueError('quality inputs/tasks must have equal nonzero length')
- qs=list(range(len(inputs))) if indices is None else list(indices)  # B3: the frozen holdout or development questions
+ qs=list(range(len(inputs))) if indices is None else list(indices)  # the frozen holdout or development questions
  if not qs or len(set(qs))!=len(qs) or not all(type(i) is int and 0<=i<len(inputs) for i in qs):raise ValueError('quality question subset invalid')
  import importlib.util;sp=importlib.util.spec_from_file_location('grading',Q['grader']);g=importlib.util.module_from_spec(sp);sp.loader.exec_module(g)
  def call(k):

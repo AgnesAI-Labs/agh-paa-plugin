@@ -1,4 +1,4 @@
-"""修改：保留原有投影补采，按新授权响应开发会话提交的本轮热点需求。"""
+"""保留原有投影补采，按新授权响应开发会话提交的本轮热点需求。"""
 import hashlib
 import json
 import os
@@ -14,7 +14,7 @@ from .s3_auto import LT_VALIDATION
 
 
 def capture(run, driver, site, attempt, *, lines=None):
-    # 新增：复用续跑时的显存、端口、占用检查。实际启动前 collect 再加锁核对授权。
+    # 复用续跑时的显存、端口、占用检查。实际启动前 collect 再加锁核对授权。
     from .dev_s4 import DEV_WORKER
     from .gpu_inventory import GPU_DISCOVERY
     from .run_control import RESUME_GPU_CHECK
@@ -30,7 +30,7 @@ def capture(run, driver, site, attempt, *, lines=None):
     env['PYTHONDONTWRITEBYTECODE'] = '1'
     command = [site['python'], '-B', str(ROOT/'tools/lt_capture/collect.py'),
                '--run', str(run), '--research', '--capture']
-    # 新增：只把已经核实的行号交给固定采集器，模型不能指定命令或设备。
+    # 只把已经核实的行号交给固定采集器，模型不能指定命令或设备。
     if lines:
         command.extend(['--demand-lines', *map(str, lines)])
     log = run/'S3/development/capture.log'
@@ -48,7 +48,7 @@ def capture(run, driver, site, attempt, *, lines=None):
 
 
 def ensure_capture(run, driver, site, state, attempt):
-    # 新增：无授权或没有可补采的热点时正常研究，不调用 GPU 工具。
+    # 无授权或没有可补采的热点时正常研究，不调用 GPU 工具。
     if state.get('candidate_policy') != 'research_only' or state.get('auto_capture') is not True:
         return None
     rows = research.matching_rows(run, site)
@@ -93,7 +93,7 @@ def ensure_capture(run, driver, site, state, attempt):
 
 
 def load_captures(run, context, frozen):
-    """新增：续跑或修复前核验曾经使用的结果。已损坏、中断的回放不能自动覆盖。"""
+    """续跑或修复前核验曾经使用的结果。已损坏、中断的回放不能自动覆盖。"""
     from .dev_s4 import verify_demand_capture
     root = run/'S3/demand'
     summary = run/'S3/development/captures.json'
@@ -121,7 +121,7 @@ def load_captures(run, context, frozen):
 
 
 def fulfill(run, driver, site, context, frozen, request, attempt):
-    """新增：按实测行号去重，只有需要独立回放的未采行才占卡。"""
+    """按实测行号去重，只有需要独立回放的未采行才占卡。"""
     from .dev_s4 import verify_demand_capture
     state = read(run/'state.json')
     require(demand.authorized(state) and str(site['gpus']).isdigit(), '本实验未授权按需补采或不是单卡任务')

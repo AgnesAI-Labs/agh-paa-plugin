@@ -12,7 +12,7 @@ CATALOG_SHA256 = '6d1bad95395f9d5ab66ad96293d7bf36061d3a223bb23ca2352e0c6e1c0143
 
 
 def excerpt(value, limit):
-    # 新增：只传文本，过滤网址、本机路径和可能的凭据，避免原始资料进入提示词。
+    # 只传文本，过滤网址、本机路径和可能的凭据，避免原始资料进入提示词。
     text = ' '.join(str(value or '').split())
     text = re.sub(r'(?i)https?://\S+|/(?:mnt\d*|root|home|srv|opt|tmp)/\S+', '[省略]', text)
     text = re.sub(r'(?i)(?:sk-|ghp_|github_pat_|Bearer\s+|(?:api[_-]?key|password|secret|token)\s*[:=]\s*)\S+',
@@ -21,7 +21,7 @@ def excerpt(value, limit):
 
 
 def network_references(site, lookup):
-    # 新增：不联网。条目正文、工程代码和链接不进入候选或模型上下文。
+    # 不联网。条目正文、工程代码和链接不进入候选或模型上下文。
     folder = KB/'network/lxe-inference-optimization'
     meta = json.loads((folder/'meta.json').read_bytes())
     raw = (folder/'catalog.jsonl').read_bytes()
@@ -62,7 +62,7 @@ def network_references(site, lookup):
 
 
 if __name__ == '__main__':
-    # 修改：只查已校验的外部目录，无需加载团队事实、索引或校验脚本。
+    # 仅检索通过完整性校验的公开目录。
     site_path, lookup_path = map(Path, sys.argv[1:])
     lookup = json.loads(lookup_path.read_bytes())
     result = network_references(json.loads(site_path.read_bytes()), lookup)

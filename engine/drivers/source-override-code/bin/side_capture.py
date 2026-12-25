@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# 修改：省略历史实验名称与日期。
 """Report-only side captures for a run: token forcing and long-output consistency.
 
 Neither is a v4 stage or a gate. Both start their own servers on the run's card group, so run them only after the

@@ -10,11 +10,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path.cwd()))
 from api.run_control import CONTROL, LAUNCH
-from api.paa import S1_WORKER, S4_WORKER, S5_API_WORKER, S6_WORKER
+from api.paa import S0_WORKER, S1_WORKER, S4_WORKER, S5_API_WORKER, S6_WORKER
 from api.paa_s5 import S5_PROGRESS
 from api.paa_s67 import S67_PROGRESS, START_S6
 
@@ -55,10 +55,14 @@ subprocess.run([sys.argv[2], '-c', 'import subprocess; subprocess.run(["ninja", 
 
     def test_restore_uses_fixed_workers_and_carries_only_interrupted_round_time(self):
         for stage, worker, old, label in [
+            ('S0', S0_WORKER, '1001b252cefdc568642b2f38b82a30f4b114dbaf28af59d97b9675a2b4313421', None),
             ('S1', S1_WORKER, hashlib.sha256(S1_WORKER.encode()).hexdigest(), 'AA0'),
             ('S4', S4_WORKER, 'b7fd167c212b814ab7add79051eb086e6f1a6d63b8964e631646ce0f615f8e4f', None),
+            ('S4', S4_WORKER, 'd0b639f91bd7166d7be0132517bfdb798ad2e5dcf2aa55b65d49f920b2abb646', None),
             ('S5', S5_API_WORKER, 'b977ae9e978da54c83ba7153a5fc01addb5cbc2ce8ad825d7012c8cbd6310ff2', 'O1'),
+            ('S5', S5_API_WORKER, 'f012486aca5e670835de323f9182160ae364c04c111f3cfc547e760b25c82f6b', 'O1'),
             ('S6', S6_WORKER, '13946076cf32d9959ba29f801b3116d2e4d2d0a3e009ddcf69caf5710bb14d8c', 'qQ1'),
+            ('S6', S6_WORKER, '3c737e696e14ab9dec418014b2092c689a50ca5ea803685b01c8f8443dccf840', 'qQ1'),
         ]:
             with self.subTest(stage=stage), tempfile.TemporaryDirectory() as tmp:
                 self.check_clock(Path(tmp).resolve(), stage, worker, old, label)
@@ -67,14 +71,16 @@ subprocess.run([sys.argv[2], '-c', 'import subprocess; subprocess.run(["ninja", 
         run = root / ('20261212-api-' + '1' * 24)
         driver = str(root / 'bin/run.py')
         cid = 'DEV_1111111111111111'
-        folder = run / 'S1' if stage == 'S1' else run / 'cand' / cid / stage
+        folder = run / stage if stage in ('S0', 'S1') else run / 'cand' / cid / stage
         folder.mkdir(parents=True)
         (run / ('.api-' + stage.lower() + '.lock')).touch()
         site = run / 'site.json'
-        site.write_text(json.dumps(dict(python='/venv/bin/python')))
+        site.write_text(json.dumps(dict(python='/venv/bin/python', gpus='0', port=30030)))
         state = dict(site_sha256=hashlib.sha256(site.read_bytes()).hexdigest(), current_cand=cid, stages={})
         (run / 'state.json').write_text(json.dumps(state))
         args = [driver, 'confirm', cid]
+        if stage == 'S0':
+            args = [str(run), driver, 'confirm']
         if stage == 'S4':
             args = [driver, str(run), cid, 'confirm', str(run / 'S4-api')]
         job = run / '.api-job.json'
@@ -92,7 +98,7 @@ subprocess.run([sys.argv[2], '-c', 'import subprocess; subprocess.run(["ninja", 
         ns = {'workers': {stage: worker}}
         with patch.object(sys, 'argv', ['-', str(root), run.name, 'resume', stage, driver, str(run)]):
             exec(CONTROL.split('try:\n    print(json.dumps(control()))')[0], ns)
-        ns.update(check_resume_gpu=lambda *args: None, owners=lambda token: [])
+        ns.update(check_resume_gpu=lambda *args: None, owners=lambda token: [], reserve_gpus=Mock())
         def observe():
             item = dict(next_stage=stage, candidate=cid, status='running', **{stage.lower(): dict(status='running')})
             ns['control_status'](run, item)
@@ -100,6 +106,7 @@ subprocess.run([sys.argv[2], '-c', 'import subprocess; subprocess.run(["ninja", 
         with self.assertRaisesRegex(ValueError, '已保留断点'):
             ns['control']()
         self.assertTrue(marker.exists())
+        ns['reserve_gpus'].assert_not_called()
         record['digest'] = digest
         job.write_text(json.dumps(record))
         if label:
@@ -108,6 +115,8 @@ subprocess.run([sys.argv[2], '-c', 'import subprocess; subprocess.run(["ninja", 
             self.assertEqual(ns['control']()['status'], 'queued')
             os.close(start.call_args.kwargs['pass_fds'][0])
             self.assertTrue(start.call_args.args[0][3].startswith(worker))
+        if stage == 'S0':
+            ns['reserve_gpus'].assert_called_once_with(run, [0], 30030, s0_locked=True)
         self.assertFalse(marker.exists())
         self.assertEqual(json.loads(job.read_bytes())['digest'], hashlib.sha256(worker.encode()).hexdigest())
         if label:
@@ -292,7 +301,7 @@ class S6Recovery(unittest.TestCase):
         self.assertEqual(json.loads((self.work / 'status.json').read_bytes()), dict(status='queued', step='freeze'))
         job = json.loads((self.run_dir / '.api-job.json').read_bytes())
         self.assertEqual(job['args'], [str(self.driver), 'confirm', self.cid])
-        self.assertEqual(job['digest'], '3c737e696e14ab9dec418014b2092c689a50ca5ea803685b01c8f8443dccf840')
+        self.assertEqual(job['digest'], hashlib.sha256(S6_WORKER.encode()).hexdigest())
 
     def test_preflight_leaves_no_queue_or_archive(self):
         invalid = self.root / 'not executable'

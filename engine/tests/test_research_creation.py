@@ -1,4 +1,4 @@
-"""新增：用模拟的实验主机测试自主研究入口、授权和模型指纹，不使用 GPU。"""
+"""用模拟的实验主机测试自主研究入口、授权和模型指纹，不使用 GPU。"""
 import asyncio
 import json
 import os
@@ -24,7 +24,7 @@ def test_only_boolean_authorizes_capture(model):
             model(**request, auto_capture=invalid)
 
 
-# 新增：两个提交入口都不能仅靠策略名字、字符串或数字获得补采授权。
+# 两个提交入口都不能仅靠策略名字、字符串或数字获得补采授权。
 @pytest.mark.parametrize('model', [paa.PAARunCreate, main.TaskCreate])
 def test_demand_requires_explicit_consent(model):
     request = dict(model='Qwen/Qwen3.5-9B', objective='tpot')
@@ -140,7 +140,7 @@ def test_dev_checks_both_model_fingerprints(job):
         dev_candidate.evidence(job)
 
 
-# 修改：旧队列只有布尔值，不能因新版程序接手自动扩大授权。
+# 旧队列只有布尔值，不能因新版程序接手自动扩大授权。
 @pytest.mark.parametrize('policy', [None, 'on_demand'])
 @pytest.mark.parametrize('available', [False, True])
 def test_task_uses_path_or_stops_without_fallback(temp_store, monkeypatch, available, policy):
@@ -159,7 +159,7 @@ def test_task_uses_path_or_stops_without_fallback(temp_store, monkeypatch, avail
                       dict(status='candidate_closed', candidate_result='fail')])
     monkeypatch.setattr(paa, '_create_run', create)
     monkeypatch.setattr(paa, '_read_snapshot', lambda *a, **kw: next(snapshots))
-    # 新增：自动处理中的 S3 不能提前发出人工审批通知。
+    # 自动处理中的 S3 不能提前发出人工审批通知。
     updates = []
     save = store.update
     def observe(task_id, **kw):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host-wide GPU and port locks, so runs and hand-run benchmarks queue instead of disturbing each other (TODO L7).
+"""Host-wide GPU and port locks, so runs and hand-run benchmarks queue instead of disturbing each other.
 
   gpu_lock.py status                                   who holds which GPU / port right now
   gpu_lock.py run --gpus 0[,1] [--port P] [--timeout S] [--no-wait] -- CMD ...

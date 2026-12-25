@@ -1,4 +1,4 @@
-"""新增：按需补采只模拟推理服务和统计，使用真实锁、驱动回放和启动确认。"""
+"""按需补采只模拟推理服务和统计，使用真实锁、驱动回放和启动确认。"""
 import runpy
 import subprocess
 import sys
@@ -64,7 +64,7 @@ def test_demand_must_be_new_valid_research(run,allowed):
 
 @pytest.fixture
 def simulator(run,allowed,monkeypatch):
-    # 新增：保留 drive.trace 的采样标记、会话结束记录和真实的文件指纹。
+    # 保留 drive.trace 的采样标记、会话结束记录和真实的文件指纹。
     c = allowed
     dest = run/'S3/demand'/c.demand.key('replay',[2,4])
     original = subprocess.run
@@ -147,7 +147,7 @@ def test_demand_invalid_result_cannot_be_replayed(run,allowed,simulator,issue,mo
 
 
 def test_demand_server_keeps_batch_sync_without_projection_hook(monkeypatch,tmp_path):
-    # 新增：按需回放只安装批次 NVTX 和同步保护。
+    # 按需回放只安装批次 NVTX 和同步保护。
     from tools.lt_capture import server
     monkeypatch.setenv('SCHEME_A_NVTX','1')
     monkeypatch.setattr(sys,'path',list(sys.path))

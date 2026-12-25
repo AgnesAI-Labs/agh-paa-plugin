@@ -1,4 +1,4 @@
-"""新增：在 Node 中渲染模拟任务，不访问 API、不提交实验。"""
+"""在 Node 中渲染模拟任务，不访问 API、不提交实验。"""
 from pathlib import Path
 import shutil
 import subprocess
@@ -31,13 +31,13 @@ const run = {run_id: "demo", managed: true, next_stage: "S3", status: "needs_hum
   candidate_policy: "research_only", required_action: "review_s3_candidates", completed_stages: ["S0", "S1", "S2"],
   s3: {screening_ready: true, kernel_count: 17, knowledge_hits: 4, blocked: true, reason: "AI 开发暂不可用"}};
 renderRun(run);
-// 修改：即使开发尚未启动，也要区分本轮研究和旧任务。
+// 即使开发尚未启动，也要区分本轮研究和旧任务。
 assert.match(stage(), /AI 自主研究.*AI 开发暂不可用/);
 assert.equal(stageTitle({}, "S3"), "候选筛选");
 assert.doesNotMatch(stage(), /适配补丁|旧补丁/);
 assert.equal(nextStart(run), null);
 
-// 修改：旧报告不显示私库命中数和事实，只显示公开参考的前三项。
+// 旧报告不显示私库命中数和事实，只显示公开参考的前三项。
 const screening = {kernel_count: 17, knowledge_hits: 4, categories: []};
 const report = {run_id: run.run_id, evidence: {s3_screening: screening}};
 const evidenceText = () => text($("evidence-items"));
@@ -73,7 +73,7 @@ assert.match(stage(), /DEV_HASH.*patch.py、micro.py.*09:25/);
 assert.doesNotMatch(stage(), /没有旧补丁/);
 assert.equal($("delete-run").disabled, true);
 assert.equal(nextStart(run).url, "/pause");
-// 新增：补采进度、失败原因与现有的开发轮次一起显示。
+// 补采进度、失败原因与现有的开发轮次一起显示。
 for (const [step, label] of [["capture_check","核对补采条件"],["capture","在本轮 GPU 上补采数据"],["capture_analysis","分析补采结果"]]) {
   dev.step = step;
   renderRun(run);
@@ -154,7 +154,7 @@ let reply = {ready: true, patch_warning: "未匹配到现有补丁。"};
 const request = async () => reply;
 """ + form + """
 (async () => {
-  // 修改：旧服务缺少开关时仍能预检，不再显示旧补丁的匹配提示。
+  // 旧服务缺少开关时仍能预检，不再显示旧补丁的匹配提示。
   await checkModel();
   assert.ok(checkedModel);
   assert.equal($("model-check").hidden, true);

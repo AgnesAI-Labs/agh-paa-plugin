@@ -20,7 +20,7 @@ def test_detect_server_and_select_gpu(monkeypatch, size, occupied, reserved, loc
     env = {}
     exec(MODEL_CHECK, env)
     def query(command, **kwargs):
-        # 新增：模拟设备实际报告的硬件信息。
+        # 模拟设备实际报告的硬件信息。
         if command[1].endswith(',compute_cap'):
             return '\n'.join(f'UUID-{i}, 32607, 0, 32607, 0, 595.58.03, 12.0' for i in range(size))
         if '--query-gpu=index,uuid,name' in command:
@@ -53,7 +53,7 @@ def test_missing_and_truncated_shard(tmp_path):
     header = json.dumps({"a": {"data_offsets": [0, 2]}}).encode()
     shard = tmp_path / name
     shard.write_bytes(len(header).to_bytes(8, "little") + header + b"12")
-    assert ns["check_weights"](tmp_path) == (1, 2)  # 修改：分片数和实际权重字节数。
+    assert ns["check_weights"](tmp_path) == (1, 2)  # 分片数和实际权重字节数。
     shard.write_bytes(shard.read_bytes()[:-1])
     with pytest.raises(ValueError, match=name):
         ns["check_weights"](tmp_path)
@@ -117,7 +117,7 @@ def test_create_run_allocates_exact_count(tmp_path, monkeypatch, capsys, size, c
                 server={'args':['--tp-size','1']},gates={'primary':[['P1','tpot_tokw']]})
     template.write_text(json.dumps(site))
     def query(command, **kwargs):
-        # 新增：模拟设备实际报告的硬件信息。
+        # 模拟设备实际报告的硬件信息。
         if command[1].endswith(',compute_cap'):
             return '\n'.join(f'UUID-{i}, 32607, 0, 32607, 0, 595.58.03, 12.0' for i in range(size))
         if '--query-gpu=index,uuid,name' in command:
@@ -158,7 +158,7 @@ def test_create_run_allocates_exact_count(tmp_path, monkeypatch, capsys, size, c
 
 
 def test_count_bytes_once_per_weight_shard(tmp_path):
-    # 新增：即使索引声称的大小不正确，也按各分片实际数据长度计算。
+    # 即使索引声称的大小不正确，也按各分片实际数据长度计算。
     ns={}
     exec(MODEL_CHECK,ns)
     (tmp_path/'model.safetensors.index.json').write_text(json.dumps(dict(

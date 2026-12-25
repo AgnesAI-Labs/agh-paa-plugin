@@ -20,14 +20,14 @@ import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated  # 新增：请求参数范围约束。
+from typing import Annotated  # 请求参数范围约束。
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import paa, runner, store  # 接入真实 PAA run 查询路由。
-from . import task_execution as execution  # 新增：跨进程检查后台执行权。
+from . import task_execution as execution  # 跨进程检查后台执行权。
 from .schemas import (
     Change,
     MetricVerdict,
@@ -42,11 +42,11 @@ from .schemas import (
     TaskStatus,
 )
 
-# 修改：未连接实验服务器时仅保留原来的离线示例。
+# 未连接实验服务器时仅保留原来的离线示例。
 CATALOG = {"Qwen/Qwen3.5-9B": {"display": "Qwen3.5-9B", "params_b": 9.0}}
 
 PARAM_LIMIT_T = 2.4
-MAX_GPUS = 8              # 修改：仅用于未连接服务器时的离线示例。
+MAX_GPUS = 8              # 仅用于未连接服务器时的离线示例。
 PROFILE_GPUS = 1          # 本模型经验证的固定卡数。
 
 
@@ -111,7 +111,7 @@ async def health() -> dict:
     return {"status": "ok", "available_gpus": await available_gpu_count()}
 
 
-# 新增：查询实验主机的可见 GPU，不依赖模型目录，也不启动推理服务。
+# 查询实验主机的可见 GPU，不依赖模型目录，也不启动推理服务。
 @app.get("/v1/gpus", summary="查询可见显卡、空闲显卡和可分配显卡")
 async def gpu_inventory() -> dict:
     """显存单位为 MiB。free_gpus 是没有计算进程、任务锁及启动预留的卡数，available_gpus 还会排除保留卡和无法识别架构的卡。多卡任务按型号、架构和显存容量分组。"""
@@ -120,7 +120,7 @@ async def gpu_inventory() -> dict:
     template, driver = os.getenv("PAA_SITE_CONFIG"), os.getenv("PAA_DRIVER")
     if not template or not driver:
         raise HTTPException(503, "未配置 GPU 实验主机")
-    # 新增：同时统计已经分配、尚未进入冒烟测试的卡。
+    # 同时统计已经分配、尚未进入冒烟测试的卡。
     args = [template, driver]
     if root := os.getenv("PAA_RUNS_ROOT"):
         args.append(root)
@@ -133,7 +133,7 @@ async def gpu_inventory() -> dict:
 
 @app.get("/v1/models", response_model=ModelList)
 async def list_models() -> ModelList:
-    # 修改：在线直接使用服务器清单。
+    # 在线直接使用服务器清单。
     if os.getenv("PAA_SITE_CONFIG") and os.getenv("PAA_DRIVER"):
         return ModelList(**await paa.model_catalog())
     return ModelList(models=[ModelInfo(id=k, display_name=v["display"], params_b=v["params_b"],
@@ -142,12 +142,12 @@ async def list_models() -> ModelList:
 
 @app.post("/v1/tasks", response_model=TaskAccepted, status_code=201)
 async def create_task(req: TaskCreate) -> TaskAccepted:
-    # 修改：连接服务器时以实际探测到的卡数为准，只给离线示例设上限。
+    # 连接服务器时以实际探测到的卡数为准，只给离线示例设上限。
     if os.getenv("PAA_SITE_CONFIG") and os.getenv("PAA_DRIVER"):
         result = await paa.model_preflight(req.model,req.gpu_num)
         if not result["ready"]:
             raise HTTPException(422, result["reason"])
-        # 新增：兼容仍单独返回 busy 的预检，卡不够时不入库、不启动后台任务。
+        # 兼容仍单独返回 busy 的预检，卡不够时不入库、不启动后台任务。
         if result.get("busy"):
             raise HTTPException(409, f"当前无法凑齐 {req.gpu_num} 张符合要求的空闲 GPU")
     elif req.model not in CATALOG:
@@ -158,7 +158,7 @@ async def create_task(req: TaskCreate) -> TaskAccepted:
             detail=f"卡数 {req.gpu_num} 超限，服务配置上限为 {MAX_GPUS} 张",
         )
 
-    # 修改：保存和启动之前检查请求，拒绝未实际接通的配置。
+    # 保存和启动之前检查请求，拒绝未实际接通的配置。
     paa.validate_task_request(req.model_dump(mode="json"))
     task_id = store.create(
         model=req.model,
@@ -166,8 +166,8 @@ async def create_task(req: TaskCreate) -> TaskAccepted:
         gpu_num=req.gpu_num,
         base_image=req.base_image,
         budget_minutes=req.budget_minutes,
-        auto_capture=req.auto_capture,  # 新增：创建记录时一起提交授权。
-        capture_policy=req.capture_policy,  # 新增：保留用户选择的补采范围。
+        auto_capture=req.auto_capture,  # 创建记录时一起提交授权。
+        capture_policy=req.capture_policy,  # 保留用户选择的补采范围。
     )
     asyncio.create_task(runner.run_task(task_id))
     return TaskAccepted(task_id=task_id, status=TaskStatus.queued)
@@ -193,7 +193,7 @@ async def cancel_task(task_id: str) -> TaskState:
         TaskStatus.cancelled.value,
     ):
         raise HTTPException(status_code=409, detail="任务已结束，无法取消")
-    # 修改：运行中和等待审批都立即登记取消，后台统一读取持久状态。
+    # 运行中和等待审批都立即登记取消，后台统一读取持久状态。
     store.update(
         task_id,
         status=TaskStatus.cancelled.value,
@@ -217,7 +217,7 @@ async def approve_task(task_id: str, decision: str, note: str | None = None) -> 
     row = store.get(task_id)
     if row is None:
         raise HTTPException(status_code=404, detail="任务不存在")
-    # 修改：后台还在执行时，即使旧快照显示待审批，也不能重复恢复。
+    # 后台还在执行时，即使旧快照显示待审批，也不能重复恢复。
     if execution.is_active(task_id):
         raise HTTPException(status_code=409, detail="该任务正在处理上一次操作")
     if row["status"] != TaskStatus.needs_human.value:
@@ -253,7 +253,7 @@ async def approve_task(task_id: str, decision: str, note: str | None = None) -> 
     store.update(
         task_id,
         status=TaskStatus.running.value,
-        # 修改：批准绑定具体 run 和复核动作，不能跨步骤使用。
+        # 批准绑定具体 run 和复核动作，不能跨步骤使用。
         payload_patch={"approval": {
             "decision": decision, "note": note,
             "run_id": run_id, "required_action": action,
@@ -314,5 +314,5 @@ async def stream_task(task_id: str, request: Request) -> StreamingResponse:
 
 @app.get("/v1/tasks")
 async def list_tasks(limit: Annotated[int, Query(ge=1, le=100)] = 20) -> dict:
-    # 修改：无效数量由接口返回 422。
+    # 无效数量由接口返回 422。
     return {"tasks": store.list_recent(limit)}

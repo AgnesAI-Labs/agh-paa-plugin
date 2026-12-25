@@ -1,4 +1,4 @@
-"""新增：只在独立补采进程中标记真实投影调用，原版计算和分派保持不变。"""
+"""只在独立补采进程中标记真实投影调用，原版计算和分派保持不变。"""
 import ctypes
 import json
 import os
@@ -87,7 +87,7 @@ def install_trace_sync(folder):
 
 
 def install_observers(folder):
-    # 修改：按需回放保留批次 NVTX 和 SM120 同步保护，不加载 LT 投影标记。
+    # 按需回放保留批次 NVTX 和 SM120 同步保护，不加载 LT 投影标记。
     if folder.name not in ('LT_LAYER_NSYS','DEMAND_NSYS') or os.environ.get('SCHEME_A_NVTX') != '1':
         raise RuntimeError('只允许在 LT_LAYER_NSYS 或 DEMAND_NSYS 补采会话使用')
     sys.path.insert(0, str(BIN))

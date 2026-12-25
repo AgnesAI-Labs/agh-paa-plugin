@@ -36,7 +36,7 @@ secrets/
 credentials*
 auth.json
 site*.json
-# 新增：仅允许入库不含真实站点信息的示例。
+# 仅允许入库不含真实站点信息的示例。
 !/config/site.example.json
 !/config/runtime.env.example
 server*.json
@@ -61,7 +61,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# 新增：只分发公开目录，避免再次加入本机案例、索引和待审资料。
+# 只分发公开目录，避免再次加入本机案例、索引和待审资料。
 /drivers/knowledge/kb/*
 !/drivers/knowledge/kb/network/
 /drivers/source-override-code*/kb/entries/

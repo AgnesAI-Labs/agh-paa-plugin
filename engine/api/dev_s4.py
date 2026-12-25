@@ -6,7 +6,7 @@ from .kb_source import kb_root
 
 
 def verify_demand_capture(run, state, spec):
-    """新增：共用开发、复核和交付的按需补采核验，返回应随 S3 登记的相对路径。"""
+    """共用开发、复核和交付的按需补采核验，返回应随 S3 登记的相对路径。"""
     import hashlib, json, re
     from pathlib import Path
 
@@ -66,7 +66,7 @@ def verify_demand_capture(run, state, spec):
                 or [row['line'] for row in report['rows']] != lines
                 or report['inputs'] != {k:inputs[k] for k in names}):
             raise ValueError('按需补采结果与本轮输入或完成标记不一致')
-        # 新增：开发时已核验原始追踪指纹。后续复核小文件，避免反复读取整份大追踪库。
+        # 开发时已核验原始追踪指纹。后续复核小文件，避免反复读取整份大追踪库。
         trace = 'S2/DIAG_NSYS/trace.sqlite' if mode == 'latency' else base+'DEMAND_NSYS/trace.sqlite'
         expected = {trace}
         if mode == 'replay':
@@ -88,10 +88,10 @@ def verify_demand_capture(run, state, spec):
     return files
 
 
-# 修改：实验主机和本地开发共用同一套知识库和按需补采核验规则。
+# 实验主机和本地开发共用同一套知识库和按需补采核验规则。
 DEV_CHECKS = getsource(kb_root) + getsource(verify_demand_capture) + r"""
 def verify_kb_source(run, driver, spec):
-    # 新增：开发、复核和正式 S4 对同一份原始知识包校验。仅信任部署的驱动工具。
+    # 开发、复核和正式 S4 对同一份原始知识包校验。仅信任部署的驱动工具。
     import hashlib, json, os, re, sys
     from pathlib import Path
     item = spec.get('knowledge')
@@ -100,7 +100,7 @@ def verify_kb_source(run, driver, spec):
     key, where = item['id'], item['where']
     if where not in ('entries','methods','pending') or not re.fullmatch(r'[A-Za-z0-9][\w.-]{0,159}',key):
         raise ValueError('知识条目位置无效')
-    kb = kb_root(driver, run)  # 修改：按初筛记录核对原知识包。
+    kb = kb_root(driver, run)  # 按初筛记录核对原知识包。
     folder = kb/where/key
     if folder.resolve()!=folder or not folder.is_dir() or any(f.is_symlink() for f in folder.rglob('*')):
         raise ValueError('知识包缺失或被重定向')
@@ -125,7 +125,7 @@ def verify_kb_source(run, driver, spec):
 
 
 def check_dev_type(patch, kind):
-    # 新增：自定义 Triton 内核不能作为调用分发跳过访存检查。
+    # 自定义 Triton 内核不能作为调用分发跳过访存检查。
     import ast
     if kind == 'dispatch':
         for node in ast.walk(ast.parse(patch)):
@@ -175,8 +175,8 @@ def verify_dev_pool(run, cid, spec):
     model = json.loads(site_raw)['stack']['model']
     config = Path(model['path'])/'config.json'
     state = json.loads((run/'state.json').read_bytes())
-    verify_demand_capture(run, state, spec)  # 新增：校验已使用的每一份按需补采资料。
-    # 新增：自主研究只能加载本任务开发区真正发布的草稿。重命名旧包不能代替开发。
+    verify_demand_capture(run, state, spec)  # 校验已使用的每一份按需补采资料。
+    # 自主研究只能加载本任务开发区真正发布的草稿。重命名旧包不能代替开发。
     if state.get('candidate_policy') == 'research_only':
         folder = run/'S3/development'
         if (folder.resolve() != folder or spec.get('knowledge') or spec.get('port_of') or spec.get('kb_refs')
@@ -216,14 +216,14 @@ def verify_dev_review(run, state, cid, spec):
         raise ValueError('开发候选与 S3 复核通过的代码不一致')
 """
 
-# 新增：服务加载之前先移除控制面凭据，微基准仅继承运行所需的环境。
+# 服务加载之前先移除控制面凭据，微基准仅继承运行所需的环境。
 DEV_ENV = r"""
 def dev_secret(key):
     import re
     name = key.upper()
     if name in ('PAA_JOB_TOKEN', 'PAA_DEV_MODEL_DIR'):
         return False  # 任务进程标识和模型目录，不是访问凭据。
-    # 修改：整组过滤临时 Git 配置，避免只删配置名导致 Git 报错或配置值泄露。
+    # 整组过滤临时 Git 配置，避免只删配置名导致 Git 报错或配置值泄露。
     if name == 'GIT_CONFIG_COUNT' or re.fullmatch(r'GIT_CONFIG_(KEY|VALUE)_[0-9]+', name):
         return True
     return bool(name.startswith(('PAA_', 'OPENCODE_', 'DEEPSEEK_', 'OPENAI_', 'ANTHROPIC_'))
@@ -231,7 +231,7 @@ def dev_secret(key):
                 or re.search(r'KEY|TOKEN(?:_|$)|AUTH|PASSWORD|SECRET|CREDENTIAL|PROXY|COOKIE', name))
 """
 
-# 新增：S5/S6 启动任何候选子进程之前，核对已登记代码并剥离控制面配置。
+# S5/S6 启动任何候选子进程之前，核对已登记代码并剥离控制面配置。
 DEV_RUNTIME = DEV_ENV + r"""
 def prepare_dev_runtime(run, cid):
     import hashlib, json, os
@@ -287,7 +287,7 @@ def check_dev_install():
 
 
 def validate_dev_micro(site, path):
-    # 修改：即使微基准进程正常退出，也要逐项核对真实层、形状、分数与冻结文件。
+    # 即使微基准进程正常退出，也要逐项核对真实层、形状、分数与冻结文件。
     import math, statistics
     data = read(path)
     freeze_file = path.with_suffix('.json.freeze.json')
@@ -340,7 +340,7 @@ def validate_dev_micro(site, path):
 
 
 def memcheck_record(site):
-    # 新增：续跑和登记时复查独立检测的原始记录及其测量脚本。
+    # 续跑和登记时复查独立检测的原始记录及其测量脚本。
     validate_dev_micro(site, cand/'memcheck.json')
     log = cand/'memcheck.log'
     counts = re.findall(r'ERROR SUMMARY:\s+(\d+) errors?\b', log.read_text(errors='replace'))
@@ -350,7 +350,7 @@ def memcheck_record(site):
 
 
 def dev_memcheck(site):
-    # 新增：内核修改单独做访存检查；不将带检测开销的耗时纳入性能比较。
+    # 内核修改单独做访存检查；不将带检测开销的耗时纳入性能比较。
     check_dev_install()
     receipt = cand/'memcheck-receipt.json'
     if receipt.exists():
@@ -383,7 +383,7 @@ def dev_memcheck(site):
 
 
 def dev_results(hits, normalized):
-    # 新增：专项记录只引用本轮实际观测值，不复用生成者的验收结论。
+    # 专项记录只引用本轮实际观测值，不复用生成者的验收结论。
     check_dev_install()
     site = read(run/'site.json')
     data = validate_dev_micro(site, cand/'micro.json')

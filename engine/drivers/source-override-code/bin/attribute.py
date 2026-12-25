@@ -189,7 +189,7 @@ def analyze(path, log_path, device=0, pid=None, kernel_only=False, source=None, 
     batch, bs = 'UNATTRIBUTED', None
     uncovered[reason][0] += 1; uncovered[reason][1] += duration
    key = (name, *shape, batch, bs)
-   # 新增：可选地记录已归属的单次调用，保持 S2 默认统计与输出不变。
+   # 可选地记录已归属的单次调用，保持 S2 默认统计与输出不变。
    if tag and on_sample is not None: on_sample(key, duration, tag[3])
    instances[key][0] += 1; instances[key][1] += duration
  finally:

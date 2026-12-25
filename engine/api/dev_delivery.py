@@ -2,7 +2,7 @@
 
 from .dev_s4 import DEV_CHECKS
 
-# 新增：打包、列表和下载共用相同的验收和内容检查，绝不执行候选代码。
+# 打包、列表和下载共用相同的验收和内容检查，绝不执行候选代码。
 DEV_DELIVERY = DEV_CHECKS + r"""
 def runtime_zip(meta, patch):
     from io import BytesIO
@@ -79,7 +79,7 @@ def dev_delivery(run, state, cid, *, publish=False):
                           if row.get('role') in ('primary','ni')},
                  accuracy_diff_pp=quality['accuracy']['diff_pp'] if quality else None)
     if spec.get('knowledge'):
-        # 新增：知识草稿保留来源编号与指纹，不把原知识包和实验资料打进 ZIP。
+        # 知识草稿保留来源编号与指纹，不把原知识包和实验资料打进 ZIP。
         origin = spec['knowledge']
         require(all(record.get(k)==spec.get(k) for k in ('port_of','port','kb_refs')))
         draft['source_knowledge']={k:origin[k] for k in ('mode','where','id','package_sha256')}

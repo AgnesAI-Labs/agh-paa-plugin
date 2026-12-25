@@ -1,8 +1,8 @@
-"""修改：任务只使用随项目提供的公开知识库。"""
+"""任务只使用随项目提供的公开知识库。"""
 
 
 def kb_root(driver, run=None):
-    # 修改：API 和实验主机固定使用同一目录，不读取环境变量或驱动自带的旧库。
+    # API 和实验主机固定使用同一目录，不读取环境变量或驱动自带的旧库。
     import json
     from pathlib import Path
 
@@ -12,7 +12,7 @@ def kb_root(driver, run=None):
         raise ValueError('外部知识库缺失或已被重定向')
     if any(p != network for p in root.iterdir()):
         raise ValueError('外部知识库目录只能包含 network')
-    # 新增：旧任务可能已缓存私有资料，不能把它们带入开发、复核或登记。
+    # 旧任务可能已缓存私有资料，不能把它们带入开发、复核或登记。
     if run is not None:
         folder = Path(run)/'S3/api-screening'
         summary = json.loads((folder/'summary.json').read_bytes())

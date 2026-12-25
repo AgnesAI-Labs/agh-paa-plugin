@@ -89,7 +89,7 @@ def batch_tag(batch):
  return batch.forward_mode.name,len(rs),int(batch.extend_num_tokens or 0),ctx,sum(len(x.origin_input_ids)+len(x.output_ids) for x in rs)
 NVTX_WATCHDOG_S=1800
 if os.environ.get('SCHEME_A_NVTX')=='1':
- # nsys writes the whole trace inside cudaProfilerStop (S2 2026-11-30: 1.9 GB, ~7 min), stalling that batch past SGLang's
+ # nsys writes the whole trace inside cudaProfilerStop, stalling that batch past SGLang's
  # 300 s scheduler watchdog. Only in trace sessions, raise the hard watchdog to NVTX_WATCHDOG_S; the site command is unchanged.
  import sglang.srt.managers.scheduler as _sched_mod
  _ow=_sched_mod.create_scheduler_watchdog

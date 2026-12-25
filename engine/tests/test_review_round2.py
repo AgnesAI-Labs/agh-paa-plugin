@@ -135,7 +135,7 @@ def sha(path):
 def resume_case(tmp_path, monkeypatch):
     run = tmp_path/('20261209-api-'+'b'*24)
     work, stage = run/'S5-api', run/'cand/C/S5'
-    # 新增：用真实的小权重文件验证旧 S5 入口，只模拟 GPU 驱动。
+    # 用真实的小权重文件验证旧 S5 入口，只模拟 GPU 驱动。
     model = tmp_path/'model'
     write(model/'config.json', dict(model_type='test', dtype='bfloat16', vocab_size=120000, max_position_embeddings=2048))
     write(model/'tokenizer.json', {})
@@ -223,7 +223,7 @@ def test_resume_validates_before_launch(resume_case, monkeypatch, damage):
 @pytest.mark.parametrize('partial', [False, True, 'busy'])
 def test_resume_host_preserves_logs_and_only_launches_safe_case(resume_case, monkeypatch, capsys, partial):
     run, work, stage, driver, ns, contracts = resume_case
-    # 新增：旧版入口同样拒绝原卡被占用，并保留已有证据。
+    # 旧版入口同样拒绝原卡被占用，并保留已有证据。
     if partial == 'busy':
         sys.modules['gpu_lock'].status = lambda: [('gpu0', {})]
         sys.modules['gpu_lock'].resources = lambda i,p: ['gpu'+str(i)]

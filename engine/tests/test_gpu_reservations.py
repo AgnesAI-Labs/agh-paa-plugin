@@ -1,4 +1,4 @@
-"""新增：用四张模拟 5090 验证从提交到 S0 的显卡预留。"""
+"""用四张模拟 5090 验证从提交到 S0 的显卡预留。"""
 import asyncio
 import io
 import json
@@ -18,7 +18,7 @@ from api.model_check import MODEL_CHECK
 
 @pytest.fixture
 def submit(tmp_path, monkeypatch):
-    # 新增：只模拟硬件、模型及 PAA new，选卡和预留执行真实主机脚本。
+    # 只模拟硬件、模型及 PAA new，选卡和预留执行真实主机脚本。
     root = tmp_path / "runs"
     driver = tmp_path / "run.py"
     driver.touch()
@@ -78,7 +78,7 @@ def allocation(run):
     return site["gpus"], site["port"]
 
 
-# 新增：相同模型名的两个目录必须隔离，重复提交只复用原目录和卡数。
+# 相同模型名的两个目录必须隔离，重复提交只复用原目录和卡数。
 @pytest.mark.skipif(os.name != 'posix', reason='实验服务器使用 Linux 目录')
 def test_custom_model_submission_and_retry(submit, tmp_path):
     template = Path(os.environ['PAA_SITE_CONFIG'])
@@ -112,7 +112,7 @@ def test_custom_model_submission_and_retry(submit, tmp_path):
         assert err.value.status_code == 409
 
 
-# 新增：服务器没有预置目录时仍能获取模型列表和可用卡数。
+# 服务器没有预置目录时仍能获取模型列表和可用卡数。
 def test_missing_catalog_directory(monkeypatch, tmp_path):
     config = tmp_path/'site.json'
     config.write_text(json.dumps({'stack': {'model': {'path': str(tmp_path/'missing'/'base')}}}))
@@ -159,7 +159,7 @@ def test_release_before_s0(submit, reason):
 
 
 def test_launch_error_releases_only_failed_submission(submit, tmp_path, monkeypatch):
-    # 新增：通过提交入口触发启动失败，验证不会归还另一单的卡。
+    # 通过提交入口触发启动失败，验证不会归还另一单的卡。
     submit("a")
     monkeypatch.setattr(auto_drive, "LOG_ROOT", tmp_path / "logs")
     monkeypatch.setattr(auto_drive, "driver_env", lambda: {})
@@ -180,7 +180,7 @@ def test_live_s0_outlasts_timeout_and_releases_on_exit(submit):
 
     first = submit("a")
     stage = first / "S0"
-    # 新增：真实目录锁覆盖预留超时，退出后残留的 running 状态不能占卡。
+    # 真实目录锁覆盖预留超时，退出后残留的 running 状态不能占卡。
     fd = os.open(stage, os.O_RDONLY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)

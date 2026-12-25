@@ -2,18 +2,18 @@
 
 from .gpu_inventory import GPU_DISCOVERY
 
-# 新增：接口和实验主机共用同一规则。保留模型标识，完整路径允许中文、空格和隐藏的上级目录。
+# 接口和实验主机共用同一规则。保留模型标识，完整路径允许中文、空格和隐藏的上级目录。
 MODEL_REFERENCE = (r"(?:(?:Qwen/)?[A-Za-z0-9][A-Za-z0-9_.+-]{0,159}"
                    r"|/(?:\.*[\w@+-][\w .@+-]*/)*\w[\w .@+-]*/?)")
 
-# 新增：模型预检和 S0 实际启动均在实验主机核对 GPU 可见性。
+# 模型预检和 S0 实际启动均在实验主机核对 GPU 可见性。
 MODEL_CHECK = GPU_DISCOVERY + f"\nMODEL_REFERENCE = {MODEL_REFERENCE!r}\n" + r"""
 import json
 import subprocess
 import sys
 from pathlib import Path
 
-# 修改：模型标识仍在原目录查找，完整路径由实验主机检查。
+# 模型标识仍在原目录查找，完整路径由实验主机检查。
 import hashlib
 import re
 
@@ -23,7 +23,7 @@ def model_leaf(identifier):
     return identifier.rstrip('/').split('/')[-1]
 
 def requested_directory(template, identifier):
-    # 新增：只计算目标目录，重复提交时不依赖模型仍然在线。
+    # 只计算目标目录，重复提交时不依赖模型仍然在线。
     leaf = model_leaf(identifier)
     if identifier.startswith('/'):
         return Path(identifier)
@@ -71,7 +71,7 @@ def model_info(directory):
                 vision=bool(c.get('vision_config')), moe=bool(text.get('num_experts')))
 
 def check_custom_directory(directory):
-    # 新增：手填目录及其分词器、模板不能指向别处，保留旧任务的既有检查。
+    # 手填目录及其分词器、模板不能指向别处，保留旧任务的既有检查。
     if not directory.is_absolute() or directory.resolve(strict=True) != directory:
         raise ValueError('请填写模型的真实目录，不要使用符号链接')
     for name in ('tokenizer.json','tokenizer.model','tokenizer_config.json','chat_template.jinja'):
@@ -79,7 +79,7 @@ def check_custom_directory(directory):
             raise ValueError('分词器和对话模板不能是符号链接')
 
 def model_directory(template, identifier):
-    # 修改：校验真实目录，防止路径中的链接把模型指向别处。
+    # 校验真实目录，防止路径中的链接把模型指向别处。
     directory = requested_directory(template, identifier)
     if not directory.is_absolute() or not directory.is_dir():
         raise ValueError('服务器未找到该模型目录')
@@ -90,7 +90,7 @@ def model_directory(template, identifier):
     return directory
 
 def validate_protocol(site, directory, info, count=None):
-    # 新增：实测负载用 [1000,100000) 的词元和冻结的上下文长度。
+    # 实测负载用 [1000,100000) 的词元和冻结的上下文长度。
     if (info['params_b'] or 0) >= 2400:
         raise ValueError('模型参数量达到或超过 2.4T')
     if not isinstance(info['vocab_size'],int) or info['vocab_size'] < 100000:
@@ -109,7 +109,7 @@ def validate_protocol(site, directory, info, count=None):
             raise ValueError('模型注意力头数与所选 GPU 张数不匹配')
 
 def model_site(template, identifier, count=None):
-    # 新增：只替换模型相关参数，运行环境、负载和验收规则继承已核准模板。
+    # 只替换模型相关参数，运行环境、负载和验收规则继承已核准模板。
     import copy
     model = template['stack']['model']
     leaf = model_leaf(identifier)
@@ -118,7 +118,7 @@ def model_site(template, identifier, count=None):
     directory = model_directory(template, identifier)
     info = model_info(directory)
     validate_protocol(template, directory, info, count)
-    # 修改：同名异址也必须重建启动参数，不能沿用原模型的受信设置。
+    # 同名异址也必须重建启动参数，不能沿用原模型的受信设置。
     if leaf == model['name'] and directory == Path(model['path']):
         if info['quant'] != model['quant']:
             raise ValueError('原始模板与模型权重配置不符')
@@ -131,7 +131,7 @@ def model_site(template, identifier, count=None):
     result['stack']['model'] = dict(name=leaf, path=str(directory), quant=info['quant'],
         arch=arch, draft=None, checkpoint_sha256=None, architecture=info['architecture'],
         config_sha256=info['config_sha256'])
-    # 新增：记录目录来源，启动和恢复按原方式核对，旧任务仍按列表名称处理。
+    # 记录目录来源，启动和恢复按原方式核对，旧任务仍按列表名称处理。
     if identifier.startswith('/'):
         result['stack']['model']['custom_path'] = True
     result['name'] = leaf
@@ -154,11 +154,11 @@ def model_site(template, identifier, count=None):
     return result
 
 def require_model(site):
-    # 修改：以本次冻结的模型和启动参数为准，同时检查配置指纹。
+    # 以本次冻结的模型和启动参数为准，同时检查配置指纹。
     model = site['stack']['model']
     directory = Path(model['path'])
     args = site['server']['args']
-    # 新增：启动和恢复时重新检查手填路径，避免预检之后把上级目录换成链接。
+    # 启动和恢复时重新检查手填路径，避免预检之后把上级目录换成链接。
     if model.get('custom_path'):
         check_custom_directory(directory)
     info = model_info(directory)
@@ -171,7 +171,7 @@ def require_model(site):
     return check_weights(directory)
 
 def check_weights(directory):
-    # 修改：同时兼容单文件和带索引的分片权重。
+    # 同时兼容单文件和带索引的分片权重。
     index = directory/'model.safetensors.index.json'
     if not index.exists():
         shards = {'model.safetensors':None}
@@ -190,7 +190,7 @@ def check_weights(directory):
     missing = [name for name in shards if (directory/name).is_symlink() or not (directory/name).is_file()]
     if missing:
         raise ValueError('模型缺少权重分片：' + '、'.join(missing))
-    # 新增：实际张量字节数不含文件头，每个分片只计一次。
+    # 实际张量字节数不含文件头，每个分片只计一次。
     weight_bytes = 0
     for name, tensors in shards.items():
         path = directory/name
@@ -218,13 +218,13 @@ def allocated_site(site, indices, port, profile=None):
     import copy
     result = copy.deepcopy(site)
     count = len(indices)
-    # 修改：卡数不固定，仍要求设备不重复。
+    # 卡数不固定，仍要求设备不重复。
     if count < 1 or len(set(indices)) != count:
         raise ValueError('至少选择 1 张 GPU，且卡号不能重复')
     result['gpus'] = ','.join(str(i) for i in indices)
     result['port'] = port
-    # 新增：卡数和端口与本次实际分配一致。
-    # 修改：新任务使用实际硬件，清除模板里的旧型号和缓存规格。
+    # 卡数和端口与本次实际分配一致。
+    # 新任务使用实际硬件，清除模板里的旧型号和缓存规格。
     if profile is not None:
         if profile['count'] != count:
             raise ValueError('硬件清单与分配卡数不一致')
@@ -245,7 +245,7 @@ def allocated_site(site, indices, port, profile=None):
     return result
 
 def check_group_memory(site, groups, count, weight_bytes):
-    # 新增：SGLang 会给运行时预留部分显存。按每卡最低权重需求筛查，实际缓存仍由 S0 验证。
+    # SGLang 会给运行时预留部分显存。按每卡最低权重需求筛查，实际缓存仍由 S0 验证。
     fraction = 1.0
     args = site['server']['args']
     for i, arg in enumerate(args):
@@ -283,20 +283,20 @@ def fixed_gpu(site, driver, weight_bytes=None):
     tp = next((int(args[args.index(f)+1]) for f in ('--tp-size', '--tp') if f in args), 1)
     if not all(i.isdecimal() for i in indices) or len(set(indices)) != tp or len(indices) != tp:
         raise ValueError('冻结卡号与张量并行数不一致')
-    # 修改：只认可当前可见、与冻结配置匹配的卡，不能换卡或越过容器限制。
+    # 只认可当前可见、与冻结配置匹配的卡，不能换卡或越过容器限制。
     cards = gpu_cards(site, driver, fixed=True)
     verify_assignment(site, cards)
     chosen = [c for c in cards if str(c['index']) in indices]
     if any(c['reserved'] for c in chosen):
         raise ValueError('选中的 GPU 已被保留')
     busy = any(c['busy'] for c in chosen)
-    # 修改：排队结束、实际启动前再次核对指定卡的剩余显存。
+    # 排队结束、实际启动前再次核对指定卡的剩余显存。
     if not busy and weight_bytes is not None:
         check_group_memory(site, [chosen], tp, weight_bytes)
     return dict(gpu_index=int(indices[0]),gpu_indices=list(map(int,indices)),required_gpus=tp,available_gpus=0 if busy else tp,busy=busy)
 
 def gpu_port(site, index):
-    # 新增：模板卡保留原端口，其余物理卡各有独立端口。
+    # 模板卡保留原端口，其余物理卡各有独立端口。
     base, preferred = int(site['port']), int(str(site['gpus']).split(',')[0])
     if index == preferred:
         return base
@@ -306,12 +306,12 @@ def gpu_port(site, index):
     return port
 
 def select_gpu(site, driver, count=1, weight_bytes=None, pending=None):
-    # 修改：接受用户填写的正整数。
+    # 接受用户填写的正整数。
     if type(count) is not int or count < 1:
         raise ValueError('GPU 卡数必须是大于 0 的整数')
-    # 修改：识别、预检和创建任务共用同一份可见设备和占用规则。
-    cards = gpu_cards(site, driver, pending=pending)  # 修改：排除已接单、尚未取得运行锁的卡。
-    # 修改：只在同一型号、架构、容量中凑齐指定张数，不能降卡或跨组拼卡。
+    # 识别、预检和创建任务共用同一份可见设备和占用规则。
+    cards = gpu_cards(site, driver, pending=pending)  # 排除已接单、尚未取得运行锁的卡。
+    # 只在同一型号、架构、容量中凑齐指定张数，不能降卡或跨组拼卡。
     groups = {}
     for c in cards:
         if c['supported'] and not c['reserved']:
@@ -324,7 +324,7 @@ def select_gpu(site, driver, count=1, weight_bytes=None, pending=None):
     preferred = str(site['gpus']).split(',')[0]
     def priority(c):
         return (c['busy'], str(c['index']) != preferred, c['index'])
-    # 修改：浏览模型时还没有选卡。明确提交卡数后，预检和创建共用相同检查。
+    # 浏览模型时还没有选卡。明确提交卡数后，预检和创建共用相同检查。
     pools = list(groups.values())
     if weight_bytes is not None:
         idle = [[c for c in group if c['available']] for group in pools]

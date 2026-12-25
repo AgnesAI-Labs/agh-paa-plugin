@@ -9,7 +9,7 @@ from . import store
 
 @contextmanager
 def claim(task_id):
-    # 新增：使用系统文件锁，进程退出后自动释放，不靠业务状态猜是否仍在运行。
+    # 使用系统文件锁，进程退出后自动释放，不靠业务状态猜是否仍在运行。
     directory = store.DB_PATH.with_name(store.DB_PATH.stem + "-drivers")
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / (hashlib.sha256(task_id.encode()).hexdigest() + ".lock")

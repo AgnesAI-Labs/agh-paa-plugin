@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os  # 修改：abandon 需要读取环境变量。
+import os  # abandon 需要读取环境变量。
 import sys
 import time
 from pathlib import Path
@@ -51,7 +51,7 @@ def sha(path):
 if not state_path.is_file():
     emit('refused', reason='state.json 不存在')
 
-# 修改：先锁住 worker，再锁状态；进程退出时由系统释放，覆盖整个读写过程。
+# 先锁住 worker，再锁状态；进程退出时由系统释放，覆盖整个读写过程。
 import fcntl
 guards = []
 for name in ('.api-s4.lock', '.api-s5.lock', '.api-s6.lock', '.drive.lock'):
@@ -91,7 +91,7 @@ if state.get('current_cand') != cid:
 if cand.get('result') is not None:
     emit('already_closed', result=cand['result'])
 
-# 修改：独占创建备份，保留检查时的原始字节，不覆盖历史。
+# 独占创建备份，保留检查时的原始字节，不覆盖历史。
 stamp = f'{time.strftime("%Y%m%d-%H%M%S")}-{time.time_ns()}'
 backup = run / f'state.json.bak-{stamp}'
 with backup.open('xb') as output:
@@ -107,7 +107,7 @@ cand['abandoned'] = dict(
 state['current_cand'] = None
 state['updated'] = time.strftime('%Y-%m-%d %H:%M:%S')
 
-# 修改：额外检测未遵守共享锁的写入；发现变化保留现场并拒绝覆盖。
+# 额外检测未遵守共享锁的写入；发现变化保留现场并拒绝覆盖。
 if state_path.read_bytes() != original_state:
     emit('refused', reason='状态在核对期间发生变化，请重新读取')
 temporary = run / f'state.json.tmp-{time.time_ns()}'

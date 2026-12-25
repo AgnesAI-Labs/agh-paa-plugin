@@ -9,7 +9,7 @@ import graphCoverage from './graph_coverage.py'
 // Only the private host copy assembles these commands. LAUNCH is shared by
 // first launch and resume; leave worker code/digests and the GPU image intact.
 const hooks = [
-  ['run_control.py', '09ef1c58a3aea257635c17f5006ea369f83ff144cf4acb01e57024901d7ae01d', [
+  ['run_control.py', 'cc70587b578eefe1165845bf2436028200b953ef0b6a6ddebe9d5e20e98c6ca2', [
     ['def owners(token):', `${roundClock}\n${graphCoverage}\ndef owners(token):`],
     ["            status = json.loads(marker.read_bytes())['status']", `            pause = json.loads(marker.read_bytes())
             status = pause['status']
@@ -33,15 +33,19 @@ const hooks = [
     ['    temp.write_text(json.dumps(record))', `    if clock:
         record['clock'] = clock
     temp.write_text(json.dumps(record))`],
-    // Only the audited 04f05ee3 -> e7f7504 Git environment change is compatible.
+    // Accept exact predecessors with equivalent Git setup or comment-only changes.
     // Still run today's trusted worker, never code or a digest supplied by a client.
     ["    if (name!=stage or hashlib.sha256(worker.encode()).hexdigest()!=record['digest']", `    current = hashlib.sha256(worker.encode()).hexdigest()
-    predecessor = {
-        'd0b639f91bd7166d7be0132517bfdb798ad2e5dcf2aa55b65d49f920b2abb646': 'b7fd167c212b814ab7add79051eb086e6f1a6d63b8964e631646ce0f615f8e4f',
-        'f012486aca5e670835de323f9182160ae364c04c111f3cfc547e760b25c82f6b': 'b977ae9e978da54c83ba7153a5fc01addb5cbc2ce8ad825d7012c8cbd6310ff2',
-        '3c737e696e14ab9dec418014b2092c689a50ca5ea803685b01c8f8443dccf840': '13946076cf32d9959ba29f801b3116d2e4d2d0a3e009ddcf69caf5710bb14d8c',
+    predecessors = {
+        '5dd88a1695c1079f5b97392881087bde7fccaee2a00392acc24d9a1714720ada': ('1001b252cefdc568642b2f38b82a30f4b114dbaf28af59d97b9675a2b4313421',),
+        'b3a29b29d60a5a8c859eed1d7b556371b293c90850cffe78c23d1fb62bb3ae7b': ('d0b639f91bd7166d7be0132517bfdb798ad2e5dcf2aa55b65d49f920b2abb646',
+                                                                             'b7fd167c212b814ab7add79051eb086e6f1a6d63b8964e631646ce0f615f8e4f'),
+        '1a2f34346d3b6cc574df5ed9bd524aa7b8958efbf902ff9ff61e883f95faac6c': ('f012486aca5e670835de323f9182160ae364c04c111f3cfc547e760b25c82f6b',
+                                                                             'b977ae9e978da54c83ba7153a5fc01addb5cbc2ce8ad825d7012c8cbd6310ff2'),
+        'a8f10f3f19f868fbfc22e65a26e886b6d9dc9af06c3532dde8279eff3a3c8855': ('3c737e696e14ab9dec418014b2092c689a50ca5ea803685b01c8f8443dccf840',
+                                                                             '13946076cf32d9959ba29f801b3116d2e4d2d0a3e009ddcf69caf5710bb14d8c'),
     }
-    if (name!=stage or record['digest'] not in (current, predecessor.get(current, current))`],
+    if (name!=stage or record['digest'] not in (current, *predecessors.get(current, ()))`],
     ['    for path in partial:', `    if name == 'S4' and (work/'status.json').is_file() and not marker.exists():
         if json.loads(checked(work/'status.json').read_bytes()).get('status') == 'failed':
             if partial:
@@ -64,19 +68,19 @@ const hooks = [
     ['subprocess.Popen(argv, **options)', 'subprocess.Popen(argv, env=env, **options)'],
     ['env=dict(os.environ,PAA_JOB_TOKEN=token)', 'env=dict(env,PAA_JOB_TOKEN=token)'],
   ]],
-  ['research_capture.py', '0a95d2c039827008c15a5cf32279729736e82a3f8b1abcc530771cb61cccdcbc', [
+  ['research_capture.py', '0624bbc177cbbe777809b13092367fe3858cac57adbb92c9f820e2513b93f6c3', [
     ['def capture(', `${inferenceEnv}\ndef capture(`],
     ["    env['PYTHONDONTWRITEBYTECODE']", `    env['PATH'] = _inference_path(site['python'], env.get('PATH', ''))
     env['PYTHONDONTWRITEBYTECODE']`],
   ]],
-  ['dev_probe.py', 'f9c7c51f41a2fa60593c4b6bea31971efbbb6619937c6adc0a73a794829b68d6', [
+  ['dev_probe.py', '1dec7388516f77645d36475ed353e304f98215b3647e0d26be78471e7c9f10a5', [
     ['def measure(', `${inferenceEnv}\ndef measure(`],
     ['    env.update(PAA_DEV_MODEL_DIR=', `    env['PATH'] = _inference_path(site['python'], env.get('PATH', ''))
     env.update(PAA_DEV_MODEL_DIR=`],
   ]],
 ]
 
-const localSnapshot = ['paa.py', 'dc0977b33cbeb86de2c37db04fddf2e4793cb270027a755e03e6ea4afd7fa46e', [
+const localSnapshot = ['paa.py', '7761a219d6c4fb577870e07a11ee270afb24379d0796922c6fb8ad3e25f21b61', [
   ['    return rows[0]', `    from .capture_history import local_history
     row = rows[0]
     if row.get('capture_policy') == 'on_demand' and row.get('s3'):

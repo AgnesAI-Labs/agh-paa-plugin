@@ -292,7 +292,7 @@ def test_stage_settings_still_requires_the_three_it_needs():
         ("verify_s5_mechanism", "accept", "s5_review"),
         ("review_api_s5", "accept", "s5_review"),
         ("register_s5", "approve", "s5_finish"),
-        # 修改：验证独立的续跑入口。
+        # 验证独立的续跑入口。
         ("review_s5_interruption", "accept", "s5_resume"),
     ],
 )

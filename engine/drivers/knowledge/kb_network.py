@@ -67,7 +67,7 @@ def environment_match(row, ctx):
     else:
         m = _norm_tag(model)
         tags = [_norm_tag(t) for t in md if _norm_tag(t)]
-        # 修改：纯中文名称规范化后可能为空，不能误判为匹配每个模型。
+        # 纯中文名称规范化后可能为空，不能误判为匹配每个模型。
         if m and any(m == t or m in t or t in m for t in tags):
             model_match = 'same'
             notes.append(f'模型 {model} 与条目模型标签一致')
@@ -131,7 +131,7 @@ def _score_row(row, terms, ctx=None):
 
 
 def search_rows(rows, terms, ctx, limit=3):
-    # 修改：只检索当前热点，保留上游按分数、日期、编号的稳定排序。
+    # 只检索当前热点，保留上游按分数、日期、编号的稳定排序。
     out = []
     for row in rows:
         score, _, matched = _score_row(row, terms, ctx)

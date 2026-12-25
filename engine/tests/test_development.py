@@ -1,4 +1,4 @@
-"""新增：在独立目录验证开发、修复和签名绑定。测试不启动模型或使用 GPU。"""
+"""在独立目录验证开发、修复和签名绑定。测试不启动模型或使用 GPU。"""
 from contextlib import nullcontext
 import json
 from pathlib import Path
@@ -41,7 +41,7 @@ def job(tmp_path,monkeypatch):
     code.dump(run/'S2/breakdown.json',dict(coverage_pass=True,coverage_pct=99))
     data={f:code.sha(run/f) for f in ('S2/kernels.csv','S2/breakdown.json')}
     code.dump(run/'state.json',dict(stages=dict(S0={},S1={},S2=dict(evidence=data)),site_sha256=code.sha(run/'site.json')))
-    # 修改：模拟和驱动同级的公开目录及仅含外部参考的筛选结果。
+    # 模拟和驱动同级的公开目录及仅含外部参考的筛选结果。
     (tmp_path/'knowledge/kb/network').mkdir(parents=True)
     extra = dict(source='lxe-inference-optimization', catalog_size=905, catalog_sha256='0'*64, network=[])
     code.dump(bundle/'summary.json',dict(source_sha256={**data,'site.json':code.sha(run/'site.json')},
@@ -64,7 +64,7 @@ def job(tmp_path,monkeypatch):
     return run
 
 
-# 修改：外部参考进入开发材料，环境变量不能把资料来源切回旧目录。
+# 外部参考进入开发材料，环境变量不能把资料来源切回旧目录。
 def test_supplemental_knowledge_in_developer_context(job, tmp_path, monkeypatch):
     monkeypatch.setenv('PERF_AGENT_KB', str(tmp_path/'private'))
     path = job/'S3/api-screening/summary.json'
@@ -106,7 +106,7 @@ def selected(run,cid):
     return dict(id=cid,manifest_sha256=code.sha(manifest),pins=code.read(manifest)['pins'])
 
 
-# 修改：仅旧任务保留找不到固定包才开发的逻辑。
+# 仅旧任务保留找不到固定包才开发的逻辑。
 def test_legacy_dev_takes_over_only_on_missing_package(job,monkeypatch):
     monkeypatch.setattr(paa,'_run_paa',lambda *a,**k:dict(status='conflict',reason='invalid'))
     with pytest.raises(StageReviewError,match='invalid'):
@@ -216,7 +216,7 @@ def test_agent_environment_excludes_server_secrets(monkeypatch):
 
 @pytest.mark.parametrize('statement',['import triton.language as tl','from triton import language as tl'])
 def test_gpu_memory_load_requires_kernel_checks(statement):
-    # 新增：允许读取 GPU 内存，同时拒绝用分发类型跳过安全检查。
+    # 允许读取 GPU 内存，同时拒绝用分发类型跳过安全检查。
     patch = statement+'\nimport triton\n@triton.jit\ndef kernel(x):\n    return tl.load(x)\n'
     code.check_module(patch,'patch.py')
     checks = {}
@@ -254,7 +254,7 @@ def test_review_holds_before_registering_or_measuring(job,monkeypatch):
 
 
 def test_private_hits_never_reach_developer(job, monkeypatch):
-    # 修改：混入旧命中时，在请求开发模型之前停止。
+    # 混入旧命中时，在请求开发模型之前停止。
     code.dump(job/'S3/api-screening/kb-lookup.json',dict(rows=[dict(hits=[dict(id='old',where='entries')])]))
     monkeypatch.setattr(dev,'run_agent',lambda *a:pytest.fail('不能发送私有命中'))
     with pytest.raises(StageReviewError,match='非公开知识条目'):

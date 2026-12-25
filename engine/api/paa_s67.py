@@ -1,6 +1,6 @@
 """PAA S6 holdout quality and S7 acceptance report endpoints."""
 
-from .dev_delivery import DEV_DELIVERY  # 新增：按本轮证据生成运行时补丁和知识草稿。
+from .dev_delivery import DEV_DELIVERY  # 按本轮证据生成运行时补丁和知识草稿。
 
 S67_COMMON = r"""
 import hashlib
@@ -26,7 +26,7 @@ def read_json(path):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
-# 修改：供 S6 启动脚本写入新状态，拒绝覆盖已有证据。
+# 供 S6 启动脚本写入新状态，拒绝覆盖已有证据。
 def write_new(path, value):
     with path.open('x', encoding='utf-8') as file:
         json.dump(value, file, ensure_ascii=False, allow_nan=False, indent=2)
@@ -96,7 +96,7 @@ def s6_progress(run, read, site, cid):
     elif current == 'pending' and (stage/'quality-frozen.json').is_file():
         # 外部启动过的 S6 没有 API 工人记录，不能再次启动。
         current = 'needs_human'
-    # 修改：按冻结顺序找实际启动但尚未完成的轮次，不能按奇偶猜版本。
+    # 按冻结顺序找实际启动但尚未完成的轮次，不能按奇偶猜版本。
     completed = [label for label in labels if (stage/label/'done.json').is_file()]
     progress = dict(status=current, worker_step=step, planned_sessions=len(labels),
                     completed_sessions=len(completed))
@@ -228,7 +228,7 @@ def main():
     try:
         status('running',step)
         site=read_json(run/'site.json')
-        if candidate.startswith('DEV_'):  # 新增：只交给 S6 已通过 S4 的补丁，清理外部凭据。
+        if candidate.startswith('DEV_'):  # 只交给 S6 已通过 S4 的补丁，清理外部凭据。
             prepare_dev_runtime(run, candidate)
         with (run/'.drive.lock').open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX)
@@ -250,7 +250,7 @@ if __name__=='__main__':
     main()
 """
 
-# 新增：为后台任务保存可恢复的启动信息。
+# 为后台任务保存可恢复的启动信息。
 from .run_control import LAUNCH
 
 START_S6 = LAUNCH + S67_COMMON + r"""
@@ -260,7 +260,6 @@ import sys
 
 root, rid, driver_arg, confirmation, cid = sys.argv[1:]
 run = Path(root).resolve()/rid
-# 修改：只匹配标准任务编号，去掉旧实例的专用例外。
 if (not re.fullmatch(r'\d{8}-api-[0-9a-f]{24}',rid)
         or run.is_symlink() or not (run/'state.json').is_file()):
     sys.exit(4)
@@ -311,7 +310,6 @@ import sys
 
 root,rid,driver_arg=sys.argv[1:]
 run=Path(root).resolve()/rid
-# 修改：只匹配标准任务编号，去掉旧实例的专用例外。
 if (not re.fullmatch(r'\d{8}-api-[0-9a-f]{24}',rid)
         or run.is_symlink() or not (run/'state.json').is_file()):
     sys.exit(4)
@@ -337,14 +335,14 @@ def report_text(cid, verdict, stages, folder):
         lines.append(f"- 专属 kernel 证据行：{positions}。")
     manifest = run/'S3'/'candidates'/cid/'manifest.json'
     if manifest.is_file():
-        manifest_name = manifest.relative_to(run).as_posix()  # 修改：与登记时的相对路径分隔符一致。
+        manifest_name = manifest.relative_to(run).as_posix()  # 与登记时的相对路径分隔符一致。
         expected = stages['S4']['evidence'].get(manifest_name)
         if expected != sha(manifest):
             raise ValueError('Registered S4 manifest changed')
         description = read_json(manifest)['op_signature']
     else:
-        description = 'BF16 down_proj M=4、8 cuBLASLt' if cid=='FFN_DOWN_LT' else cid  # 修改：不误标其他候选。
-    # 修改：新候选还支持修改算子和新算子，不能一律写为分派。
+        description = 'BF16 down_proj M=4、8 cuBLASLt' if cid=='FFN_DOWN_LT' else cid  # 不误标其他候选。
+    # 新候选还支持修改算子和新算子，不能一律写为分派。
     lines += [f'- 优化目标为 {description}。' if cid.startswith('DEV_') else f'- 分派：{description}。',
               f"- 机制和关键路径证据：{perf.get('mechanism_file') or '未完成机制核对'}。",'',
               '## S5 性能',f"- {perf['overall']}。"]
@@ -383,7 +381,7 @@ def report_text(cid, verdict, stages, folder):
     return '\n'.join(lines)
 
 
-# 新增：只在 S7 正式登记完成后打包。中断重试只补交付，不重复登记。
+# 只在 S7 正式登记完成后打包。中断重试只补交付，不重复登记。
 def publish_dev(cid, status):
     try:
         state = read_json(run/'state.json')

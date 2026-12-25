@@ -63,8 +63,8 @@ def validate_launch_confirmation(path,site):
  return conf
 
 def sglang_source_state(site):
- """Content identity of the selected SGLang source tree (N3): commit, plus a hash of every uncommitted change.
- A dirty tree is allowed (user decision 2026-11-18) but must stay identical for the whole run. None if site has no sglang."""
+ """Content identity of the selected SGLang source tree: commit, plus a hash of every uncommitted change.
+ A dirty tree is allowed but must stay identical for the whole run. None if site has no sglang."""
  sg=site.get('sglang')
  if not sg:return None
  path=Path(sg['path'])
@@ -99,7 +99,7 @@ def pin_sglang_source(run,site):
                    f'  pinned : {sglang_source_summary(pinned)}\n  current: {sglang_source_summary(cur)}')
  return cur
 def agent_source(root=PKG):
- """v4 code identity for every stage contract (L17 point 4; SpecPilot's controller is callable, not editable):
+ """Code identity for every stage contract:
  the repo commit, and bin/ (every measuring and judging script) must have no uncommitted or untracked change."""
  def git(*args):
   r=subprocess.run(['git','-C',str(root),*args],capture_output=True)
@@ -144,12 +144,12 @@ def effective_gates(run,gates,contract):
   if not p.is_file() or sha(p)!=digest:raise ValueError(f'gates revision {name} missing or changed since the S5 contract')
   doc=load(p)
   out.update(check_gates_revision(doc,gates,name))
-  # 新增：只有新任务冻结的修订可启用容错。
+  # 只有新任务冻结的修订可启用容错。
   if name=='gates-revision-ni-budget.json':
    if doc.get('ni_policy')!={'max_exceptions':2,'ceiling_pct':5}:raise ValueError('Invalid S5 NI policy')
    out['ni_policy']=doc['ni_policy']
  return out
-# ---- GATES revision 2026-11-26: stress phase P3, gate_profile, candidate server args ----
+# ---- Stress phase P3, gate_profile, candidate server args ----
 STRESS_DEFAULT=dict(k_candidates=[4,6,8],kv_usage_min=0.8,queue_frac_min=0.2)
 def stress_config(site):
  """The site's stress phase or None. Site: workload.phases has [name, null] (k is calibrated at S0 and frozen in
@@ -209,7 +209,7 @@ def scheduler_log_stats(text):
  return dict(sched_lines=len(lines),max_full_token_usage=max(use) if use else None,queue_lines=queued,
              queue_line_frac=queued/len(lines) if lines else None)
 def choose_stress_k(levels,cfg):
- """GATES revision 2026-11-26: the smallest k whose level reached full token usage >= kv_usage_min or had '#queue-req' > 0
+ """the smallest k whose level reached full token usage >= kv_usage_min or had '#queue-req' > 0
  on >= queue_frac_min of the scheduler lines; none -> k = largest tried, saturated false (P3 report only)."""
  for lv in sorted(levels,key=lambda x:x['k']):
   u,q=lv.get('max_full_token_usage'),lv.get('queue_line_frac')
@@ -226,7 +226,7 @@ def memory_launch_record(log_path):
  return dict(max_total_num_tokens=vals[0],lines=[l[:400] for l in lines][:40])
 QUALITY_SPLIT_SEED=20261119;QUALITY_DEV_SIZE=319
 def quality_split(tasks,seed=QUALITY_SPLIT_SEED,dev_size=QUALITY_DEV_SIZE):
- """B3 D1 (user 2026-11-19, "(a) 难度代理分层"): stratify questions by solution steps, the count of <<...>> in the
+ """Stratify questions by solution steps, the count of <<...>> in the
  reference answer, and draw each stratum's proportional share of the development set with a fixed seed; the rest is
  the holdout set. Model-free, so it can be frozen at S0 (the proposal's baseline-A/A strata exist only after S1)."""
  import random

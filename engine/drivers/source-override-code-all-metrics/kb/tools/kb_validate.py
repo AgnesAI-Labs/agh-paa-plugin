@@ -78,7 +78,7 @@ def file_sha256(path):
 def package_sha256(pkg):
     """Hash over sorted (relative path, file sha256) pairs; independent of mtimes."""
     h = hashlib.sha256()
-    # 修改：按路径各段的原始大小写排序，与 Linux 上原知识库的顺序一致。
+    # 按路径各段的原始大小写排序，确保跨平台校验一致。
     files = (p for p in Path(pkg).rglob('*') if p.is_file())
     for f in sorted(files, key=lambda p: p.parts):
         h.update(f'{f.relative_to(pkg).as_posix()}\0{file_sha256(f)}\n'.encode())

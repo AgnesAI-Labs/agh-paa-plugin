@@ -1,4 +1,4 @@
-"""新增：验证原版投影补采授权、适配和防重入，不调用 GPU。"""
+"""验证原版投影补采授权、适配和防重入，不调用 GPU。"""
 import csv
 import hashlib
 import json
@@ -59,7 +59,7 @@ def test_only_measured_decode_signatures(run, monkeypatch):
 def prepared(run,monkeypatch):
     if sys.platform != 'linux':
         pytest.skip('驱动依赖 Linux 文件锁')
-    # 新增：仅在临时目录使用真实驱动的文件锁、启动确认和输入校验。
+    # 仅在临时目录使用真实驱动的文件锁、启动确认和输入校验。
     monkeypatch.syspath_prepend(str(run))
     from tools.lt_capture import collect
     monkeypatch.setenv('SCHEME_A_LOCK_DIR', str(run/'locks'))
@@ -104,7 +104,7 @@ def test_do_not_overwrite_existing_evidence(run,prepared,name):
 
 def test_no_old_candidate_and_no_real_gpu(run,prepared,monkeypatch):
     c = prepared
-    # 新增：只替代编译、启动与追踪。使用真实锁、合同、确认及防重复校验。
+    # 只替代编译、启动与追踪。使用真实锁、合同、确认及防重复校验。
     original = subprocess.run
     def fake_compile(cmd,*args,**kwargs):
         if cmd[0]=='nvcc':
@@ -132,7 +132,7 @@ def test_no_old_candidate_and_no_real_gpu(run,prepared,monkeypatch):
     with c.gpu_lock.hold('0',30111,wait=False), pytest.raises(ValueError,match='GPU lock'):
         c.main()
     assert not dest.exists() and not (run/'launch-confirmation.json').exists()
-    # 新增：从开发入口传到真实脚本，回读脚本生成的授权、冻结资料和报告。
+    # 从开发入口传到真实脚本，回读脚本生成的授权、冻结资料和报告。
     from api import research_capture, run_control
     header = {'model.language_model.layers.0.'+layer+'.weight':dict(shape=[4096,k],dtype='BF16')
               for layer,k in [('linear_attn.out_proj',4096),('mlp.down_proj',12288)]}
@@ -167,7 +167,7 @@ def test_no_old_candidate_and_no_real_gpu(run,prepared,monkeypatch):
 
 
 def test_capture_filters_git_config_as_a_group(run, monkeypatch):
-    # 新增：通过补采入口调用真实 Git，确认临时配置不会残缺或泄露。
+    # 通过补采入口调用真实 Git，确认临时配置不会残缺或泄露。
     from api import research_capture, run_control
     write(run/'state.json', {})
     (run/'S3/development').mkdir(parents=True)

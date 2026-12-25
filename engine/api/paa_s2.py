@@ -53,7 +53,7 @@ except Exception:
 """
 
 
-# 新增：为后台任务保存可恢复的启动信息。
+# 为后台任务保存可恢复的启动信息。
 from .run_control import LAUNCH
 
 START_S2 = LAUNCH + r"""
@@ -69,7 +69,6 @@ from pathlib import Path
 
 root, run_id, driver_arg, approval = sys.argv[1:]
 run = Path(root).resolve() / run_id
-# 修改：只匹配标准任务编号，去掉旧实例的专用例外。
 if (not re.fullmatch(r'\d{8}-api-[0-9a-f]{24}', run_id)
         or run.is_symlink() or not (run / 'state.json').is_file()):
     sys.exit(4)

@@ -1,4 +1,4 @@
-"""新增：校验开发草稿并构建 S3 候选。API 不导入或执行模型提交的代码。"""
+"""校验开发草稿并构建 S3 候选。API 不导入或执行模型提交的代码。"""
 import ast
 import csv
 import hashlib
@@ -45,7 +45,7 @@ def git(root, *args):
 def evidence(run):
     """只取冻结的任务事实，发布前重新核对。"""
     state, site = read(run/'state.json'), read(run/'site.json')
-    # 新增：每次准备开发、测试或发布前复查任务是否仍由原入口推进。
+    # 每次准备开发、测试或发布前复查任务是否仍由原入口推进。
     owner = state.get('task_owner')
     if owner:
         from .store import get
@@ -70,7 +70,7 @@ def evidence(run):
             and 95 <= profile['coverage_pct'] <= 100, 'S2 证据不足或初筛已过期')
     model = site['stack']['model']
     config = Path(model['path'])/'config.json'
-    # 修改：预置模型从创建时的任务记录取指纹。已有模板指纹和任务指纹均须通过。
+    # 预置模型从创建时的任务记录取指纹。已有模板指纹和任务指纹均须通过。
     require(not config.is_symlink() and config.is_file(), '模型配置已变化')
     config_sha = sha(config)
     require(model.get('config_sha256', state.get('model_config_sha256')) == config_sha
@@ -97,8 +97,8 @@ def signature(row):
 
 
 def check_module(text, name):
-    # 新增：静态检查拒绝明显越权，不替代独立执行环境和正式复核。
-    # 修改：语法错误只传位置，不回显草稿中的代码或字符串。
+    # 静态检查拒绝明显越权，不替代独立执行环境和正式复核。
+    # 语法错误只传位置，不回显草稿中的代码或字符串。
     try:
         tree = ast.parse(text, filename=name)
         compile(tree, name, 'exec')
@@ -107,13 +107,13 @@ def check_module(text, name):
     allowed = {'torch','triton','sglang','math','functools','os','typing','safetensors','flashinfer','einops'}
     if name == 'functions.py':
         allowed.add('patch')
-    # 新增：Triton 用 load 读取显存，不能把它和反序列化文件混为一谈。
+    # Triton 用 load 读取显存，不能把它和反序列化文件混为一谈。
     tl_names = {a.asname for n in ast.walk(tree) if isinstance(n, ast.Import)
                 for a in n.names if a.name == 'triton.language' and a.asname}
     tl_names.update(a.asname or a.name for n in ast.walk(tree)
                     if isinstance(n, ast.ImportFrom) and n.module == 'triton'
                     for a in n.names if a.name == 'language')
-    # 修改：一次列出同一文件里的问题。只显示规则中的固定名称，避免把用户数据带入反馈。
+    # 一次列出同一文件里的问题。只显示规则中的固定名称，避免把用户数据带入反馈。
     errors = set()
     for n in ast.walk(tree):
         if isinstance(n, (ast.Import, ast.ImportFrom)):
@@ -181,7 +181,7 @@ def build_micro(text, template, plan, flag):
             and 'NotImplementedError' not in text, '须实现五个函数并从 PAA_DEV_MODEL_DIR 加载真实层')
     require('patch' in parts['candidate'] and 'patch' in parts['candidate_off'],
             'candidate 和 candidate_off 必须调用真实补丁')
-    # 新增：知识包可能在每次调用时读取开关。测试开、关两条路径后恢复原环境，
+    # 知识包可能在每次调用时读取开关。测试开、关两条路径后恢复原环境，
     # 避免同一进程里把关闭状态的基线误当作优化实现来计时。
     for name in ('candidate','candidate_off'):
         switch = "os.environ[key] = '1'" if name=='candidate' else "os.environ.pop(key, None)"
@@ -217,7 +217,7 @@ def {name}(*args):
 
 
 def records_dispatch(module):
-    """新增：支持知识包把 apply(log) 的回调缓存为模块变量，仍要求逐次记录全部字段。"""
+    """支持知识包把 apply(log) 的回调缓存为模块变量，仍要求逐次记录全部字段。"""
     callbacks = {'log'}
     for func in module.body:
         if not (isinstance(func,ast.FunctionDef) and func.name=='apply' and len(func.args.args)==1
@@ -272,7 +272,7 @@ def build_package(run, workspace, target, frozen, template, *, priority=None, so
                                    sha256=hashlib.sha256(excerpt.encode()).hexdigest()))
     patch = (draft/'patch.py').read_text(encoding='utf8')
     functions = (draft/'functions.py').read_text(encoding='utf8')
-    # 新增：同一实现换知识包时必须重新审核。
+    # 同一实现换知识包时必须重新审核。
     identity = [frozen, plan, patch, functions]
     if priority and priority.get('package_sha256'):
         identity.append(priority['package_sha256'])
@@ -281,7 +281,7 @@ def build_package(run, workspace, target, frozen, template, *, priority=None, so
     require('CAND_DRAFT' in patch, '补丁必须使用 CAND_DRAFT 占位开关')
     patch = patch.replace('CAND_DRAFT', flag)
     module = check_module(patch, 'patch.py')
-    # 新增：草稿时就反馈分类错误，等待正式执行时再独立复核。
+    # 草稿时就反馈分类错误，等待正式执行时再独立复核。
     from .dev_s4 import DEV_CHECKS
     checks = {}
     exec(DEV_CHECKS, checks)
@@ -299,7 +299,7 @@ def build_package(run, workspace, target, frozen, template, *, priority=None, so
     dump(target/'signature-map.json',{'decode|'+cid: sorted(sigs)})
     dump(target/'implementation-evidence.json',evidence_files)
     prefix = 'S3/candidates/'+cid
-    # 新增：只登记初筛实际命中的知识条目，不将相似经验写成已验证结论。
+    # 只登记初筛实际命中的知识条目，不将相似经验写成已验证结论。
     hits = read(run/'S3/api-screening/kb-lookup.json')['rows']
     kb_refs = [dict(id=entry,use='本轮热点初筛与方案对照，适用性见 S3 逐项复核记录')
                for entry in sorted({hit['id'] for row in hits for hit in row['hits']

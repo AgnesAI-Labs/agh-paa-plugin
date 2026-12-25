@@ -10,7 +10,7 @@ def lt_require(ok, reason):
 
 
 def lt_hits(data):
-    # 新增：用图实际回放次数加权，排除只建立过、从未执行的图。
+    # 用图实际回放次数加权，排除只建立过、从未执行的图。
     hits = calls = 0
     lt_require(data['candidate'] == 'LT_SMALL_DENSE', '命中记录候选不符')
     for graph in data['graphs'].values():
@@ -28,7 +28,7 @@ def lt_hits(data):
 
 
 def lt_trace(file, signatures):
-    # 新增：核函数名和网格、线程块必须同时匹配。计入分块后合并结果的开销。
+    # 核函数名和网格、线程块必须同时匹配。计入分块后合并结果的开销。
     original = {tuple(s) for s in signatures if s[0].startswith('void cutlass::Kernel2<')
                 or (s[1:7] == [1024,1,1,16,4,1] and 'gemvx' in s[0])}
     lt_require(len(original) == 3, '无法识别已审核的原版算子签名')
@@ -56,7 +56,7 @@ def lt_trace(file, signatures):
 
 
 def lt_compare(arms):
-    # 新增：两个等长窗口可能完成不同数量的工作，按每次目标计算比较，不能只看调用总数。
+    # 两个等长窗口可能完成不同数量的工作，按每次目标计算比较，不能只看调用总数。
     old, new = arms['TRACE_O'], arms['TRACE_Q']
     lt_require(old['original'][0] > 0 and old['replacement'][0] == 0
                and new['replacement'][0] > 0 and new['original'][0] == 0,

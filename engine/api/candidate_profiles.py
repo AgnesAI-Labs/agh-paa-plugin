@@ -5,9 +5,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1] / 'delivery'
 PROFILES = json.loads((ROOT / 'candidates.json').read_bytes())
 
-# 新增：列表展示、自动准备和实际送审共用相同的兼容规则。
+# 列表展示、自动准备和实际送审共用相同的兼容规则。
 COMPATIBILITY = "profiles = " + repr(PROFILES) + "\n" + r"""
-# 修改：预检和 S3 复用同一份匹配规则，预检额外列出可选卡数。
+# 预检和 S3 复用同一份匹配规则，预检额外列出可选卡数。
 def matching_profiles(site, base):
     import hashlib, json
     from pathlib import Path
@@ -23,7 +23,7 @@ def matching_profiles(site, base):
         return []
     cfg = json.loads(raw)
     text = cfg.get('text_config') or cfg
-    # 修改：新任务按补丁实际支持的 SM 匹配。只有未记录架构的旧任务才按原型号匹配。
+    # 新任务按补丁实际支持的 SM 匹配。只有未记录架构的旧任务才按原型号匹配。
     gpu = site['stack']['gpu']
     def matches_gpu(rule):
         if 'sm' in gpu:
@@ -41,7 +41,7 @@ def compatible_candidates(site, base):
     return [cid for cid in matching_profiles(site, base) if tp in profiles[cid]['tp']]
 """
 
-# 新增：只提供提示，仍可进行基线测量和热点分析。正式候选继续在 S3 复核。
+# 只提供提示，仍可进行基线测量和热点分析。正式候选继续在 S3 复核。
 PATCH_ADVICE = COMPATIBILITY + r"""
 def patch_advice(site, reference):
     import json

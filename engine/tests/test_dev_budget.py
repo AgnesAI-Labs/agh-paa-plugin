@@ -1,4 +1,4 @@
-"""新增：查找源码和开发计数的回归用例，不启动模型或使用 GPU。"""
+"""查找源码和开发计数的回归用例，不启动模型或使用 GPU。"""
 import pytest
 
 from api import development as dev, dev_probe
@@ -53,7 +53,7 @@ def test_unfinished_session_keeps_draft_and_budget(research, monkeypatch, stop):
 
 
 def test_driver_stop_keeps_used_count(research, monkeypatch):
-    # 新增：真实暂停信号在 run_child 中会转换成 SystemExit，必须继续传给推进器。
+    # 真实暂停信号在 run_child 中会转换成 SystemExit，必须继续传给推进器。
     def stop(workspace, cli):
         generate(workspace, cli)
         raise SystemExit(143)

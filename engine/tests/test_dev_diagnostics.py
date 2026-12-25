@@ -1,4 +1,4 @@
-"""新增：用上次 9B 的失败位置检查草稿反馈，不启动模型或显卡。"""
+"""用 9B 模型的失败样例检查草稿反馈，不启动模型或显卡。"""
 import pytest
 
 from api import dev_candidate as code
@@ -7,7 +7,7 @@ from test_development import generate, job, record
 
 
 def test_two_getattr_errors_reach_the_same_repair(job, monkeypatch):
-    # 新增：复用真实校验、修复和发布循环，只模拟 AI 写两版文件。
+    # 复用真实校验、修复和发布循环，只模拟 AI 写两版文件。
     state = code.read(job/'state.json')
     code.dump(job/'state.json', dict(state, candidate_policy='research_only'))
     calls = []
@@ -52,7 +52,7 @@ def test_two_getattr_errors_reach_the_same_repair(job, monkeypatch):
     ('def private_value(:', '语法'),
 ])
 def test_diagnostics_locate_errors_without_echoing_code(statement, reason):
-    # 新增：反馈只含位置和规则信息，不把草稿里的自定义名字、路径传给下轮。
+    # 反馈只含位置和规则信息，不把草稿里的自定义名字、路径传给下轮。
     with pytest.raises(ValueError) as failure:
         code.check_module('\n' + statement, 'functions.py')
     message = str(failure.value)

@@ -1,9 +1,9 @@
 """请求/响应模型。
 
 设计要点：
-1. 输入只暴露"模型 + 目标"，其余字段给默认值。用户输入越少，演示越不会翻车。
+1. 调用方指定模型与目标，其余字段提供默认值。
 2. 输出不给单一 speedup。算子的判定是「主目标达标 且 所有非劣项通过」的合取，
-   只报一个数字会让客户误以为成功（真实案例见 方案-PAA路线.md 第 12.2 节）。
+   即使吞吐量提升，只要有一项非劣要求未通过，就不能判定优化成功。
 3. 终态五选一：succeeded / succeeded_no_gain / failed / cancelled / needs_human。
    needs_human 是刻意保留的：PAA 有些候选套不进标准流程，需要人决定。
 """
@@ -47,7 +47,7 @@ class Stage(str, Enum):
 
 
 class CaptureRequest(BaseModel):
-    """新增：两个入口共用补采授权，老请求只有布尔值时不扩大范围。"""
+    """两个入口共用补采授权，老请求只有布尔值时不扩大范围。"""
     auto_capture: bool = Field(default=False, strict=True)
     capture_policy: Literal["on_demand"] | None = None
 
@@ -59,11 +59,11 @@ class CaptureRequest(BaseModel):
 
 
 class TaskCreate(CaptureRequest):
-    model: str = Field(..., description="服务器模型标识或完整目录，例如 /data/models/my-model")  # 修改：支持自填路径。
+    model: str = Field(..., description="服务器模型标识或完整目录，例如 /data/models/my-model")  # 支持自填路径。
     objective: Objective = Field(..., description="优化目标，必填")
     gpu_num: int = Field(1, ge=1, description="占用卡数，默认 1")
     base_image: str = Field("sglang:baseline", description="起始引擎镜像")
-    budget_minutes: int = Field(1440, ge=10, le=4320)  # 修改：默认 24 小时，最长 72 小时。
+    budget_minutes: int = Field(1440, ge=10, le=4320)  # 默认 24 小时，最长 72 小时。
 
 
 class TaskAccepted(BaseModel):
@@ -111,7 +111,7 @@ class TaskState(BaseModel):
 class ModelInfo(BaseModel):
     id: str
     display_name: str
-    # 修改：目录未声明参数规模时不猜测具体数值。
+    # 目录未声明参数规模时不猜测具体数值。
     params_b: float | None = None
     estimated_gpus: int | None = None
     architecture: str | None = None

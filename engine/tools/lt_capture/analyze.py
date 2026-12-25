@@ -1,4 +1,4 @@
-"""新增：只读分析独立 Nsight 追踪。按真实设备流配对边界，未配对的耗时不计入。"""
+"""只读分析独立 Nsight 追踪。按真实设备流配对边界，未配对的耗时不计入。"""
 from collections import Counter, defaultdict
 import json
 import sqlite3

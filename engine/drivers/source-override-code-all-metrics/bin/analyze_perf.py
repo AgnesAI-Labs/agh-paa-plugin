@@ -1,11 +1,11 @@
-"""S1/S5 performance analysis per docs/GATES.md. Metrics and thresholds come from site.json 'gates'.
+"""S1/S5 performance analysis. Metrics and thresholds come from site.json 'gates'.
   aa mode: analyze_perf.py aa <run_dir> --sessions AA0 AA1 AA2 AA3 [--phase P1]
   ab mode: analyze_perf.py ab <run_dir> --base O0 O1 .. --cand Q0 Q1 ..   (pair k = base[k], cand[k])
-  ab mode also takes --aa <S1 aa.json> to report the shadow noise rule (L4 / SpecPilot point 3, report only).
+  ab mode also takes --aa <S1 aa.json> to report the shadow noise rule (report only).
 Each session dir holds <phase>.json written by runtime.replay().
 Robust figures (medians, trimmed means, outlier requests, paired log-ratio medians, the shadow rule) are reported
 next to the gate figures and never change a verdict; changing the gates follows the GATES revision rule.
-Per-request paired metrics (ttft_pr, ttft_long_pr; GATES revision 2026-11-26) have no per-launch value: within a pair
+Per-request paired metrics (ttft_pr, ttft_long_pr; Stress calibration) have no per-launch value: within a pair
 they take, over the request ids that succeeded in both launches, the median of log(TTFT_cand / TTFT_base) as d.
 A metric's role comes from the gates: listed in gates.ni -> 'ni', otherwise 'report'."""
 import json,math,statistics as st,sys,argparse
@@ -38,7 +38,7 @@ def metrics(ph,long_input):
   out_tok_s=out_tok_s(ok),
   **spec_metrics(tp))
 def out_tok_s(ok):
- """Throughput of one phase (GATES revision 2026-11-26, P3): completion tokens of all successful requests / (last
+ """Throughput of one phase (P3): completion tokens of all successful requests / (last
  finish - first send). Higher is better; HIGHER_BETTER flips the pair log ratio so that gain is negative as for times.
  None when rows carry no send times."""
  if not ok or any(x.get('sent_s') is None for x in ok):return None
@@ -93,7 +93,7 @@ def aa(a,G):
  sg=max(sd[k] for k in prim);N=min(G['n_max'],max(G['n_min'],math.ceil((1.94*math.sqrt(2)*sg/G['detect'])**2)))
  out_l={s:outliers(load_ph(a.run,s,phase)) for s in a.sessions}
  return dict(mode='aa',phase=phase,sessions=a.sessions,metrics=ms,outliers=out_l,log_sd=sd,paired_noise=pair_noise,gate_metrics=prim,s_gate=sg,N=N,abort=sg>G['aa_max_sd'],errors=[m['n_err'] for m in ms])
-# 新增：只对 P1/P2 的八项统计上界计数，不能跨项抵扣。
+# 只对 P1/P2 的八项统计上界计数，不能跨项抵扣。
 def ni_exceptions(rows,gates):
  policy=gates.get('ni_policy')
  if not policy or gates.get('gate_profile')!='kernel':return set()
@@ -156,7 +156,7 @@ def ab(a,G):
    for m,thr in G['ni']:out['results'].setdefault(f'{ph}:{m}',run(ph,m,'ni',thr))
   for m in REPORT:(m in PAIRED or all(M.get((k,ph),{}).get(m) for k in a.base+a.cand)) and out['results'].setdefault(f'{ph}:{m}',run(ph,m,'report'))
  R=out['results'];prim_ok=all(R[f'{p}:{m}']['verdict'] in('确认改善','≥1%改善','达到3%目标') for p,m in G['primary'])
- # 修改：保留逐项统计，明确标记获得容错的指标。
+ # 保留逐项统计，明确标记获得容错的指标。
  for key in ni_exceptions(R,G):R[key]['verdict']='容错通过'
  ni_ok=all(v['verdict'] in ('非劣通过','容错通过') for v in R.values() if v['role']=='ni')
  if G.get('ni_policy'):
@@ -164,16 +164,16 @@ def ab(a,G):
  out['overall']='性能通过' if prim_ok and ni_ok and not out['invalid_pairs'] else '性能未通过'
  out['gates_used']=dict(primary=G['primary'],ni=G['ni'],long_input=G['long_input'],gate_profile=G['gate_profile'],ni_phase=G['ni_phase'],ni_phases=G['ni_phases'],
                      report_phases=G['report_phases'],stress={k:G['stress'][k] for k in ('phase','k','saturated') if k in G['stress']} if stress_phase(G) else None)
- if G.get('ni_policy'):out['gates_used']['ni_policy']=G['ni_policy']  # 新增：随结果保存规则。
+ if G.get('ni_policy'):out['gates_used']['ni_policy']=G['ni_policy']  # 随结果保存规则。
  aa_sd=getattr(a,'aa_log_sd',None)
  if aa_sd:out['shadow_noise_rule']=shadow(R,G,aa_sd)
  return out
 PROFILES=('kernel','memory')
 def stress_phase(G):
- """The frozen stress phase (GATES revision 2026-11-26) or None: gates.stress = {"phase": "P3", ...}."""
+ """The frozen stress phase or None: gates.stress = {"phase": "P3", ...}."""
  s=G.get('stress');return s['phase'] if isinstance(s,dict) and s.get('phase') else None
 def gate_profile(G,profile):
- """Gates for one candidate's declared gate_profile (GATES revision 2026-11-26).
+ """Gates for one candidate's declared gate_profile.
  kernel: site primary unchanged; the stress phase, if any, is report only.
  memory: primary = stress-phase ttft_pr and out_tok_s; each site primary becomes non-inferiority at memory_site_ni (+1%)."""
  G=dict(G);profile=profile or 'kernel'

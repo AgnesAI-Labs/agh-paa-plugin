@@ -37,14 +37,14 @@ def test_derive_and_freeze_single_file(host):
     args = site['server']['args']
     assert site['gpus']=='2,3' and args[args.index('--tp')+1]=='2'
     assert 'modelopt_fp4' in args and '--trust-remote-code' not in args
-    assert site['stack']['model']['quant']=='NVFP4' and ns['require_model'](site)==(1,2)  # 修改：文件头不计入权重大小。
+    assert site['stack']['model']['quant']=='NVFP4' and ns['require_model'](site)==(1,2)  # 文件头不计入权重大小。
     assert template['stack']['model']['name']=='base'
     (d/'config.json').write_bytes((d/'config.json').read_bytes()+b' ')
     with pytest.raises(ValueError, match='冻结'):
         ns['require_model'](site)
 
 
-# 修改：允许服务器完整路径，仍拒绝相对路径、目录跳转和无效标识。
+# 允许服务器完整路径，仍拒绝相对路径、目录跳转和无效标识。
 @pytest.mark.parametrize('name',['../Other-27B','/mnt/../Other-27B','Qwen/../Other-27B','a\\b','.', ''])
 def test_reject_invalid_model_reference(host,name):
     ns, d, template = host
@@ -52,7 +52,7 @@ def test_reject_invalid_model_reference(host,name):
         ns['model_site'](template,name,2)
 
 
-# 新增：预检、两个提单入口和实验主机使用同一目录格式。
+# 预检、两个提单入口和实验主机使用同一目录格式。
 @pytest.mark.parametrize('value', ['Qwen/Qwen3.5-9B', 'Other-27B', '/data/.cache/模型 1/Other-27B/'])
 def test_model_reference_formats(host, value):
     ns, _, _ = host
@@ -100,7 +100,7 @@ def test_absolute_path_outside_template_and_links(host, tmp_path):
         ns['model_site'](template, str(other), 1)
 
 
-# 新增：预置模型沿用原规则，手填目录在恢复时重新核验上级链接。
+# 预置模型沿用原规则，手填目录在恢复时重新核验上级链接。
 @pytest.mark.skipif(Path('/').anchor != '/', reason='实验服务器使用 Linux 目录')
 def test_catalog_and_custom_path_recheck(host, tmp_path):
     ns, original, template = host
@@ -138,7 +138,7 @@ def test_match_by_configuration_and_source(host):
     base = dict(clean=True,commit=rule['commit'])
     match = ns['compatible_candidates']
     assert match(site,base)==['NVFP4_BA64']
-    # 新增：架构优先于商品名，未知架构不能误配。
+    # 架构优先于商品名，未知架构不能误配。
     for sm in ('SM80','SM90',None):
         site['stack']['gpu']['sm']=sm
         assert not match(site,base)
@@ -151,7 +151,7 @@ def test_match_by_configuration_and_source(host):
     assert not match(site,base)
 
 
-# 新增：预检只提前提示，不放宽 S3 的架构、模型、卡数和源码判断。
+# 预检只提前提示，不放宽 S3 的架构、模型、卡数和源码判断。
 def test_preflight_advice_matches_s3_rules(host, tmp_path):
     from api.candidate_profiles import PATCH_ADVICE
     ns, d, template = host
@@ -181,7 +181,7 @@ def test_prepare_validates_all_input_files(monkeypatch):
         calls.append(code)
         return {'status':'prepared'}
     monkeypatch.setattr(paa,'_run_paa',capture)
-    # 修改：仅旧任务沿用预置补丁的完整包校验。
+    # 仅旧任务沿用预置补丁的完整包校验。
     auto_drive.prepare_legacy_candidate('test')
     assert len(calls)==1 and all(cid in calls[0] for cid in PROFILES)
     for cid,rule in PROFILES.items():
@@ -196,7 +196,7 @@ def test_prepare_validates_all_input_files(monkeypatch):
 
 
 def test_s4_reuses_frozen_environment_and_archives_only_incomplete_micro(tmp_path):
-    # 新增：执行与 S4 同一段启动逻辑，拦截 GPU 命令检查环境、断点与完成结果。
+    # 执行与 S4 同一段启动逻辑，拦截 GPU 命令检查环境、断点与完成结果。
     import os
     import sys
     from types import SimpleNamespace

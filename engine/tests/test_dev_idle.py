@@ -1,4 +1,4 @@
-"""新增：只测试开发进度和中断，用模拟时钟及短命 Linux 进程代替真实 AI。"""
+"""只测试开发进度和中断，用模拟时钟及短命 Linux 进程代替真实 AI。"""
 import json
 import signal
 import subprocess
@@ -38,7 +38,7 @@ def clock(tmp_path, monkeypatch):
 
 
 class Agent:
-    # 新增：模拟 communicate 超时异常携带累计输出，包括被截断的 JSON 行。
+    # 模拟 communicate 超时异常携带累计输出，包括被截断的 JSON 行。
     def __init__(self, clock, tick, total):
         self.clock, self.tick, self.total = clock, tick, total
         self.data = b''
@@ -82,7 +82,7 @@ def test_repeated_work_and_noise_cannot_extend_forever(tmp_path, clock):
 
 @pytest.mark.skipif(not sys.platform.startswith('linux'), reason='仅同机 Linux 使用管道')
 def test_actual_read_keeps_agent_alive(tmp_path):
-    # 新增：真实管道超过一次空闲窗口，确保读取事件能续时，且不丢失完整输出。
+    # 真实管道超过一次空闲窗口，确保读取事件能续时，且不丢失完整输出。
     (tmp_path/'context').mkdir()
     (tmp_path/'context/source.py').write_text('x')
     line = event('context/source.py').decode()

@@ -4,21 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PAA 推理优化控制台</title>
-  <!-- 修改：更新样式版本地址，确保加载进度换行样式。 -->
-  <!-- 修改：加载本轮 Agent 开发记录的样式。 -->
-  <!-- 修改：加载服务器模型目录输入框样式。 -->
-  <link rel="stylesheet" href="console.css?v=20261222-model-path">
-  <!-- 修改：更新脚本版本地址，确保加载按实际门槛显示的 P2 标签。 -->
-  <!-- 修改：刷新页面时加载本轮 OCR 修正后的脚本。 -->
-  <!-- 更新统一暂停和续跑按钮的脚本缓存 -->
-  <!-- 刷新 S7 补丁交付状态 -->
-  <!-- 修改：刷新新建任务的模型列表脚本缓存。 -->
-  <!-- 修改：展示 Agent 开发进度与运行时补丁。 -->
-  <!-- 修改：加载服务器模型目录的预检和提交逻辑。 -->
-  <!-- 修改：加载 S3 参考资料和适用事实的展示逻辑。 -->
-  <!-- 修改：刷新仅展示公开参考的控制台脚本。 -->
-  <!-- 修改：新建任务仅由 AI 自主研究，补采权限随本次提交生效。 -->
-  <!-- 修改：加载明确提交按需补采授权的表单。 -->
+  <link rel="stylesheet" href="console.css?v=model-path">
   <script src="console.js?v=on-demand-capture" defer></script>
 </head>
 <body>
@@ -55,9 +41,7 @@
               <button class="outline" id="delete-run" type="button" hidden>删除任务</button>
             </div>
           </div>
-          <!-- 新增：点击阶段仅查看步骤，操作按钮仍控制整个任务。 -->
           <ol class="stages" id="stages" aria-label="实验阶段"></ol>
-          <!-- 修改：按要求移除交付说明。 -->
           <section class="stage-detail" id="stage-detail" aria-label="阶段详情"></section>
           <div class="stage-action" id="stage-action" hidden>
             <p id="stage-action-copy"></p>
@@ -106,7 +90,6 @@
           <div class="section-heading"><h2 id="evidence-title">其他实测</h2></div>
           <dl id="evidence-items"></dl>
           <a id="s7-report-link" class="text-button" hidden>查看 S7 验收报告</a>
-          <!-- 新增：与本轮验收结果绑定的补丁下载。 -->
           <a id="s7-patch-link" class="text-button" hidden>下载 SGLang 补丁</a>
         </section>
       </div>
@@ -116,22 +99,17 @@
   <dialog id="create-dialog" aria-labelledby="create-title">
     <form id="create-form">
       <div class="section-heading"><h2 id="create-title">新建优化任务</h2></div>
-      <!-- 修改：模型和版本来自服务器实际目录，不再写死模型名称。 -->
       <label class="field" for="create-model">模型与版本</label>
       <select id="create-model" name="model" required disabled></select>
-      <!-- 新增：仅手动填写时启用，预检与提交共用 model 字段。 -->
       <div id="create-path-field" hidden>
         <label class="field" for="create-model-path">实验服务器上的模型绝对路径</label>
         <input id="create-model-path" type="text" placeholder="/models/MyModel" autocomplete="off" spellcheck="false" required disabled>
       </div>
       <p id="model-check" class="muted" role="status"></p>
-      <!-- 新增：根据服务器实际资源提供可选 GPU 数量。 -->
       <label class="field" for="create-gpus">本次使用几张 GPU</label>
-      <!-- 修改：由用户填写正整数卡数，提交时由后台检查实际资源。 -->
       <input id="create-gpus" name="gpu_num" type="number" min="1" step="1" value="1" required disabled>
       <!-- 提交当前协议要求的目标，弹窗只提示下一步。 -->
       <input type="hidden" name="objective" value="tpot">
-      <!-- 修改：说明研究范围，让用户在提交前决定本轮是否允许自动补采。 -->
       <p class="muted">AI 会分析本轮耗时，查阅公开知识库，自己编写新补丁，只和原版对比。</p>
       <label class="decision" for="create-auto-capture">
         <input id="create-auto-capture" type="checkbox" name="auto_capture" checked>
