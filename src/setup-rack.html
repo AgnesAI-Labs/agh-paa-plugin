@@ -1,0 +1,175 @@
+<svg class="circuit" viewBox="0 0 1200 560" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <path id="paa-setup-wire" d="M180 242H342Q357 242 371 254L430 304Q444 315 465 315H584"/>
+  </defs>
+  <g class="signals">
+    <g>
+      <use href="#paa-setup-wire" stroke="currentColor" stroke-opacity=".23" stroke-width="2" fill="none"/>
+      <use class="beam" href="#paa-setup-wire" stroke="currentColor" stroke-width="1.5" fill="none"/>
+      <circle cx="342" cy="242" r="4" fill="var(--studio-bg)" stroke="currentColor"/>
+      <circle r="3" fill="currentColor" class="spark">
+        <animateMotion dur="3.1s" repeatCount="indefinite">
+          <mpath href="#paa-setup-wire"/>
+        </animateMotion>
+      </circle>
+    </g>
+    <g transform="translate(1200 0) scale(-1 1)">
+      <use href="#paa-setup-wire" stroke="currentColor" stroke-opacity=".23" stroke-width="2" fill="none"/>
+      <use class="beam" href="#paa-setup-wire" stroke="currentColor" stroke-width="1.5" fill="none"/>
+      <circle cx="342" cy="242" r="4" fill="var(--studio-bg)" stroke="currentColor"/>
+      <circle r="3" fill="currentColor" class="spark">
+        <animateMotion dur="3.7s" repeatCount="indefinite">
+          <mpath href="#paa-setup-wire"/>
+        </animateMotion>
+      </circle>
+    </g>
+  </g>
+</svg>
+<button class="rack" type="button" data-open="workspace" aria-label="初始化工作区">
+  <svg viewBox="0 0 600 458" aria-hidden="true">
+    <defs>
+      <linearGradient id="paa-setup-edge">
+        <stop stop-color="#4581ff"/>
+        <stop offset=".5" stop-color="#87ebff"/>
+        <stop offset="1" stop-color="#8569fa"/>
+      </linearGradient>
+      <linearGradient id="paa-setup-lid" x2=".8" y2="1">
+        <stop stop-color="#4263a9"/>
+        <stop offset=".35" stop-color="#183365"/>
+        <stop offset=".7" stop-color="#295197"/>
+        <stop offset="1" stop-color="#3c52a5"/>
+      </linearGradient>
+      <linearGradient id="paa-setup-front" x2=".95" y2=".2">
+        <stop stop-color="#204277"/>
+        <stop offset=".25" stop-color="#152956"/>
+        <stop offset=".93" stop-color="#0b1938"/>
+        <stop offset="1" stop-color="#223e79"/>
+      </linearGradient>
+      <linearGradient id="paa-setup-side">
+        <stop stop-color="#4756b2"/>
+        <stop offset=".08" stop-color="#283979"/>
+        <stop offset=".8" stop-color="#171f4b"/>
+        <stop offset="1" stop-color="#454396"/>
+      </linearGradient>
+      <radialGradient id="paa-setup-aura">
+        <stop stop-color="#3b9dff" stop-opacity=".62"/>
+        <stop offset=".5" stop-color="#206cff" stop-opacity=".25"/>
+        <stop offset="1" stop-color="#2745fa" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="paa-setup-glass" x2=".2" y2="1">
+        <stop stop-color="#a0e5ff"/>
+        <stop offset=".5" stop-color="#4b99ff"/>
+        <stop offset="1" stop-color="#4260ee"/>
+      </linearGradient>
+      <filter id="paa-setup-glow" x="-70%" y="-70%" width="240%" height="240%">
+        <feGaussianBlur stdDeviation="5"/>
+      </filter>
+      <pattern id="paa-setup-mesh" width="5" height="5" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1.35" fill="#07142d"/>
+        <circle cx="2" cy="3" r=".76" fill="#406299"/>
+      </pattern>
+      <path id="paa-setup-plate" d="M118 146Q108 141 119 135L288 54Q300 48 312 54L481 135Q492 141 482 146L312 228Q300 234 288 228Z"/>
+      <g id="paa-setup-blade">
+        <use href="#paa-setup-plate" fill="url(#paa-setup-lid)" stroke="#789bf5"/>
+        <path d="M114 141V183Q114 188 122 192L288 273Q294 276 300 276V231L287 228 119 146Z" fill="url(#paa-setup-front)" stroke="#4875bc"/>
+        <path d="M486 141V183Q486 188 478 192L312 273Q306 276 300 276V231L313 228 481 146Z" fill="url(#paa-setup-side)" stroke="#615fc3"/>
+        <path d="M116 144L288 228Q300 234 312 228L484 144" fill="none" stroke="url(#paa-setup-edge)" stroke-width="2"/>
+        <g transform="matrix(1 .485 0 1 123 157)">
+          <rect width="161" height="27" rx="4" fill="#091b3f" stroke="#4160a0"/>
+          <rect x="29" y="4" width="103" height="19" rx="2" fill="url(#paa-setup-mesh)"/>
+          <path stroke="#62e7fb" stroke-width="3" d="M8 8H21M8 14H18"/>
+          <g fill="#60ffd6">
+            <circle class="pulse" cx="142" cy="9" r="2.3"/>
+            <circle cx="152" cy="9" r="2.3"/>
+          </g>
+          <path d="M140 17H154" stroke="#5376c9" stroke-width="3"/>
+        </g>
+        <g transform="matrix(1 -.485 0 1 314 238)">
+          <rect width="161" height="27" rx="4" fill="#141d49" stroke="#494f9c"/>
+          <rect x="7" y="4" width="102" height="19" fill="url(#paa-setup-mesh)"/>
+          <g fill="#889eff">
+            <rect x="116" y="6" width="3" height="15"/>
+            <rect x="123" y="6" width="3" height="15"/>
+            <rect x="130" y="6" width="3" height="15"/>
+          </g>
+          <path stroke="#ae9aff" stroke-width="4" d="M140 13H154"/>
+        </g>
+        <path class="lightline" d="M120 191L288 273Q300 279 312 273L480 191" stroke="url(#paa-setup-edge)" stroke-width="2.5" fill="none"/>
+      </g>
+    </defs>
+    <ellipse cx="300" cy="324" rx="296" ry="136" fill="url(#paa-setup-aura)"/>
+    <g class="ground" fill="none" stroke="#699fee" stroke-opacity=".46">
+      <ellipse cx="300" cy="331" rx="277" ry="104" stroke-dasharray="2 7"/>
+      <ellipse cx="300" cy="331" rx="242" ry="89" stroke-opacity=".36"/>
+      <path d="M64 367Q114 416 240 418M360 418Q486 416 536 367"/>
+      <g transform="translate(0 201) scale(1 .37)">
+        <circle class="disc" cx="300" cy="350" r="265" stroke-dasharray="48 21 1 3 2 6 195 8 1 2" stroke-width="3"/>
+      </g>
+    </g>
+    <g class="machine">
+      <g class="unit low">
+        <use href="#paa-setup-plate" y="152" fill="#478dff" opacity=".6" filter="url(#paa-setup-glow)"/>
+        <use href="#paa-setup-plate" y="140" fill="#0f2152" stroke="url(#paa-setup-edge)"/>
+        <use href="#paa-setup-blade" y="113"/>
+      </g>
+      <g class="unit mid">
+        <use href="#paa-setup-plate" y="115" fill="#438cff" filter="url(#paa-setup-glow)"/>
+        <use href="#paa-setup-blade" y="56"/>
+      </g>
+      <g class="unit top">
+        <use href="#paa-setup-plate" y="58" fill="#5bafff" filter="url(#paa-setup-glow)"/>
+        <use href="#paa-setup-blade"/>
+        <g class="lid" transform="matrix(1 .485 -1 .485 300 55)">
+          <rect x="5" y="5" width="168" height="168" rx="7" stroke="#78b9ff" stroke-opacity=".7" fill="none"/>
+          <g transform="rotate(0 89 89)" fill="none" stroke="#85baff" opacity=".85">
+            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>
+            <g fill="#9de6ff">
+              <circle cx="35" cy="18" r="2"/>
+              <circle cx="80" cy="13" r="2"/>
+              <circle cx="118" cy="13" r="2"/>
+            </g>
+          </g>
+          <g transform="rotate(90 89 89)" fill="none" stroke="#85baff" opacity=".85">
+            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>
+            <g fill="#9de6ff">
+              <circle cx="35" cy="18" r="2"/>
+              <circle cx="80" cy="13" r="2"/>
+              <circle cx="118" cy="13" r="2"/>
+            </g>
+          </g>
+          <g transform="rotate(180 89 89)" fill="none" stroke="#85baff" opacity=".85">
+            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>
+            <g fill="#9de6ff">
+              <circle cx="35" cy="18" r="2"/>
+              <circle cx="80" cy="13" r="2"/>
+              <circle cx="118" cy="13" r="2"/>
+            </g>
+          </g>
+          <g transform="rotate(270 89 89)" fill="none" stroke="#85baff" opacity=".85">
+            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>
+            <g fill="#9de6ff">
+              <circle cx="35" cy="18" r="2"/>
+              <circle cx="80" cy="13" r="2"/>
+              <circle cx="118" cy="13" r="2"/>
+            </g>
+          </g>
+          <rect x="40" y="40" width="98" height="98" rx="10" fill="#14295c" stroke="#79aaff" stroke-width="2"/>
+          <rect x="47" y="47" width="84" height="84" rx="9" stroke="#5290ff" fill="#3457b5"/>
+        </g>
+        <g transform="matrix(1 .485 -1 .485 300 43)">
+          <rect x="50" y="50" width="78" height="78" rx="10" class="live" fill="#4acaff" filter="url(#paa-setup-glow)"/>
+          <rect x="50" y="50" width="78" height="78" rx="9" stroke="#b2edff" stroke-width="2" fill="url(#paa-setup-glass)"/>
+          <rect x="55" y="55" width="68" height="68" rx="6" fill="none" stroke="#d1f7ff" opacity=".5"/>
+          <g fill="none" stroke="#eefcff" stroke-linecap="round" stroke-width="5">
+            <path d="M70 74L89 65 108 74 89 84Z" fill="#eafcff"/>
+            <path d="M70 88L89 98 108 88M70 102L89 112 108 102"/>
+          </g>
+        </g>
+      </g>
+      <g class="scan">
+        <use href="#paa-setup-plate" y="100" fill="#63e2ff" opacity=".4" filter="url(#paa-setup-glow)"/>
+        <use href="#paa-setup-plate" y="100" stroke="#acfbff" fill="#4cceff" fill-opacity=".22" stroke-width="2"/>
+      </g>
+    </g>
+  </svg>
+</button>

@@ -45,7 +45,7 @@ export async function runtimeImages() {
         typeof image.executableSha256 !== 'string' || !digestPattern.test(image.executableSha256)) {
       throw Error(`Invalid ${name} pin in runtime-lock.json`)
     }
-    images[name] = { ...image, version: lock.version }
+    images[name] = { ...image, version: lock.version, python: lock.python }
   }
   return images
 }

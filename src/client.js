@@ -5,16 +5,18 @@ import serverCss from './server-view.css'
 import taskCss from './task-view.css'
 import resourceCss from './resources.css'
 import setupCss from './setup-view.css'
+import rackCss from './setup-rack.css'
 import knowledgeCss from './knowledge-view.css'
 import canvasCss from './canvas.css'
+import studioCss from './studio.css'
 import experimentCss from './experiment-canvas.css'
 import tuneCss from './tune-view.css'
 import datasetsCss from './datasets-view.css'
 import { mountWorkbench } from './workbench.js'
 import { bindLanguage } from './i18n.js'
 
-const styles = [css, serverCss, resourceCss, taskCss, setupCss, knowledgeCss, datasetsCss,
-  canvasCss, tuneCss, experimentCss].join('\n')
+const styles = [css, canvasCss, studioCss, serverCss, resourceCss, taskCss, setupCss, rackCss,
+  knowledgeCss, datasetsCss, tuneCss, experimentCss].join('\n')
 
 function Workbench({ ctx }) {
   const ref = useRef(null)

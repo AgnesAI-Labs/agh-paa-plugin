@@ -30,22 +30,26 @@ The **AGH host** runs the AGH daemon. It may be a different machine from the one
 **Git installation** (requires Git). Run on the AGH host:
 
 ```sh
-agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.23.1'
+agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.25.1'
 ```
 
 The first request that needs the local engine downloads only the host's [Python 3.12 runtime](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/tag/runtime-v1). The workbench shows progress. The plugin checks the size and SHA-256 against [pinned values](./runtime-lock.json) before extraction and checks the interpreter before use. The cache under `AGH_HOME/data/paa/python/` (`py/` on Windows) survives plugin upgrades with the same runtime digest. This does not install Python on your GPU server.
 
+To prepare Python before connecting to a GPU server, open **Server setup → Local Python**. Opening the page checks local files without downloading anything. Choose **Download and install** or **Install from bundle** and approve the operation in AGH. **Check again** verifies the cached interpreter. This is separate from the remote SGLang environment.
+
 If the download fails, check HTTPS access to `github.com`, `release-assets.githubusercontent.com` and `objects.githubusercontent.com`, then refresh the affected view. Only reads resume automatically. If a submission was blocked during setup, submit it again after setup completes.
 
-**Offline installation**. Download [the full plugin package](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.23.1/agh-paa-plugin-0.23.1.tgz) and compare its SHA-256 with `SHA256SUMS` on the same release. Transfer it to the AGH host. Select it in **Plugins → Add plugin → Local path** or run:
+**Offline installation**. Download [the full plugin package](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.25.1/agh-paa-plugin-0.25.1.tgz) and compare its SHA-256 with `SHA256SUMS` on the same release. Transfer it to the AGH host. In **Plugins**, choose **Local file** (not **Folder or archive path**) or run:
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.23.1.tgz
+agh plugins add ./agh-paa-plugin-0.25.1.tgz
 ```
 
 The full package includes all three host runtimes. GitHub's automatic source archives and the individual runtime archives are not offline plugin packages. SSH, model calls and optional OpenCode installation still require access to their respective endpoints.
 
-Review the package source and requested permissions before trusting and enabling the plugin. The workbench and approval cards follow the AGH language setting. Switching languages preserves drafts and running experiments. Logs, model names, paths and research artifacts stay in their original language.
+Review the package source and requested permissions before trusting and enabling the plugin. To show the sidebar entry, approve the native UI for this version during installation or in the plugin details. It runs in the same document as the AGH workbench.
+
+The workbench and approval cards follow the AGH language setting. Switching languages preserves drafts and running experiments. Logs, model names, paths and research artifacts stay in their original language.
 
 ## Run your first benchmark
 
@@ -61,7 +65,7 @@ The command must succeed without a password or host-key prompt. The plugin canno
 
 ### 2. Initialize the workspace
 
-In **Server setup → SSH connection**, enter the host, port and username. Use paths from the correct machine:
+In **Server setup → SSH connection**, enter the host, port and username. Select **Inference paths** to specify the remote environment. Use paths from the correct machine:
 
 | Setting | Location |
 | --- | --- |
@@ -70,13 +74,15 @@ In **Server setup → SSH connection**, enter the host, port and username. Use p
 | Model directory | GPU server. Select the model directory or its parent. |
 | SGLang source directory (optional) | GPU server. For a source installation, use the checkout root or its `python/` directory. |
 
-Select **Check environment**. Verify the interpreter, model and GPU, then select **Initialize and use**. This creates an isolated runner under `~/.agh/paa/` on the server. It does not install GPU drivers, CUDA or SGLang. Skip the L3 wizard for now.
+Select **Check environment**. Verify the interpreter, model and GPU, then select **Initialize workspace → Initialize and use**. This creates an isolated runner under `~/.agh/paa/` on the server. It does not install GPU drivers, CUDA or SGLang. Skip the L3 wizard for now.
 
 ### 3. Compare throughput
 
 Open **Auto tuning**, select your model, one idle GPU, **L1** and **Synthetic requests (default)**, then start the run. The workbench compares the median total throughput of three measurements per configuration. Keep the default if none of the alternatives beats it.
 
 L1 and L2 measure **throughput, not answer quality**. Validate the recommended flags on your own workload before deployment.
+
+In **GPUs & models**, select a board to inspect the last reported memory use, utilization and allocation state. Refresh the inventory for new readings. Selecting a board only inspects it; it does not reserve hardware. Open a model’s details to start preflight for a supported preset.
 
 ## Use your own prompts
 
@@ -96,10 +102,12 @@ For L1 and L2, choose the bundled GSM8K-1319 test set or import your own request
 
 Use L3 to investigate a performance bottleneck and validate a patch. L3 uses **GSM8K-1319 only**. The assistant consults the offline public catalog for research, not to apply existing patches automatically.
 
+In **Public knowledge**, each dot represents one entry. Select a cluster to filter by category, search by title, summary or ID, then open an entry to read its full summary.
+
 **On the GPU server**, prepare a separate, clean Git checkout of official SGLang `v0.5.22` (`baa9befa3815`). A wheel or modified checkout is not sufficient. The inference environment needs CUDA-enabled PyTorch, NumPy, Transformers and an executable `ninja`. Install NVIDIA Nsight Systems (`nsys`). The model directory must include a tokenizer and `chat_template.jinja`.
 
-1. **Set the reference.** In **Server setup → Open L3 wizard**, select the model and GPUs, sync GSM8K, check dependencies and launch settings, and run the 41-request smoke test. Once it passes, review the result and select **Seal S0 and enable L3**. The smoke test alone does not enable L3.
-2. **Select the assistant.** Under **Server setup**, [select and test an AGH model](./docs/2026-12-24-agh-model-access.md#connect-an-account). This model analyzes the experiment. It is separate from the SGLang model being benchmarked. A new managed SSH experiment requires this account; sealing S0 does not.
+1. **Set the reference.** In **Server setup → L3 setup wizard**, select the model and GPUs, sync GSM8K, check dependencies and launch settings, and run the 41-request smoke test. Once it passes, review the result and select **Seal S0 and enable L3**. The smoke test alone does not enable L3.
+2. **Select the assistant.** Open **Server setup → L3 assistant** to [select and test an AGH model](./docs/2026-12-24-agh-model-access.md#connect-an-account). This model analyzes the experiment. It is separate from the SGLang model being benchmarked. A new managed SSH experiment requires this account; sealing S0 does not.
 3. **Review permissions.** Open **Deep optimization → New experiment**. Decide what evidence the assistant may receive, whether it may collect additional measurements and whether each patch requires manual approval before GPU testing.
 4. **Inspect the results.** Follow the baseline, profiling, research, validation and quality checks. At S7, inspect the report and download any matching patch. Review the patch before applying it elsewhere.
 

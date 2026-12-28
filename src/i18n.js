@@ -8,8 +8,11 @@ import tune from './locales/tune.js'
 import experiment from './locales/experiment.js'
 import stages from './locales/console.js'
 import workbench from './locales/workbench.js'
+import sync from './locales/sync.js'
+import dial from './locales/dial.js'
+import wiring from './locales/wiring.js'
 
-const english = catalog(bridge, environment, research, setup, data, tune, experiment, stages, workbench)
+const english = catalog(bridge, environment, research, setup, data, tune, experiment, stages, workbench, sync, dial, wiring)
 const attributes = ['aria-label', 'aria-description', 'aria-valuetext', 'placeholder', 'title', 'alt', 'label']
 const dates = new WeakMap()
 const errors = new WeakMap()

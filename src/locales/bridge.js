@@ -166,6 +166,10 @@ export default {
   '自动复核会将实测摘要、候选材料发给 DeepSeek；本机 Linux 开发还可能发送相关代码。': 'Automatic reviews send measurement summaries and candidate materials to DeepSeek. Local Linux development may also send relevant code.',
 
   // Service and session errors
+  '准备 AGH 本地 Python 运行时': 'Prepare the local Python runtime on the AGH host',
+  'AGH 主机 · 插件运行时缓存': 'AGH host · Plugin runtime cache',
+  '优先使用内置包，否则从 GitHub Releases 下载当前平台的 Python 运行时，校验后安装。不修改系统 Python 或远程服务器。': 'Use the bundled archive if available, otherwise download the Python runtime for this host from GitHub Releases. Verify it before installation. No changes to system Python or the remote server.',
+  '无法检测本地 Python 运行时，请检查插件文件和 AGH 数据目录的访问权限。': 'Could not check the local Python runtime. Check access to the plugin files and the AGH data directory.',
   'Python 运行时校验失败，未启动引擎。请重新下载或使用可信的完整离线安装包。': 'Python runtime verification failed. The engine did not start. Download again or use a trusted full offline package.',
   'Python 运行时下载失败。请检查 AGH 主机能否访问 GitHub Releases，刷新重试或安装完整离线包。': 'Python runtime download failed. Check access to GitHub Releases from the AGH host. Refresh to retry or install the full offline package.',
   'Python 运行时安装失败，请检查 AGH 数据目录权限、磁盘空间和解压工具。': 'Python runtime installation failed. Check AGH data directory permissions, free disk space and the archive extraction tool.',

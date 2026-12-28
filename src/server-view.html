@@ -1,65 +1,156 @@
 <section class="server-view">
   <header class="page-head">
     <div>
-      <h1>服务器配置</h1>
-      <p class="muted">先测试 SSH 连接，再检查实验环境。保存后，工作台才会切换服务器。</p>
+      <h1>手动配置</h1>
+      <p class="muted">仅用于已有实验环境。助手账户在「服务器环境」中单独管理。</p>
     </div>
-    <button class="secondary" data-action="reload">重新加载配置</button>
+    <button class="secondary" data-action="reload">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 9a8 8 0 1 0-.3 7M20 4v5h-5"/></svg>
+      <span>重新加载配置</span>
+    </button>
   </header>
-  <section class="server-current panel-card">
-    <div>
-      <h2>当前生效</h2>
-      <p data-active></p>
-      <p class="muted" data-root></p>
-    </div>
-    <div>
-      <strong data-opencode></strong>
-      <p class="muted">在「服务器环境 → L3 智能助手」可复用 AGH 已有模型账户，或明确选择 OpenCode 兼容模式。助手配置与 SSH 连接分开保存。</p>
-    </div>
-  </section>
-  <fieldset class="server-editor panel-card">
-    <div class="server-row">
-      <h2>连接方式</h2>
-      <span data-draft></span>
-      <button class="text-button" data-action="discard">放弃修改</button>
-    </div>
-    <div class="server-modes">
-      <label><input type="radio" name="server-mode" value="ssh"> 远程 SSH</label>
-      <label><input type="radio" name="server-mode" value="inherit"> 继承启动环境</label>
-    </div>
-    <p class="muted" data-inherit hidden>保存将移除工作台的 SSH 配置，恢复 AGH 启动时的 PAA 环境变量。若启动环境未指定 SSH，将使用本机环境。此处不能指定本地执行命令。</p>
-    <div data-ssh>
-      <h2>1 · 连接 GPU 服务器</h2>
-      <p class="muted" data-ssh-help></p>
-      <div class="server-fields server-login">
-        <label class="field">主机地址或 SSH 别名<input name="host" placeholder="gpu-prod" required pattern="\S+" autocomplete="off" spellcheck="false"></label>
-        <label class="field">用户名（选填）<input name="user" placeholder="使用 SSH 默认用户" autocomplete="off" spellcheck="false"></label>
-        <label class="field">端口<input name="port" type="number" min="1" max="65535" required></label>
-        <label class="field server-wide">私钥路径（选填）<input name="key" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  <div class="studio-split">
+    <section class="studio-scene">
+      <div class="server-current">
+        <span>当前生效</span>
+        <h2 data-active></h2>
+        <p class="muted" data-root></p>
       </div>
-      <p class="muted">只填写 AGH 主机上的绝对路径，不上传私钥。不要粘贴密码或密钥内容。留空时使用默认 SSH 配置或 SSH Agent。</p>
-      <button class="secondary" data-action="connect">测试连接</button>
-      <div data-connect role="status"></div>
-      <h2>2 · 配置远程实验环境</h2>
-      <p class="muted">以下均为远程 Linux 服务器上以 / 开头的绝对路径，不支持 ~ 或环境变量。目录示例仅供参考。</p>
-      <div class="server-fields">
-        <label class="field">实验驱动入口<input name="driver" required pattern="/.*/source-override-code/bin/run\.py|/source-override-code/bin/run\.py" title="请输入以 /source-override-code/bin/run.py 结尾的绝对路径" placeholder="/srv/paa/drivers/source-override-code/bin/run.py" spellcheck="false"></label>
-        <label class="field">站点配置文件<input name="site" required pattern="/.+" title="请输入远程绝对路径" placeholder="/srv/paa/config/site.json" spellcheck="false"></label>
-        <label class="field">参考实验目录（已封存 S0）<input name="reference" required pattern="/.+" title="请输入远程绝对路径" placeholder="/srv/paa/reference" spellcheck="false"></label>
-        <label class="field">任务根目录（可写）<input name="runs" required pattern="/.+" title="请输入远程绝对路径" placeholder="/srv/paa/runs" spellcheck="false"></label>
+      <svg class="studio-art server-wiring" viewBox="0 0 680 510" aria-hidden="true" text-anchor="middle">
+        <defs>
+          <pattern id="wire-grid" width="64" height="32" patternUnits="userSpaceOnUse">
+            <path d="M0 0L64 32M0 32L64 0" stroke="var(--grid-line)"/>
+          </pattern>
+          <radialGradient id="wire-fall"><stop stop-color="white"/><stop offset="1"/></radialGradient>
+          <mask id="wire-fade"><ellipse cx="340" cy="370" rx="390" ry="164" fill="url(#wire-fall)"/></mask>
+          <linearGradient id="wire-case" x2="1" y2="1"><stop stop-color="#4067a0"/><stop offset="1" stop-color="#10203d"/></linearGradient>
+          <g id="wire-layer">
+            <path d="M-68 0v17l68 30 68-30V0" fill="#192f54" stroke="#81a9d9"/>
+            <path d="M0 -30 68 0 0 30 -68 0Z" fill="url(#wire-case)" stroke="#99bbdf"/>
+            <path d="M-59 11l31 14m49 2 38-17" stroke="currentColor" stroke-width="3"/>
+          </g>
+          <g id="wire-stack">
+            <ellipse cy="48" rx="89" ry="34" stroke="currentColor" fill="var(--glow)"/>
+            <ellipse cy="48" rx="76" ry="27" stroke="currentColor" fill="none" opacity=".45"/>
+            <use href="#wire-layer" y="14"/>
+            <use href="#wire-layer" y="-10"/>
+          </g>
+          <path id="wire-line" d="M0 0h34l32 98h34" fill="none"/>
+        </defs>
+        <g transform="translate(120 279)" data-state="passed">
+          <use href="#wire-stack"/>
+          <path class="wire-icon" transform="translate(-18 -84) scale(1.5)" d="M2 4h20v16H2zM6 9l3 3-3 3m6 0h5"/>
+          <text y="110">AGH 主机</text>
+          <text y="137">本机</text>
+        </g>
+        <g transform="translate(340 181)" data-node="connect">
+          <g transform="translate(-159 106) scale(1 -1)">
+            <use class="wire-base" href="#wire-line"/>
+            <use class="wire-stream" href="#wire-line"/>
+          </g>
+          <use href="#wire-stack"/>
+          <path class="wire-icon" transform="translate(-18 -84) scale(1.5)" d="M4 4h16v16H4zM8 9h8M8 13h5M8 17h3"/>
+          <text y="110" data-route></text>
+          <text y="137" data-state-label></text>
+        </g>
+        <g transform="translate(560 279)" data-node="check">
+          <g transform="translate(-159 -90)">
+            <use class="wire-base" href="#wire-line"/>
+            <use class="wire-stream" href="#wire-line"/>
+          </g>
+          <use href="#wire-stack"/>
+          <use href="#wire-layer" y="-34"/>
+          <path class="wire-icon" transform="translate(-18 -106) scale(1.5)" d="M3 3h18v7H3zM3 14h18v7H3zM6 7h1m-1 10h1"/>
+          <text y="110">实验环境</text>
+          <text y="137" data-state-label></text>
+        </g>
+      </svg>
+      <p class="muted">测试和检查只针对草稿，保存后才切换环境。</p>
+    </section>
+    <aside class="studio-pane">
+      <div class="server-row" data-feedback hidden>
+        <p role="status"></p>
+        <button class="secondary" data-action="gpu" hidden>查看 GPU 资源</button>
       </div>
-      <p class="muted">远端需预装 Linux、Python 3.12、Git、NVIDIA 驱动、CUDA、PyTorch、SGLang 源码和 Nsight Systems，并准备两套实验驱动、模型权重、分词器与评测数据。请保留 PAA 随附的公开经验目录，L3 会离线检索其中的经验以生成候选方案。</p>
-      <p class="server-limit">OpenCode 在 SSH 上仅支持复核。新建深度优化实验请在「服务器环境」初始化托管 SSH 工作区、启用 L3 并配置 AGH 模型。</p>
-      <button class="secondary" data-action="check">检查环境</button>
-      <div data-check role="status"></div>
-    </div>
-    <footer class="server-row">
-      <button class="primary" data-action="save">保存配置</button>
-      <span class="muted">切换前请先结束正在运行的任务。测试和检查不会保存修改。</span>
-    </footer>
-  </fieldset>
-  <div class="server-row" data-feedback hidden>
-    <p role="status"></p>
-    <button class="secondary" data-action="gpu" hidden>查看 GPU 资源</button>
+      <fieldset class="server-editor">
+        <div class="server-row">
+          <button class="text-button" data-action="back" aria-label="返回连接方式" hidden>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>
+          </button>
+          <h2 tabindex="-1">连接方式</h2>
+          <span class="studio-badge" data-draft></span>
+        </div>
+        <div class="server-step" data-summary>
+          <fieldset class="server-modes" aria-label="连接方式">
+            <label><input type="radio" name="server-mode" value="ssh"> 远程 SSH</label>
+            <label><input type="radio" name="server-mode" value="inherit"> 继承启动环境</label>
+          </fieldset>
+          <p class="muted" data-inherit hidden>保存将移除工作台的 SSH 配置，恢复 AGH 启动时的 PAA 环境变量。若启动环境未指定 SSH，将使用本机环境。此处不能指定本地执行命令。</p>
+          <div data-ssh>
+            <button class="server-link" data-action="login">
+              <span class="server-tile" aria-hidden="true">01</span>
+              <span><strong>SSH 登录</strong><span data-target></span></span>
+              <small data-state-label></small>
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button class="server-link" data-action="remote">
+              <span class="server-tile" aria-hidden="true">02</span>
+              <span><strong>远程实验环境</strong><span data-target></span></span>
+              <small data-state-label></small>
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <p class="muted">私钥只填写 AGH 主机上的路径。实验驱动、站点配置、S0 和任务根目录使用服务器绝对路径。</p>
+            <button class="secondary" data-action="continue">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>
+              <span></span>
+            </button>
+          </div>
+          <p class="muted" data-opencode></p>
+          <footer>
+            <p class="muted">切换前请先结束正在运行的任务。测试和检查不会保存修改。</p>
+            <p class="server-limit" data-warning hidden>检查未通过。保存配置不会解决检查中发现的问题。</p>
+            <div class="server-row">
+              <button class="text-button" data-action="discard">放弃修改</button>
+              <button class="primary" data-action="save">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>
+                <span>保存配置</span>
+              </button>
+            </div>
+          </footer>
+        </div>
+        <div class="server-step" data-step="login" hidden>
+          <p class="muted" data-ssh-help></p>
+          <fieldset class="server-fields server-login">
+            <label class="field server-wide">主机地址或 SSH 别名<input name="host" required pattern="\S+" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <label class="field">用户名（选填）<input name="user" placeholder="使用 SSH 默认用户" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <label class="field">端口<input name="port" type="number" min="1" max="65535" required></label>
+            <label class="field server-wide">私钥路径（选填）<input name="key" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          </fieldset>
+          <p class="muted">只填写 AGH 主机上的绝对路径，不上传私钥。不要粘贴密码或密钥内容。留空时使用默认 SSH 配置或 SSH Agent。</p>
+          <div data-connect role="status"></div>
+        </div>
+        <div class="server-step" data-step="remote" hidden>
+          <p class="muted">使用远程 Linux 服务器上以 / 开头的绝对路径，不支持 ~ 或环境变量。</p>
+          <fieldset class="server-fields">
+            <label class="field">实验驱动入口<input name="driver" required pattern="/.*/source-override-code/bin/run\.py|/source-override-code/bin/run\.py" title="请输入以 /source-override-code/bin/run.py 结尾的绝对路径" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <label class="field">站点配置文件<input name="site" required pattern="/.+" title="请输入远程绝对路径" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <label class="field">参考实验目录（已封存 S0）<input name="reference" required pattern="/.+" title="请输入远程绝对路径" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <label class="field">任务根目录（可写）<input name="runs" required pattern="/.+" title="请输入远程绝对路径" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          </fieldset>
+          <details>
+            <summary>远程环境要求</summary>
+            <p class="muted">远端需预装 Linux、Python 3.12、Git、NVIDIA 驱动、CUDA、PyTorch、SGLang 源码和 Nsight Systems，并准备两套实验驱动、模型权重、分词器与评测数据。请保留 PAA 随附的公开经验目录，L3 会离线检索其中的经验以生成候选方案。</p>
+            <p class="server-limit">OpenCode 在 SSH 上仅支持复核。新建深度优化实验请在「服务器环境」初始化托管 SSH 工作区、启用 L3 并配置 AGH 模型。</p>
+          </details>
+          <div data-check role="status"></div>
+        </div>
+        <footer class="server-row server-actions" hidden>
+          <button class="text-button" data-action="draft">保留草稿</button>
+          <button class="primary" data-action="connect">测试连接</button>
+          <button class="primary" data-action="check">检查环境</button>
+          <button class="secondary" data-action="next" hidden>下一步</button>
+        </footer>
+      </fieldset>
+    </aside>
   </div>
 </section>

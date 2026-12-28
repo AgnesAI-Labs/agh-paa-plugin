@@ -121,6 +121,23 @@ try {
   const initialSettings = await query('/settings')
   assert.equal(initialSettings.status, 200)
   assert.equal(initialSettings.data.hostPlatform, process.platform)
+  const runtime = await query('/runtime/info')
+  assert.equal(runtime.data.state, 'bundled')
+  assert.equal(runtime.data.platform, `${process.platform}-${process.arch}`)
+  const installPython = await authorize(undefined, initialSettings.data.revision, '/runtime/install')
+  assert.equal((await query('/runtime/info')).data.state, 'bundled')
+  const installing = await installPython()
+  assert.equal(installing.status, 202, JSON.stringify(installing))
+  const runtimeDeadline = AbortSignal.timeout(20000)
+  let receipt = installing
+  while (receipt.status === 202) {
+    await delay(50, undefined, { signal: runtimeDeadline })
+    receipt = await query(`/runtime/status/${installing.data.runtime.job}`)
+  }
+  assert.equal(receipt.data.ready, true, JSON.stringify(receipt))
+  assert.equal((await query('/runtime/info')).data.state, 'ready')
+  assert.equal((await query('/settings')).data.revision, initialSettings.data.revision)
+  assert.equal(endpoints.size, 0)
   const data = join(root, 'data/paa')
   const settingsFiles = (await readdir(data, { recursive: true })).filter(path => path.endsWith('settings.db'))
   assert.equal(settingsFiles.length, 1)
@@ -380,13 +397,16 @@ try {
   assert.deepEqual((await query('/settings')).data, initial)
   async function authorize(body, revision, path = '/settings/save') {
     const id = randomUUID()
-    const save = () => invoke('paa.console.execute', { method: 'POST', path, revision, body }, id)
+    const save = () => invoke('paa.console.execute', { method: 'POST', path, revision, ...(body && { body }) }, id)
     const receipt = await save()
     assert.equal(receipt.state, 'approval-required', JSON.stringify(receipt))
     const decision = (await host.profileServices.listDecisions(identity)).find(d => d.handle.id === receipt.decision.id)
     const review = decision.request.spec.subject.presentation
-    if (body.host) assert.ok(review.reviewFields.some(field => field.value === body.host))
-    if (path === '/agent/save') {
+    if (body?.host) assert.ok(review.reviewFields.some(field => field.value === body.host))
+    if (path === '/runtime/install') {
+      assert.match(JSON.stringify(review), /GitHub Releases/)
+      assert.doesNotMatch(JSON.stringify(review), /operator@gpu/)
+    } else if (path === '/agent/save') {
       for (const value of [body.route, body.model]) assert.ok(review.reviewFields.some(field => field.value === value))
       assert.doesNotMatch(JSON.stringify(review), /retired-workspace|synthetic-loop-fixture|127\.0\.0\.1/)
     } else if (path !== '/settings/save') assert.ok(review.reviewFields.some(field => field.value === 'operator@gpu.invalid:2222'))

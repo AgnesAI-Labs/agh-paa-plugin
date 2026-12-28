@@ -73,6 +73,7 @@ test('shared download releases query callers, isolates status, never queues a wr
   gate.resolve()
   assert.deepEqual(await poll(() => b.status(job)), { status: 200, data: { ready: true } })
   const file = await b.get(signal)
+  assert.equal((await b.inspect(signal)).data.state, 'ready')
   assert.deepEqual(await readFile(file), bytes)
   assert.equal(b.status(job).status, 200)
   const next = pythonRuntime(root, image)
@@ -80,7 +81,35 @@ test('shared download releases query callers, isolates status, never queues a wr
   assert.equal(fetch.mock.callCount(), 2)
   assert.deepEqual(await readdir(cache), [windows ? image.sha256.slice(0, 32) : image.sha256])
   await writeFile(file, 'tampered')
+  assert.equal((await b.inspect(signal)).status, 503)
+  await assert.rejects(b.get(signal), err => err.output.data.detail.includes('缓存'))
   await assert.rejects(pythonRuntime(root, image).get(signal), err => err.output.data.detail.includes('缓存'))
+})
+
+test('manual preparation is optional, shares an automatic download and rechecks missing cache files', async t => {
+  const { root, cache, image, archive } = await fixture(t)
+  const a = pythonRuntime(root, image), b = pythonRuntime(root, image)
+  const gate = Promise.withResolvers()
+  const network = t.mock.method(globalThis, 'fetch', async () => { await gate.promise; return new Response(archive) })
+  assert.equal((await a.inspect(signal)).data.state, 'missing')
+  assert.equal((await pythonRuntime(root, undefined).inspect(signal)).status, 501)
+  assert.equal(pythonRuntime(root, undefined).prepare().status, 501)
+  await assert.rejects(readdir(cache), { code: 'ENOENT' })
+  assert.equal(network.mock.callCount(), 0)
+  const id = a.prepare().data.runtime.job
+  assert.equal(a.prepare().data.runtime.job, id)
+  assert.equal((await b.inspect(signal)).data.runtime.job, id)
+  assert.equal(await pending(b), id)
+  gate.resolve()
+  assert.equal((await poll(() => a.status(id))).data.ready, true)
+  assert.equal((await a.inspect(signal)).data.state, 'ready')
+  assert.equal(b.status(id).status, 200)
+  assert.equal(network.mock.callCount(), 1)
+  await rm(cache, { recursive: true })
+  assert.equal((await a.inspect(signal)).data.state, 'missing')
+  const retry = await pending(a)
+  assert.equal((await poll(() => a.status(retry))).data.ready, true)
+  assert.equal(network.mock.callCount(), 2)
 })
 
 test('rejects tampered and interrupted archives without publishing; refresh starts a clean download', async t => {
@@ -99,6 +128,18 @@ test('rejects tampered and interrupted archives without publishing; refresh star
   }
   const id = await pending(session)
   assert.equal((await poll(() => session.status(id))).status, 200)
+})
+
+test('a damaged offline runtime cannot trigger a fallback download', async t => {
+  const { root, image, archive } = await fixture(t)
+  const file = join(root, image.file)
+  await writeFile(file, Buffer.alloc(archive.length))
+  const session = pythonRuntime(root, { ...image, file: pathToFileURL(file).href })
+  const network = t.mock.method(globalThis, 'fetch', () => assert.fail('unexpected download'))
+  assert.match((await session.inspect(signal)).data.detail, /校验失败/)
+  const job = session.prepare().data.runtime.job
+  assert.match((await poll(() => session.status(job))).data.detail, /校验失败/)
+  assert.equal(network.mock.callCount(), 0)
 })
 
 test('length limits, untrusted redirects and cancellation stop a download before use', async t => {
@@ -126,7 +167,7 @@ test('length limits, untrusted redirects and cancellation stop a download before
   assert.deepEqual(await readdir(cache), [])
 })
 
-test('market bundle downloads on engine demand only, handles failed verification and reuses a previous install without network', async t => {
+test('market bundle downloads on demand or explicit approval, rejects failed verification and reuses its cache', async t => {
   const root = await temp(t)
   const dist = join(root, 'dist')
   await mkdir(dist)
@@ -146,9 +187,17 @@ test('market bundle downloads on engine demand only, handles failed verification
   const open = async (n) => {
     const { main } = await import(`${bundle.href}?generation=${n}`)
     const ctx = { source: 'client-web', actor: { role: 'user' }, scope: { profileId: 'fresh' }, signal }
-    let read, dispose
-    main.apply({ effect(fn) { dispose = fn() }, services: { register(s) { if (s.name === 'paa.console.read') read = s } } })
-    return { query: path => read.handler({ path }, ctx), dispose }
+    let read, effect, dispose
+    main.apply({ effect(fn) { dispose = fn() }, services: { register(s) {
+      if (s.name === 'paa.console.read') read = s
+      else if (s.name === 'paa.console.execute') effect = s
+    } } })
+    const install = async () => {
+      const input = { path: '/runtime/install', method: 'POST' }
+      const prepared = await effect.prepare(input, ctx)
+      return effect.handler(input, { ...ctx, admission: { prepared, approval: { option: 'allowed-once' } } })
+    }
+    return { query: path => read.handler({ path }, ctx), install, dispose }
   }
   let session
   try {
@@ -156,6 +205,11 @@ test('market bundle downloads on engine demand only, handles failed verification
     const { query } = session
     assert.equal((await query('/settings')).status, 200)
     assert.equal((await query('/knowledge/public')).status, 200)
+    const local = await query('/runtime/info')
+    assert.equal(local.data.state, 'missing')
+    assert.equal(local.data.platform, platform)
+    assert.match(local.data.python, /^3\.12\./)
+    assert.equal(local.data.bytes, bytes.length)
     assert.equal(requests, 0)
     for (const expected of [503, 200]) {
       const result = await query('/v1/health')
@@ -164,10 +218,20 @@ test('market bundle downloads on engine demand only, handles failed verification
       assert.equal(response.status, expected, JSON.stringify(response))
     }
     assert.equal((await query('/v1/health')).data.status, 'ok')
+    assert.equal((await query('/runtime/info')).data.state, 'ready')
+    const warm = await session.install()
+    assert.equal((await poll(() => query(`/runtime/status/${warm.data.runtime.job}`))).data.ready, true)
+    await session.dispose()
+    await rm(join(root, 'data/paa', windows ? 'py' : 'python'), { recursive: true })
+    session = await open('manual')
+    const manual = await session.install()
+    assert.equal((await poll(() => session.query(`/runtime/status/${manual.data.runtime.job}`))).data.ready, true)
+    assert.equal((await session.query('/runtime/info')).data.state, 'ready')
+    assert.equal(requests, 3)
     await session.dispose()
     session = await open(2)
     assert.equal((await session.query('/v1/health')).data.status, 'ok')
-    assert.equal(requests, 2)
+    assert.equal(requests, 3)
   } finally {
     await session?.dispose()
     delete process.env.AGH_HOME

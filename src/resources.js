@@ -1,5 +1,8 @@
 import { validModel } from "./model.js";
 import { formatDate } from "./i18n.js";
+import { action, el, icon } from "./canvas-ui.js";
+import { detailDrawer } from "./studio-detail.js";
+import boardHtml from "./resource-board.html";
 
 export function supportsRunModel(model) {
   return (model.id === "Qwen/Qwen3.5-9B" && model.quant === "BF16") ||
@@ -67,13 +70,6 @@ function element(tag, className, text, original = false) {
   return node;
 }
 
-function button(label, action, className = "secondary") {
-  const node = element("button", className, label);
-  node.type = "button";
-  node.onclick = action;
-  return node;
-}
-
 function facts(entries) {
   const list = element("dl", "resource-facts");
   for (const [label, value, localized] of entries) {
@@ -97,10 +93,17 @@ function usage(label, value, max, description) {
   return row;
 }
 
+function availability(gpu) {
+  if (gpu.available) return ["ready", "可分配"];
+  if (gpu.busy) return ["busy", "占用中"];
+  if (gpu.reserved) return ["reserved", "保留卡"];
+  return ["blocked", "不可分配"];
+}
+
 function gpuCard(gpu) {
   const card = element("article", "resource-item resource-gpu");
   const heading = element("div", "resource-heading");
-  const state = gpu.available ? "可分配" : gpu.busy ? "占用中" : gpu.reserved ? "已保留" : "不可分配";
+  const [, state] = availability(gpu);
   heading.append(element("span", "resource-index", `GPU ${gpu.index}`), element("h3", "", gpu.name, true),
     element("span", gpu.available ? "resource-state" : "resource-state resource-warning", state));
   const {memory_total_mib: total, memory_used_mib: used, memory_free_mib: free, utilization_pct: util} = gpu;
@@ -127,9 +130,9 @@ function gpuCard(gpu) {
   return card;
 }
 
-function inventory(data) {
+function inventory(data, board, info, selection) {
   if (!Array.isArray(data?.gpus)) throw new Error("服务器未返回 GPU 清单。");
-  const content = document.createDocumentFragment();
+  const content = element("div", "resource-inventory");
   const counts = element("div", "resource-counts");
   for (const [label, count, detail] of [
     ["可见 GPU", data.total_gpus, "当前环境可见的整卡"],
@@ -137,89 +140,140 @@ function inventory(data) {
     ["可分配 GPU", data.available_gpus, "空闲且未保留，架构与显存信息有效"],
   ]) {
     const item = element("div");
-    item.append(element("span", "", label), element("strong", "", count ?? "未知"), element("p", "muted", detail));
+    const labelNode = element("span", "", label);
+    labelNode.title = detail;
+    item.append(labelNode, element("strong", "", count ?? "未知"));
     counts.append(item);
   }
   content.append(counts);
-  if (data.driver_version || data.cuda_driver_max || data.torch_version || data.torch_cuda) {
-    content.append(facts([["NVIDIA 驱动", data.driver_version], ["驱动最高支持 CUDA", data.cuda_driver_max],
-      ["PyTorch", data.torch_version], ["PyTorch 编译用 CUDA", data.torch_cuda]]));
-  }
   if (!data.gpus.length) {
-    content.append(element("p", "muted", "未发现可见 GPU，请检查实验服务器的设备分配和 CUDA 可见范围。"));
+    el(content, "p", "未发现可见 GPU，请检查实验服务器的设备分配和 CUDA 可见范围。", "muted");
     return content;
   }
-  const grid = element("div", "resource-grid");
-  for (const gpu of data.gpus) grid.append(gpuCard(gpu));
-  content.append(grid, element("p", "muted", "多卡任务需使用相同型号、架构和显存容量的 GPU，实际张数以模型预检为准。"));
+  const stack = el(content, "div", null, "resource-stack");
+  const pager = el(content, "div", null, "resource-pager");
+  const pageSize = 4;
+  const prev = action(pager, "上一页", () => draw(start - pageSize), "secondary");
+  const range = el(pager, "span", null, "muted");
+  const next = action(pager, "下一页", () => draw(start + pageSize), "secondary");
+  pager.hidden = data.gpus.length <= pageSize;
+  let start;
+
+  function inspect(gpu, selected) {
+    selection.id = gpu.uuid ?? gpu.index;
+    for (const button of stack.children) button.setAttribute("aria-pressed", String(button === selected));
+    info.replaceChildren(gpuCard(gpu));
+    info.parentElement.scrollTop = 0;
+  }
+
+  function draw(index) {
+    start = index - index % pageSize;
+    const end = Math.min(data.gpus.length, start + pageSize);
+    prev.disabled = start === 0;
+    next.disabled = end === data.gpus.length;
+    range.textContent = `${start + 1}–${end} / ${data.gpus.length}`;
+    stack.replaceChildren();
+    for (let i = start; i < end; i++) {
+      const gpu = data.gpus[i];
+      const button = board.cloneNode(true);
+      const [tone, state] = availability(gpu);
+      button.dataset.tone = tone;
+      button.querySelector("b").textContent = `GPU ${gpu.index}`;
+      button.querySelector("small").textContent = state;
+      button.onclick = () => inspect(gpu, button);
+      stack.append(button);
+    }
+    inspect(data.gpus[index], stack.children[index - start]);
+  }
+  const previous = data.gpus.findIndex(gpu => (gpu.uuid ?? gpu.index) === selection.id);
+  draw(Math.max(0, previous));
+  el(content, "p", "选择板卡查看最近一次读取的利用率和显存。", "muted");
+  const drivers = el(content, "details");
+  el(drivers, "summary", "驱动与环境");
+  if (data.driver_version || data.cuda_driver_max || data.torch_version || data.torch_cuda) {
+    drivers.append(facts([["NVIDIA 驱动", data.driver_version], ["驱动最高支持 CUDA", data.cuda_driver_max],
+      ["PyTorch", data.torch_version], ["PyTorch 编译用 CUDA", data.torch_cuda]]));
+  }
+  el(drivers, "p", "多卡任务需使用相同型号、架构和显存容量的 GPU，实际张数以模型预检为准。", "muted");
   return content;
 }
 
-function catalog(data, newRun) {
+function catalog(data, newRun, drawer) {
   if (!Array.isArray(data?.models)) throw new Error("服务器未返回模型目录。");
   if (!data.models.length) return element("p", "muted", "未找到预置模型，可在新建任务时手动填写服务器模型目录。");
-  const content = document.createDocumentFragment();
-  const grid = element("div", "resource-models");
+  const content = element("div", "resource-models");
   for (const model of data.models) {
-    const card = element("article", "resource-item resource-model");
-    const heading = element("div");
-    heading.translate = false;
-    heading.append(element("h3", "", model.display_name || model.id));
-    if (model.display_name && model.display_name !== model.id) heading.append(element("p", "resource-id", model.id));
-    card.append(heading, facts([
-      ["架构", model.architecture], ["精度 / 量化", model.quant],
-      ["参数量", model.params_b == null ? null : `${model.params_b}B`],
-      ["预计 GPU", model.estimated_gpus == null ? "待预检" : `${model.estimated_gpus} 张`, true],
-    ]));
-    const supported = supportsRunModel(model);
-    if (supported) {
-      card.append(button(model.reason ? "重新预检" : "新建任务", () => newRun(model.id), "secondary"));
-    } else {
-      card.append(element("span", "resource-neutral", "仅展示"));
-    }
-    if (model.reason) card.append(element("p", "resource-warning", `不符合实验要求：${model.reason}`));
-    grid.append(card);
+    const card = el(content, "article", null, "resource-item resource-model");
+    const open = action(card, "", () => {
+      const detail = element("div", "resource-detail");
+      detail.append(element("h3", "", model.display_name || model.id, true));
+      if (model.display_name && model.display_name !== model.id) detail.append(element("code", "", model.id, true));
+      detail.append(facts([["架构", model.architecture], ["精度 / 量化", model.quant],
+        ["参数量", model.params_b == null ? null : `${model.params_b}B`],
+        ["预计 GPU", model.estimated_gpus == null ? "待预检" : `${model.estimated_gpus} 张`, true]]));
+      if (model.reason) el(detail, "p", `不符合实验要求：${model.reason}`, "resource-warning");
+      if (supportsRunModel(model)) {
+        action(detail, model.reason ? "重新预检" : "新建任务", () => {
+          drawer.close();
+          newRun(model.id);
+        }, "primary", "plus");
+      } else el(detail, "span", "仅展示", "muted");
+      drawer.show(detail);
+    }, "resource-open", "flask");
+    open.append(element("strong", "", model.display_name || model.id, true));
+    if (model.quant) open.append(element("small", "", model.quant, true));
+    open.insertAdjacentHTML("beforeend", icon("right"));
   }
-  content.append(element("p", "muted", `共 ${data.models.length} 个模型。选择后将预检权重和 GPU，不会自动提交。仅展示的模型可在新建任务时手动填写目录并预检。`), grid);
+  el(content, "p", `共 ${data.models.length} 个模型。打开详情后可发起预检，不会自动提交。仅展示的模型可在新建任务时手动填写目录并预检。`, "muted");
   return content;
 }
 
 export function mountResources(panel, {request, signal, settings, openServer, openRun, newRun}) {
   const header = element("div", "page-head");
   const needsL3 = settings().host && !settings().configured;
-  header.append(element("h1", "", "GPU 与模型"), needsL3
-    ? button("查看深度优化状态", () => openRun())
-    : button("服务器设置", () => openServer()));
+  const title = el(header, "div");
+  el(title, "h1", "GPU 与模型");
+  const tools = el(header, "div", null, "resource-heading");
+  action(tools, needsL3 ? "查看深度优化状态" : "服务器设置", needsL3 ? () => openRun() : openServer, "secondary", "adjust");
   const setup = element("p", "panel-card muted", needsL3
     ? "SSH 服务器已配置。启用 L3 后可在这里选择深度优化的 GPU 和模型。"
     : "请先在服务器设置中配置实验环境，再查看 GPU 和模型目录。");
-  const sections = element("div", "resource-sections");
+  const sections = element("div", "studio-split");
+  const scene = el(sections, "section", null, "studio-scene");
+  const pane = el(sections, "aside", null, "studio-pane");
+  const info = el(pane, "div");
+  info.id = "gpu-details";
+  info.setAttribute("aria-live", "polite");
+  const modelHead = el(pane, "div", null, "resource-heading");
+  el(modelHead, "h2", "模型目录");
+  const models = el(pane, "div");
   panel.replaceChildren(header, setup, sections);
+  const drawer = detailDrawer(panel, "模型详情");
+  const template = document.createElement("template");
+  template.innerHTML = boardHtml;
+  const selection = {};
 
-  function section(title, path, render) {
-    const block = element("section", "panel-card resource-section");
-    const head = element("div", "resource-heading");
-    const status = element("span", "muted");
+  function section(heading, controls, body, label, path, render) {
+    const status = el(heading, "p", null, "muted");
     status.setAttribute("role", "status");
-    const refresh = button(`刷新${title}`, load, "text-button");
-    const body = element("div", "resource-content");
-    head.append(element("h2", "", title), status, refresh);
-    block.append(head, body);
-    sections.append(block);
+    const refresh = action(controls, label, load, controls === tools ? "secondary" : "text-button", "refresh");
 
     let pending;
     async function load() {
       const config = settings();
       if (!config?.configured) {
         pending = null;
+        refresh.hidden = true;
         status.textContent = "";
         body.replaceChildren();
         return;
       }
       if (signal.aborted || (pending && pending.revision === config.revision)) return;
+      refresh.hidden = false;
       const query = pending = {revision: config.revision};
       const current = () => !signal.aborted && pending === query && settings()?.revision === query.revision;
       refresh.disabled = true;
+      if (body === scene) info.replaceChildren();
       status.textContent = "正在读取…";
       body.replaceChildren();
       try {
@@ -243,8 +297,10 @@ export function mountResources(panel, {request, signal, settings, openServer, op
     return load;
   }
 
-  const loadGpus = section("GPU 清单", "/v1/gpus", inventory);
-  const loadModels = section("模型目录", "/v1/models", data => catalog(data, newRun));
+  const loadGpus = section(title, tools, scene, "刷新GPU 清单", "/v1/gpus",
+    data => inventory(data, template.content.firstElementChild, info, selection));
+  const loadModels = section(modelHead, modelHead, models, "刷新模型目录", "/v1/models",
+    data => catalog(data, newRun, drawer));
   return () => {
     setup.hidden = Boolean(settings()?.configured);
     sections.hidden = !setup.hidden;

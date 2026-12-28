@@ -406,6 +406,8 @@ export function createSession(actor, models) {
       if (path.startsWith('/runtime/status/')) return interpreter.status(path.slice('/runtime/status/'.length))
       if (input.revision && config.revision !== input.revision) return conflict()
       if (switching) return fail(409, '正在切换服务器，请稍后重试。')
+      if (path === '/runtime/info') return interpreter.inspect(c.signal)
+      if (path === '/runtime/install') return interpreter.prepare()
       if (path === '/settings') return view(config)
       if (path === '/agent/models') {
         if (!agents.current().owner) return fail(403, '仅本机 AGH 所有者可以查看模型账户。')

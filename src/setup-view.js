@@ -1,4 +1,5 @@
 import template from './setup-view.html'
+import { mountDesk } from './setup-desk.js'
 import { formatDate, raw, validity } from './i18n.js'
 import { keyError, keyHint, validPosixPath } from './local-path.js'
 import { mountL3 } from './l3-view.js'
@@ -41,6 +42,56 @@ function showLinks(container, links) {
   }))
 }
 
+function mountLocalPython(card, ctx, node) {
+  const state = card.querySelector('[data-python-state]')
+  const meta = card.querySelector('[data-python-meta]')
+  const detail = card.querySelector('[data-python-error]')
+  const check = card.querySelector('[data-python-check]')
+  const install = card.querySelector('[data-python-install]')
+  const label = node.querySelector('[data-runtime-label]')
+  const caption = node.querySelector('[data-python-caption]')
+  function update(kind, text) {
+    label.dataset.state = state.dataset.state = kind
+    label.textContent = state.textContent = text
+  }
+  let epoch = 0
+  async function refresh(prepare = false) {
+    const ticket = ++epoch
+    check.disabled = install.disabled = true
+    detail.hidden = true
+    update('pending', prepare ? '正在准备…' : '检测中…')
+    try {
+      const info = prepare ? await ctx.request('/runtime/install', { method: 'POST' }) : await ctx.request('/runtime/info')
+      if (ticket !== epoch || ctx.signal.aborted) return
+      const { platform, python, bytes } = info
+      const message = { ready: '已就绪', bundled: '内置包待安装', missing: '未下载' }[info.state]
+      if (!message) throw Error('无法读取 PAA 服务回执。')
+      update(info.state, message)
+      caption.textContent = `${python} · ${platform}`
+      meta.textContent = `Python ${python} · ${platform}` +
+        (info.state === 'ready' ? '' : ` · ${(bytes / 1048576).toFixed(1)}\u00a0MiB`)
+      install.hidden = info.state === 'ready'
+      card.querySelector('[data-python-help]').hidden = info.state === 'ready'
+      install.textContent = info.state === 'bundled' ? '从内置包安装' : '下载并安装'
+    } catch (error) {
+      if (ticket !== epoch || ctx.signal.aborted) return
+      update('error', prepare ? '安装未完成' : '检测失败')
+      detail.textContent = error.message
+      detail.hidden = false
+      if (!prepare) {
+        caption.textContent = ''
+        meta.textContent = ''
+        install.hidden = true
+      }
+    } finally {
+      if (ticket === epoch) check.disabled = install.disabled = false
+    }
+  }
+  check.onclick = () => refresh()
+  install.onclick = () => refresh(true)
+  return refresh
+}
+
 export function mountSetup(panel, ctx) {
   panel.innerHTML = template
   const find = selector => panel.querySelector(selector)
@@ -50,22 +101,22 @@ export function mountSetup(panel, ctx) {
   const status = find('[role="status"]')
   const install = find('[data-install]')
   const approve = find('[data-approve-link]')
-  const tune = find('[data-go="openTune"]')
-  const deep = find('[data-go="openResources"]')
+  const nextWorkspace = report.parentElement.querySelector('[data-open="workspace"]')
+  const quickCheck = find('[data-quick-check]')
+  const inspect = find('[data-inspect]')
   const connection = find('[data-connection]')
-  const changes = connection.querySelectorAll('[data-change]')
+  const changes = panel.querySelectorAll('[data-change]')
   const upgrade = find('[data-upgrade-check]'), probe = find('[data-upgrade-result]')
+  const checkPython = mountLocalPython(find('[data-local-python]'), ctx, find('.node.left'))
   const steps = [...panel.querySelectorAll('.setup-guide li button')]
-  const jumpTargets = {
-    login: fields.host,
-    report: find('[data-report] h2'),
-    workspace: find('.workspace-heading h2'),
-    l3: find('[data-l3] h2'),
-    agent: find('[data-ai] h2'),
-  }
   const { signal } = ctx
   let base, inspected, busy = false, changing = false, sharedPaths = ''
   let statusMessage = ''
+  let operation, s0, available = false
+  const desk = mountDesk(panel, ctx, name => {
+    if (name === 'agent') ai.sync(ctx.settings(), busy || changing)
+    if (name === 'l3' && available && !busy && !changing && !ai.pending) l3.show()
+  })
   const ai = mountAI(find('[data-ai]'), ctx, {
     refresh,
     saved(settings) {
@@ -76,6 +127,10 @@ export function mountSetup(panel, ctx) {
   })
   const l3 = mountL3(find('[data-l3]'), ctx, {
     showChecks,
+    activity(state) {
+      s0 = state
+      if (base) renderEquipment()
+    },
     lock(value) {
       busy = value
       refresh()
@@ -123,16 +178,29 @@ export function mountSetup(panel, ctx) {
     validatePaths()
   }
 
+  function renderEquipment() {
+    const config = ctx.settings()
+    const changed = dirty() || base.revision !== config.revision
+    desk.equipment(config, inspected, changed, operation, s0)
+    const working = operation?.pane || (s0?.phase === 'running' ? 'l3' : '')
+    for (const button of steps) button.classList.toggle('working', button.dataset.jump === working)
+  }
+
   function showConnection() {
     const config = ctx.settings()
+    desk.connection(config)
     find('[data-upgrade-hint]').hidden = !config.upgradeRequired
     upgrade.hidden = config.paused || !config.managed
     if (probe.dataset.revision !== config.revision) probe.textContent = ''
     connection.hidden = !config.host
-    if (connection.hidden) return
+    if (connection.hidden) {
+      find('[data-change="reconnect"]').hidden = true
+      find('[data-connection-detail]').hidden = true
+      return
+    }
     find('[data-change="disconnect"]').hidden = Boolean(config.paused)
     find('[data-change="reconnect"]').hidden = !config.paused && ['connected', 'pending'].includes(config.connection)
-    find('[data-change="delete"]').hidden = find('[data-delete-help]').hidden = config.mode !== 'ssh'
+    find('[data-delete-row]').hidden = config.mode !== 'ssh'
     for (const button of changes) button.disabled = changing || busy || ai.pending
     const help = config.paused ? '已暂停远程访问。重新连接只读校验环境，不会重新部署。'
       : 'SSH 按需连接，断开后保留配置。'
@@ -146,7 +214,7 @@ export function mountSetup(panel, ctx) {
   async function changeConnection(action) {
     if (changing || busy || ai.pending || signal.aborted || !ctx.isVisible()) return
     changing = true
-    find('.target-card').after(status)
+    operation = { pane: 'manage', title: action === 'reconnect' ? '重新连接' : action === 'disconnect' ? '断开连接' : '删除配置' }
     notify(action === 'reconnect' ? '正在等待授权或只读校验已保存的服务器…' : '请在 AGH 中核对并批准操作。')
     refresh()
     try {
@@ -161,6 +229,7 @@ export function mountSetup(panel, ctx) {
       if (!signal.aborted) notify(error.message, true)
     } finally {
       changing = false
+      operation = null
       if (!signal.aborted) refresh()
     }
   }
@@ -187,7 +256,7 @@ export function mountSetup(panel, ctx) {
     for (const [index, button] of steps.entries()) {
       button.querySelector('small').textContent = labels[index]
       button.dataset.step = config.paused ? 'paused' : index === next ? 'current' : done[index] ? 'done' : 'later'
-      button.disabled = config.paused || locked || (index === 2 && !inspected)
+      button.disabled = locked && operation?.pane !== button.dataset.jump && !(index === 3 && s0)
     }
   }
 
@@ -204,10 +273,14 @@ export function mountSetup(panel, ctx) {
     release.hidden = !config.release
     release.title = config.release || ''
     release.textContent = config.release ? `版本 ${config.release.slice(0, 12)}` : ''
-    find('.draft-label').hidden = !changed
-    find('[data-reset]').disabled = !changed
     const locked = changing || busy || ai.pending
+    find('[data-draft]').hidden = !changed
+    find('[data-reset]').disabled = locked || config.paused
+    quickCheck.disabled = inspect.disabled = locked || config.paused
+    quickCheck.hidden = Boolean(config.paused)
+    quickCheck.querySelector('span').textContent = fields.host.value ? '检测环境' : '配置 SSH'
     showConnection()
+    renderEquipment()
     form.querySelector('fieldset').disabled = locked || config.paused
     form.querySelector('[type=submit]').disabled = locked || config.paused
     find('[data-l3]').inert = ai.pending || changing
@@ -219,25 +292,24 @@ export function mountSetup(panel, ctx) {
     find('[data-go="openServer"]').disabled = locked || config.paused
     report.hidden = !inspected
     const blocked = invalidSource()
-    install.disabled = locked || blocked || !inspected
+    install.disabled = nextWorkspace.disabled = locked || blocked || !inspected || config.paused
+    nextWorkspace.hidden = !inspected
+    inspect.hidden = Boolean(inspected && !blocked)
+    find('[data-deploy]').hidden = !inspected
+    find('[data-report-hint]').textContent = config.paused ? '请先重新连接服务器。'
+      : !inspected ? '只读检测，不切换服务器' : changed ? '草稿未生效' : ''
     const current = !config.paused && !changed && config.managed && config.ready && config.host && !blocked &&
       (!inspected || (inspected.deployment.ready && config.release === inspected.deployment.release && config.sourceHash === inspected.source?.fingerprint))
     const deepReady = current && config.configured && (!inspected || inspected.deepReady)
     showSteps(config, changed, current, deepReady, blocked, locked)
-    const next = config.paused ? '请先重新连接服务器。' : current ? '' : !inspected ? '请先检测环境。' : '请先初始化并使用此环境。'
+    available = Boolean(current)
+    const savedWorkspace = find('[data-saved-workspace]')
+    savedWorkspace.hidden = Boolean(inspected || !current || !config.workspace)
+    savedWorkspace.textContent = savedWorkspace.hidden ? '' : config.workspace
     l3.sync(config, current, busy)
-    tune.disabled = locked || !current
-    find('[data-tune-note]').textContent = next || (inspected && !inspected.tunable ? '暂不满足启动条件。请查看检测项，可进入调优页重新检测。' : '进入后重新确认 GPU 和模型。')
-    deep.disabled = locked || !deepReady
-    find('[data-deep-note]').textContent = next || (!deepReady ? '可使用第 4 步向导，或在高级路径中填写已有站点与 S0 并重新初始化。'
-      : config.agent?.engine === 'agh' ? config.agent.owner && config.agent.ready
-        ? '站点和 AGH 模型已配置。新建实验时需授权发送相关源码。'
-        : '站点已验证。请由 AGH 所有者测试并保存模型，再使用 SSH 自主开发。'
-      : config.remote ? 'OpenCode 在 SSH 上仅支持复核。新建深度优化实验请配置 AGH 模型。'
-      : config.ai?.saved ? config.ai.installed ? '站点已验证，已配置 DeepSeek 自动复核。' : '站点已验证，请测试连接以安装 OpenCode。'
-      : (config.ai?.external ?? config.opencode) ? '站点已验证，检测到外部 OpenCode，请确认其模型和凭据可用。'
-      : '站点已验证，可手动复核。')
-    find('[data-install-note]').textContent = inspected?.sourceIssue ? '请先处理上方的源码软链接问题，再重新检测。'
+    find('[data-install-note]').textContent = config.paused ? '请先重新连接服务器。'
+      : !inspected ? '请先检测环境。'
+      : inspected.sourceIssue ? '源码检测未通过，请查看软链接详情。'
       : blocked ? '无法确认指定源码或 Python，请核对路径后重新检测。'
       : current ? '已生效，可重新初始化。' : '完成后将保存配置并切换到此服务器。'
   }
@@ -266,7 +338,7 @@ export function mountSetup(panel, ctx) {
         if (choice.sourcePath) fields.sourcePath.value = choice.sourcePath
         if (choice.modelPath) fields.modelPath.value = choice.modelPath
         invalidate('已填入检测到的路径，请重新检测环境。')
-        fields.modelPath.focus()
+        desk.open('login', fields.modelPath)
       }
       row.append(button)
     }
@@ -333,10 +405,14 @@ export function mountSetup(panel, ctx) {
   }
 
   async function perform(save) {
-    if (changing || busy || signal.aborted || ctx.settings().paused || (save && (!inspected || invalidSource()))) return
-    form.after(status)
+    if (changing || busy || ai.pending || signal.aborted || ctx.settings().paused || (save && (!inspected || invalidSource()))) return
     validatePaths()
-    if (!form.reportValidity()) return
+    const invalid = form.querySelector('input:invalid')
+    if (invalid) {
+      desk.open('login', invalid)
+      invalid.reportValidity()
+      return
+    }
     const body = Object.fromEntries(names.map(name => [name, fields[name].value]))
     body.port = Number(body.port)
     if (save && inspected.source) {
@@ -348,6 +424,8 @@ export function mountSetup(panel, ctx) {
       body.sharedPaths = sharedPaths
     }
     busy = true
+    operation = save ? { pane: 'workspace', title: '初始化工作区' } : { pane: 'report', title: '环境检测' }
+    desk.open(operation.pane)
     if (!save) inspected = null
     notify(save ? '正在等待授权或初始化工作区…' : '正在等待授权或检测服务器环境…')
     refresh()
@@ -367,8 +445,10 @@ export function mountSetup(panel, ctx) {
       notify(`${error.message || '请求失败。'}${save ? ' 请重新检测后再初始化。' : ''}`, true)
     } finally {
       busy = false
+      operation = null
       if (!signal.aborted) refresh()
     }
+    if (ctx.isVisible() && desk.current === (save ? 'workspace' : 'report')) find('.setup-scroll').scrollTop = 0
   }
 
   upgrade.onclick = async () => {
@@ -388,21 +468,14 @@ export function mountSetup(panel, ctx) {
     }
   }
 
-  for (const button of panel.querySelectorAll('[data-jump]')) {
-    button.addEventListener('click', () => {
-      const key = button.dataset.jump
-      const target = key === 'report' && !inspected ? form.querySelector('[type=submit]') : jumpTargets[key]
-      target.focus({ preventScroll: true })
-      target.scrollIntoView({ block: 'center' })
-    }, { signal })
+  quickCheck.onclick = inspect.onclick = () => {
+    if (!fields.host.value) desk.open('login')
+    else void perform(false)
   }
   for (const button of changes) {
     button.addEventListener('click', () => changeConnection(button.dataset.change), { signal })
   }
   form.addEventListener('input', () => invalidate(inspected ? '配置已修改，请重新检测。' : ''), { signal })
-  form.addEventListener('invalid', event => {
-    if (event.target.closest('details')) find('details').open = true
-  }, { signal, capture: true })
   form.addEventListener('submit', event => {
     event.preventDefault()
     void perform(false)
@@ -431,13 +504,15 @@ export function mountSetup(panel, ctx) {
     if (busy || signal.aborted) return
     const config = ctx.settings()
     if (!config) return
+    void checkPython()
     if (!base || base.revision !== config.revision) {
       const keep = base && dirty()
       if (keep) base = config
       invalidate(keep ? '生效配置已更改，已保留草稿。请核对目标服务器后重新检测。' : '', keep ? null : config)
     } else refresh()
     if (target === 'l3') {
-      if (find('[data-l3] [data-toggle]').disabled) {
+      if (!available) {
+        desk.open('login')
         if (dirty()) {
           notify('有未生效的草稿。请恢复生效配置，或检测并初始化草稿后再打开 L3 向导。', true)
           find('[data-reset]').focus()
@@ -447,25 +522,28 @@ export function mountSetup(panel, ctx) {
         }
         return
       }
-      l3.show(true)
-      find('[data-l3]').scrollIntoView({ block: 'start' })
-    } else {
-      l3.show()
-      if (target === 'agent') {
-        find('[data-engine]').focus()
-        find('[data-ai]').scrollIntoView({ block: 'start' })
-      } else if (target === 'workspace') {
-        const next = inspected && !install.disabled ? install : form.querySelector('[type=submit]')
-        next.focus()
-        next.scrollIntoView({ block: 'center' })
-      }
-    }
+      desk.open('l3')
+    } else if (target === 'agent') {
+      desk.open('agent')
+      const engine = find('[data-engine]')
+      if (!engine.closest('[hidden]')) engine.focus()
+    } else if (target === 'workspace') {
+      const ready = inspected && !install.disabled
+      desk.open(ready ? 'workspace' : 'login', ready ? install : form.querySelector('[type=submit]'))
+    } else if (target === 'login') desk.open('login')
+    else if (desk.current === 'l3' && available) l3.show()
   }
   show.leave = () => {
     ai.leave()
-    if (status.previousElementSibling === find('.target-card')) notify()
+    l3.leave()
   }
-  show.connection = showConnection
-  show.reset = value => invalidate('', value)
+  show.connection = () => {
+    showConnection()
+    if (base && ctx.isVisible()) renderEquipment()
+  }
+  show.reset = value => {
+    desk.close()
+    invalidate('', value)
+  }
   return show
 }

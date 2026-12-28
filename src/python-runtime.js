@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { lstat, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
+import { constants, createReadStream } from 'node:fs'
+import { access, lstat, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { windows, extract } from './host.js'
@@ -12,6 +12,8 @@ const invalid = 'Python 运行时校验失败，未启动引擎。请重新下�
 const unavailable = 'Python 运行时下载失败。请检查 AGH 主机能否访问 GitHub Releases，刷新重试或安装完整离线包。'
 const failed = 'Python 运行时安装失败，请检查 AGH 数据目录权限、磁盘空间和解压工具。'
 const corrupt = '本机 Python 运行时缓存异常，已停止启动。请管理员检查 AGH 数据目录中的运行时缓存。'
+const unsupported = '内置 PAA 支持 Windows x64、Apple 芯片 Mac 和 Linux x86-64（glibc）。'
+const unreadable = '无法检测本地 Python 运行时，请检查插件文件和 AGH 数据目录的访问权限。'
 
 export class RuntimeResponse extends Error {
   constructor(output) {
@@ -31,8 +33,10 @@ async function stat(path) {
 
 async function executable(dir, image, signal) {
   const file = join(dir, image.executable)
-  if (!(await stat(dir))?.isDirectory() || !(await stat(file))?.isFile()) return false
+  if (!(await stat(dir))?.isDirectory()) return false
   if (!windows && !(await stat(join(dir, 'bin')))?.isDirectory()) return false
+  if (!(await stat(file))?.isFile()) return false
+  if (!windows) await access(file, constants.X_OK)
   const hash = createHash('sha256')
   for await (const bytes of createReadStream(file, { signal })) hash.update(bytes)
   return hash.digest('hex') === image.executableSha256
@@ -47,6 +51,7 @@ async function install(cache, target, image, bundled, job) {
     try {
       let archive = bundled
       if (await stat(bundled)) {
+        job.progress.phase = 'install'
         // A damaged offline package must not silently switch to the network.
         await verifyArchive(archive, image, signal)
       } else {
@@ -77,7 +82,7 @@ async function install(cache, target, image, bundled, job) {
 
 function begin(cache, target, image, bundled) {
   const job = {
-    progress: { job: randomUUID(), phase: 'install', platform, version: image.version, received: 0, bytes: image.bytes },
+    progress: { job: randomUUID(), phase: 'check', platform, version: image.version, received: 0, bytes: image.bytes },
     users: new Set(), controller: new AbortController(), started: Promise.withResolvers(),
   }
   active.set(target, job)
@@ -98,9 +103,53 @@ function begin(cache, target, image, bundled) {
 export function pythonRuntime(root, image) {
   const cache = join(root, windows ? 'py' : 'python')
   const target = image && join(cache, windows ? image.sha256.slice(0, 32) : image.sha256)
+  const bundled = image && fileURLToPath(new URL(image.file, import.meta.url))
   const owner = Symbol()
   let current
+  function joinJob(job) {
+    job.users.add(owner)
+    current = job
+    return job
+  }
+  function start() {
+    return joinJob(active.get(target) ?? begin(cache, target, image, bundled))
+  }
+
+  // Never create a cache, execute Python or access the network during inspection.
+  // A completed receipt isn't evidence that the file still exists.
+  async function inspect(signal) {
+    if (!image) return error(unsupported, 501)
+    const pending = active.get(target)
+    if (pending) return status(joinJob(pending))
+    const previous = current
+    let ready = false
+    const info = state => ({ status: 200, data: {
+      state, platform, python: image.python, version: image.version, bytes: image.bytes,
+    } })
+    try {
+      const dir = await stat(cache)
+      if (dir && !dir.isDirectory()) return error(corrupt)
+      if (dir && await stat(target)) {
+        ready = await executable(target, image, signal)
+        if (ready) return info('ready')
+        return error(corrupt)
+      }
+      if (!await stat(bundled)) return info('missing')
+      await verifyArchive(bundled, image, signal)
+      return info('bundled')
+    } catch (err) {
+      signal.throwIfAborted()
+      return error(err instanceof RuntimeIntegrityError ? invalid : unreadable)
+    } finally {
+      if (!ready && previous === current && current?.result?.status === 200) current = undefined
+    }
+  }
   return {
+    inspect,
+    prepare() {
+      if (!image) return error(unsupported, 501)
+      return status(start())
+    },
     status(id) {
       return current?.progress.job === id ? status(current) : error('运行时准备记录已失效，请刷新重试。', 404)
     },
@@ -109,9 +158,7 @@ export function pythonRuntime(root, image) {
       if (!image) throw Error('PAA_UNSUPPORTED_PLATFORM')
       // Keep the completed receipt valid for other tabs still polling this session.
       if (current?.result?.status === 200) return join(target, image.executable)
-      const job = active.get(target) ?? begin(cache, target, image, fileURLToPath(new URL(image.file, import.meta.url)))
-      job.users.add(owner)
-      current = job
+      const job = start()
       await job.started.promise
       signal.throwIfAborted()
       if (!job.result && !query) {

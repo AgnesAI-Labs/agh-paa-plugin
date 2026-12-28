@@ -21,7 +21,38 @@ const decisions = {
 }
 const results = { done: '已完成', pass: '通过', fail: '未通过' }
 const label = (map, key) => Object.hasOwn(map, key) ? map[key] : key
-const percent = value => `${Math.round(value * 1000) / 10}%`
+const percentage = value => Math.round(value * 1000) / 10
+const stageProgress = task => `${label(stages, task.stage)} · ${percentage(task.progress)}%`
+
+function setupDial($) {
+  const dial = $('dial')
+  const steps = $('stages')
+  for (const [stage, name] of Object.entries(stages)) {
+    if (stage === 'queued' || stage === 'finished') continue
+    const item = element('li', name)
+    item.dataset.stage = stage
+    steps.append(item)
+  }
+  return (task, live) => {
+    dial.hidden = false
+    dial.dataset.status = task.status
+    dial.classList.toggle('task-live', live)
+    dial.style.setProperty('--task-remaining', 100 * (1 - task.progress))
+    $('status').textContent = label(statuses, task.status)
+    $('stage').textContent = label(stages, task.stage)
+    const percent = percentage(task.progress)
+    $('percent').textContent = `${percent}%`
+    $('percent').setAttribute('aria-valuenow', percent)
+    $('progress').value = task.progress
+    $('report-summary').textContent = `${label(statuses, task.status)} · ${stageProgress(task)}`
+    $('report-error').textContent = ''
+    // The API exposes the current phase, not which optional phases ran.
+    for (const step of steps.children) {
+      if (step.dataset.stage === task.stage) step.setAttribute('aria-current', 'step')
+      else step.removeAttribute('aria-current')
+    }
+  }
+}
 
 function element(tag, text, original = false) {
   const node = document.createElement(tag)
@@ -76,6 +107,7 @@ function renderReport($, { metrics, changes, image_ref, note }) {
 
 function setupCreate($, { request, signal }, submit, canCreate) {
   const form = $('create')
+  const sheet = $('create-sheet')
   const model = $('model')
   const path = $('model-path')
   const picker = modelPicker(model, path)
@@ -94,11 +126,7 @@ function setupCreate($, { request, signal }, submit, canCreate) {
     send.disabled = true
     return ++sequence
   }
-  function close() {
-    invalidate()
-    form.hidden = true
-    $('new').setAttribute('aria-expanded', 'false')
-  }
+  sheet.onclose = () => { if (!sheet.open) invalidate() }
   function preflight(delay = 0) {
     const ticket = invalidate()
     const invalid = picker.validate()
@@ -147,20 +175,19 @@ function setupCreate($, { request, signal }, submit, canCreate) {
   }
   $('new').onclick = () => {
     if (!canCreate()) return
-    if (!form.hidden) return close()
+    form.querySelector('.dialog-error').textContent = ''
     capture.reset()
-    form.hidden = false
-    $('new').setAttribute('aria-expanded', 'true')
+    sheet.showModal()
+    form.querySelector('.task-sheet-body').scrollTop = 0
     void loadModels()
   }
-  $('close').onclick = close
   model.onchange = () => preflight()
   path.oninput = () => preflight(350)
   gpus.oninput = () => preflight(350)
   recheck.onclick = () => preflight()
   form.onsubmit = event => {
     event.preventDefault()
-    if (form.hidden || !checked || !canCreate() || checked.model !== picker.value() || checked.gpu_num !== gpus.valueAsNumber) return
+    if (!sheet.open || !checked || !canCreate() || checked.model !== picker.value() || checked.gpu_num !== gpus.valueAsNumber) return
     const body = { ...checked, objective: 'tpot', base_image: 'sglang:baseline', budget_minutes: $('budget').valueAsNumber,
       ...capture.payload() }
     invalidate()
@@ -169,7 +196,6 @@ function setupCreate($, { request, signal }, submit, canCreate) {
     void submit(tasks, { method: 'POST', body: JSON.stringify(body) })
   }
   signal.addEventListener('abort', invalidate, { once: true })
-  return close
 }
 
 export function mountTasks(panel, context) {
@@ -181,7 +207,12 @@ export function mountTasks(panel, context) {
   let versions = [], archive
   const readOnly = () => Boolean(archive || settings().upgradeRequired)
   const canCreate = () => settings().configured && !readOnly()
-  const closeCreate = setupCreate($, context, submit, canCreate)
+  const review = $('review-sheet'), reportSheet = $('report-sheet'), cancel = $('cancel-dialog')
+  const renderDial = setupDial($)
+  setupCreate($, context, submit, canCreate)
+  for (const button of panel.querySelectorAll('[data-dismiss]')) {
+    button.onclick = () => button.closest('dialog').close()
+  }
   const pages = historyPages(async path => {
     const data = await request(path)
     if (!Array.isArray(data.tasks) || data.tasks.some(row => !validId.test(row.task_id))) throw Error('任务列表格式无效。')
@@ -196,6 +227,20 @@ export function mountTasks(panel, context) {
   let version = 0
   let timer
 
+  function showTask(dialog) {
+    dialog.querySelector('.task-identity').textContent = `${current.model} · ${selected}`
+    dialog.showModal()
+    const body = dialog.querySelector('.task-sheet-body')
+    if (body) body.scrollTop = 0
+  }
+  function clearDetail() {
+    current = reviewKey = null
+    review.close()
+    reportSheet.close()
+    cancel.close()
+    $('detail').hidden = $('dial').hidden = true
+    $('empty').hidden = false
+  }
   function message(text, error = false) {
     $('message').textContent = text
     $('message').dataset.error = String(error)
@@ -203,6 +248,7 @@ export function mountTasks(panel, context) {
   }
   function access() {
     history.hidden = !settings().managed
+    $('list-title').textContent = archive ? '历史任务' : '最近任务'
     $('offline').hidden = Boolean(settings().configured) || readOnly()
     $('new').hidden = !canCreate()
     $('readonly').hidden = !readOnly()
@@ -236,7 +282,7 @@ export function mountTasks(panel, context) {
       release.value = archive?.release || ''
       $('versions').hidden = false
       $('history-info').textContent = versions.length ? `共 ${versions.length} 个历史版本` : '暂无历史版本。'
-      history.textContent = '刷新历史版本'
+      history.querySelector('span').textContent = '刷新历史版本'
       access()
     } catch (error) {
       if (!signal.aborted) message(`无法读取历史版本：${error.message}`, true)
@@ -250,12 +296,12 @@ export function mountTasks(panel, context) {
       return
     }
     archive = versions.find(item => item.release === release.value)
-    closeCreate()
+    $('create-sheet').close()
     pages.reset()
     rows = []
-    selected = current = reviewKey = undefined
-    $('detail').hidden = $('review').hidden = more.hidden = true
-    $('empty').hidden = false
+    selected = undefined
+    more.hidden = true
+    clearDetail()
     $('empty').textContent = '正在读取任务…'
     list.scrollTop = 0
     message('')
@@ -277,7 +323,9 @@ export function mountTasks(panel, context) {
         button.value = row.task_id
         const time = document.createElement('time')
         time.textContent = formatDate(time, new Date(row.created_at * 1000), 'datetime')
-        button.append(element('strong', row.model, true), document.createElement('span'), element('small', row.task_id, true), time)
+        const badge = document.createElement('span')
+        badge.className = 'studio-badge'
+        button.append(element('strong', row.model, true), badge, document.createElement('span'), element('small', row.task_id, true), time)
         button.onclick = () => {
           if (selected === row.task_id || pending) return
           message('')
@@ -289,14 +337,17 @@ export function mountTasks(panel, context) {
       button.setAttribute('aria-current', String(active))
       const data = active && current ? current : row
       if (data.status === 'queued' || data.status === 'running') busy = true
-      button.dataset.status = data.status
-      const summary = `${label(statuses, data.status)} · ${label(stages, data.stage)} · ${percent(data.progress)}`
+      if (button.dataset.status !== data.status) {
+        button.dataset.status = data.status
+        button.children[1].textContent = label(statuses, data.status)
+      }
+      const summary = stageProgress(data)
       if (button.dataset.summary !== summary) {
         button.dataset.summary = summary
-        button.children[1].textContent = summary
+        button.children[2].textContent = summary
       }
     })
-    $('busy').hidden = !busy
+    $('busy').hidden = !busy || Boolean(archive)
     $('count').textContent = `已加载 ${rows.length} 条`
   }
   function renderReview(task) {
@@ -304,9 +355,12 @@ export function mountTasks(panel, context) {
     const key = options?.length && JSON.stringify([task.task_id, task.stage, task.reason, options])
     if (key === reviewKey) return
     reviewKey = key
-    $('review').hidden = !key
+    review.close()
+    $('open-review').hidden = !key
+    $('detail-title').textContent = key ? '人工审批' : '任务详情'
     $('note').value = ''
     if (!key) return
+    $('review-reason').textContent = task.reason || ''
     $('decision').replaceChildren(new Option('请选择决定', ''), ...options.map(value =>
       new Option(label(decisions, value), value)))
   }
@@ -316,11 +370,7 @@ export function mountTasks(panel, context) {
     $('detail').hidden = false
     $('name').textContent = task.model
     $('id').textContent = task.task_id
-    $('status').textContent = label(statuses, task.status)
-    $('status').dataset.status = task.status
-    $('stage').textContent = label(stages, task.stage)
-    $('percent').textContent = percent(task.progress)
-    $('progress').value = task.progress
+    renderDial(task, !archive)
     const seconds = task.elapsed_seconds
     const facts = $('facts')
     facts.replaceChildren()
@@ -338,6 +388,7 @@ export function mountTasks(panel, context) {
     $('reason').hidden = !task.reason
     $('reason').textContent = task.reason || ''
     $('cancel').hidden = readOnly() || !working.has(task.status)
+    if ($('cancel').hidden) cancel.close()
     $('run').hidden = !task.run_id
     $('run').title = task.run_id || ''
     renderReview(task)
@@ -369,10 +420,7 @@ export function mountTasks(panel, context) {
       }
       if (id !== selected || !id) {
         selected = id
-        current = null
-        reviewKey = null
-        $('detail').hidden = true
-        $('empty').hidden = false
+        clearDetail()
         $('empty').textContent = id ? '正在读取任务详情…' : archive ? '此历史版本没有 API 任务。' : '暂无简化任务。实验页创建的实验不会列在这里。'
       }
       renderList()
@@ -392,6 +440,7 @@ export function mountTasks(panel, context) {
       if (stale()) return
       $('error').textContent = error.message
       $('error').hidden = false
+      if (id && current) $('report-error').textContent = error.message
       if (!current) $('empty').textContent = '未能读取任务，请刷新重试。'
     } finally {
       if (!stale()) {
@@ -405,6 +454,9 @@ export function mountTasks(panel, context) {
   async function submit(path, options) {
     if (pending || signal.aborted || readOnly()) return
     pending = true
+    // A modal would block AGH's approval controls while the request is pending.
+    const dialog = panel.querySelector('dialog[open]')
+    dialog?.close()
     ++version
     clearTimeout(timer)
     panel.inert = true
@@ -414,10 +466,9 @@ export function mountTasks(panel, context) {
       if (signal.aborted) return
       if (!validId.test(result.task_id) || (path !== tasks && result.task_id !== selected)) throw Error('回执中的任务编号无效，请核对最近任务。')
       if (path === tasks) {
-        closeCreate()
         selected = result.task_id
-        current = null
-        $('detail').hidden = true
+        clearDetail()
+        $('empty').textContent = '正在读取任务详情…'
         list.scrollTop = 0
         message(`任务 ${selected} 已提交。`)
       } else {
@@ -425,26 +476,41 @@ export function mountTasks(panel, context) {
         message(result.status === 'cancelled' ? '已取消任务，停止后续推进。' : '审批决定已提交。')
       }
     } catch (error) {
-      if (!signal.aborted) message(error.message, true)
+      if (signal.aborted) return
+      message(error.message, true)
+      const feedback = dialog?.querySelector('.dialog-error')
+      if (feedback && isVisible() && !readOnly()) {
+        feedback.textContent = error.message
+        dialog.showModal()
+      }
     } finally {
       pending = false
       panel.inert = false
       if (!signal.aborted) await load()
     }
   }
+  $('open-report').onclick = () => showTask(reportSheet)
+  $('open-review').onclick = () => {
+    review.querySelector('.dialog-error').textContent = ''
+    showTask(review)
+  }
   $('review').onsubmit = event => {
     event.preventDefault()
     const decision = $('decision').value
-    if (readOnly() || current?.status !== 'needs_human' || !current.options?.includes(decision)) return
+    if (!review.open || readOnly() || current?.status !== 'needs_human' || !current.options?.includes(decision)) return
     const params = new URLSearchParams({ decision })
     const note = $('note').value.trim()
     if (note) params.set('note', note)
     const path = `${tasks}/${selected}/approve?${params}`
-    if (path.length > 2048) return message('审批备注编码后超出请求长度，请缩短备注。', true)
+    if (path.length > 2048) {
+      review.querySelector('.dialog-error').textContent = '审批备注编码后超出请求长度，请缩短备注。'
+      return
+    }
     void submit(path, { method: 'POST' })
   }
-  $('cancel').onclick = () => {
-    if (!readOnly() && working.has(current?.status)) void submit(`${tasks}/${selected}`, { method: 'DELETE' })
+  $('cancel').onclick = () => showTask(cancel)
+  $('confirm-cancel').onclick = () => {
+    if (cancel.open && !readOnly() && working.has(current?.status)) void submit(`${tasks}/${selected}`, { method: 'DELETE' })
   }
   $('run').onclick = () => { if (current?.run_id) openRun(current.run_id, archive?.release) }
   if (settings().host && !settings().configured) {
@@ -454,7 +520,10 @@ export function mountTasks(panel, context) {
   } else $('server').onclick = () => openServer()
   $('refresh').onclick = () => load()
   more.onclick = () => load(null, 'more')
-  signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+  signal.addEventListener('abort', () => {
+    clearTimeout(timer)
+    panel.querySelector('dialog[open]')?.close()
+  }, { once: true })
   return () => {
     access()
     if (!$('refresh').disabled) void load()

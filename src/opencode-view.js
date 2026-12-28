@@ -116,7 +116,7 @@ export function mountAI(panel, ctx, { refresh, saved }) {
     picker.disabled = managed.disabled = compatibility || config.agent?.owner !== true
     if (managed.disabled) {
       if (catalog) clearModels()
-    } else if (ctx.isVisible() && catalog?.revision !== config.revision) void loadModels()
+    } else if (ctx.isVisible() && !controls.closest('[hidden]') && catalog?.revision !== config.revision) void loadModels()
     find('[data-owner-note]').hidden = config.agent?.owner === true
     find('[data-legacy-default]').hidden = !config.agent?.owner || !config.agent.legacyDefault
     find('[data-compatibility]').hidden = !compatibility

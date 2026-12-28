@@ -1,0 +1,99 @@
+.setup-view .circuit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  color: var(--studio-blue);
+  pointer-events: none;
+}
+.setup-view .signals > g { transition: opacity .35s; }
+.setup-view .signals > g:last-child { color: var(--studio-purple); }
+.setup-view .assembly:has(.node.left:hover, .node.left.active) .signals > g:last-child,
+.setup-view .assembly:has(.node.right:hover, .node.right.active) .signals > g:first-child { opacity: .2; }
+.setup-view .circuit .beam {
+  stroke-dasharray: 3 8;
+  animation: rack-flow 11s linear infinite;
+}
+.setup-view .circuit .spark { filter: drop-shadow(0 0 5px currentColor); }
+.setup-view .assembly:has(.node:hover) .beam,
+.setup-view .assembly.running .beam { animation-duration: 2s; }
+
+.setup-view .rack {
+  --rack-ease: cubic-bezier(.22, .75, .18, 1);
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(52cqw, 89cqh, 640px);
+  height: auto;
+  translate: -50% 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.setup-view .rack > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform: perspective(1000px) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+  transition: transform .38s var(--rack-ease);
+}
+:host(:not([data-theme="dark"])) .setup-view .rack .machine {
+  filter: drop-shadow(0 14px 17px #36538443);
+}
+.setup-view .rack .unit { transition: transform .6s var(--rack-ease); }
+.setup-view .rack:is(:hover, .active) .top { transform: translateY(-17px); }
+.setup-view .rack:is(:hover, .active) .low { transform: translateY(12px); }
+.setup-view .rack:hover .lid { filter: brightness(1.15); }
+.setup-view .rack:hover .lightline { filter: brightness(1.4); }
+.setup-view .rack .pulse { animation: rack-blink 2.6s infinite alternate; }
+.setup-view .rack .disc {
+  transform-origin: 300px 350px;
+  animation: rack-orbit 55s infinite linear;
+}
+.setup-view .rack .scan { display: none; }
+.setup-view .assembly.running .rack .scan {
+  display: block;
+  animation: rack-scan 1.65s ease-in-out infinite alternate;
+}
+.setup-view .assembly.running .rack .top { transform: translateY(-14px); }
+.setup-view .assembly.running .rack .disc { animation-duration: 9s; }
+.setup-view .assembly.running .rack .lightline { filter: drop-shadow(0 0 6px #5eeaff); }
+.setup-view .assembly.hold .rack :is(.pulse, .disc),
+.setup-view .assembly.hold .circuit .beam { animation: none; opacity: .25; }
+.setup-view .assembly.hold .rack .unit { filter: saturate(.35); }
+.setup-view .assembly.hold .rack .live,
+.setup-view .assembly.hold .circuit .spark { display: none; }
+
+@keyframes rack-blink {
+  0%, 35% { opacity: .36; }
+  80%, 100% { opacity: 1; }
+}
+@keyframes rack-flow { to { stroke-dashoffset: -110; } }
+@keyframes rack-orbit { to { rotate: 360deg; } }
+@keyframes rack-scan {
+  from { transform: translateY(-126px); }
+  to { transform: translateY(82px); }
+}
+
+@container scene (min-aspect-ratio: 19/10) {
+  .setup-view .rack { top: calc((100% - min(89cqh, 640px) * .9) / 2); }
+}
+@container desk (max-width: 625px) {
+  .setup-view .circuit { display: none; }
+  .setup-view .rack {
+    width: min(84cqw, 75cqh);
+    top: calc((100% - 114px - min(84cqw, 75cqh) * .92) / 2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .setup-view .rack > svg { transform: none; }
+  .setup-view .rack *, .setup-view .circuit * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .setup-view .circuit .spark { display: none; }
+}

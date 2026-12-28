@@ -3,9 +3,9 @@ import { validModel } from './model.js'
 import { describeS0 } from './l3-state.js'
 import { raw, validity } from './i18n.js'
 
-export function mountL3(panel, { request, settings, isVisible, signal }, { showChecks, lock, activated }) {
+export function mountL3(panel, { request, settings, isVisible, signal }, { showChecks, lock, activated, activity }) {
   const find = selector => panel.querySelector(selector)
-  const toggle = find('[data-toggle]'), body = find('#l3-body'), inputs = find('[data-inputs]')
+  const body = find('#l3-body'), inputs = find('[data-inputs]'), edit = find('[data-edit-resources]')
   const model = find('[name=model]'), cards = find('[data-cards]'), port = find('[name=l3Port]')
   const nsys = find('[name=nsys]'), check = find('[data-l3-check]')
   const results = find('[data-results]'), preview = find('[data-preview]'), job = find('[data-job]')
@@ -24,7 +24,7 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
 
   function invalidate() {
     plan = null
-    preview.hidden = true
+    preview.hidden = edit.hidden = true
     results.replaceChildren()
     check.disabled = !datasetId || !model.value || !cards.querySelector(':checked:enabled')
     notice()
@@ -34,30 +34,25 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
     stop()
     epoch++
     live = false
+    activity(null)
     approval = null
     datasetId = undefined
     inputs.hidden = job.hidden = true
     invalidate()
   }
 
-  function expand(open) {
-    clear()
-    body.hidden = !open
-    toggle.setAttribute('aria-expanded', String(open))
-    toggle.textContent = open ? '收起 L3 向导' : '打开 L3 向导'
-    if (open) show()
-  }
-
   function sync(config, available, busy) {
     if (revision !== config.revision || !available || (busy && !pending)) {
-      if (!body.hidden) expand(false)
+      if (!body.hidden) {
+        clear()
+        body.hidden = true
+      }
       model.replaceChildren()
       cards.replaceChildren()
       nsys.value = ''
       port.value = port.defaultValue
     }
     revision = config.revision
-    toggle.disabled = busy || !available
     const hint = find('[data-hint]')
     if (!config.paused && available && config.configured) hint.replaceChildren('L3 已启用 · 当前参考实验：', raw(config.reference))
     else hint.textContent = config.paused ? '已断开连接。重新连接后可继续使用工作区。'
@@ -105,6 +100,7 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
     const { status, id, seal, reference, requests, zeroErrors, outputLengthsOk } = data
     const { phase, title } = describeS0(data, settings())
     live = phase === 'running'
+    activity({ phase, title })
     const reviewed = status === 'review' || status === 'sealed'
     approval = phase === 'review' || phase === 'sealed' ? { id, seal } : null
     find('[data-step]').textContent = live ? `${title} · 请暂缓升级插件` : title
@@ -142,6 +138,7 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
         if (!current(token)) return
         notice()
         if (data.status !== 'idle') return renderJob(data)
+        activity(null)
         live = false
         job.hidden = true
       }
@@ -149,7 +146,12 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
       const info = await request('/l3/resources')
       if (current(token)) inventory(info)
     } catch (error) {
-      if (current(token)) notice(`${error.message} 请刷新状态与资源。`, true)
+      if (current(token)) {
+        live = false
+        activity(null)
+        if (path === 'poll') job.hidden = true
+        notice(`${error.message} 请刷新状态与资源。`, true)
+      }
     } finally {
       if (token === epoch) reload.disabled = false
     }
@@ -163,21 +165,33 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
     else poll()
   }, { signal })
 
-  function show(open = false) {
-    if (open === true && !toggle.disabled && body.hidden) return expand(true)
-    if (!body.hidden && !pending) void load('status')
+  function show() {
+    if (pending || !body.hidden) return
+    body.hidden = false
+    void load('status')
+  }
+
+  function leave() {
+    if (body.hidden) return
+    clear()
+    body.hidden = true
   }
 
   function renderPlan({ ready, checks, planHash, preview: data }, selection) {
     showChecks(results, checks)
-    if (!ready) return notice('请按下方检测结果补齐依赖，再重新检查。', true)
+    if (!ready) {
+      notice('请按下方检测结果补齐依赖，再重新检查。', true)
+      results.scrollIntoView({ block: 'nearest' })
+      return
+    }
     find('[data-plan]').replaceChildren(
       '模型：', raw(`${data.model} · ${data.quant} · GPU ${data.gpus}`), ' · ', `端口 ${data.port}`,
       '\n', 'Python：', raw(data.python), '\n', '源码：', raw(data.sourcePath), '\n', 'nsys：', raw(data.nsys),
       '\n', '内置 GSM8K-1319 · SHA-256：', raw(selection.datasetId), '\n', '基准：', raw(data.benchmark),
       '\n', '启动参数：', raw(data.serverArgs.map(arg => JSON.stringify(arg)).join(' ')))
     plan = { ...selection, planHash }
-    preview.hidden = false
+    inputs.hidden = true
+    preview.hidden = edit.hidden = false
     preview.scrollIntoView({ block: 'nearest' })
   }
 
@@ -189,6 +203,7 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
     body.inert = true
     const token = ++epoch
     if (action !== 'activate') invalidate()
+    activity({ phase: 'running', title: { check: '检查依赖', start: '启动冒烟', activate: '封存 S0' }[action] })
     notice({ check: '正在等待授权、同步 GSM8K 并检查依赖（含执行 ninja --version）…', start: '正在等待授权或创建 S0 任务…', activate: '正在复核 S0、封存并启用站点…' }[action])
     try {
       const result = await request(`/l3/${action}`, { method: 'POST', body: payload })
@@ -205,12 +220,17 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
       notice(action === 'check' ? error.message : `${error.message} 请刷新状态与资源，核对任务后再操作。`, true)
     } finally {
       pending = body.inert = false
+      if (current(token) && !live && job.hidden) activity(null)
       if (!signal.aborted) lock(false)
     }
   }
 
-  toggle.onclick = () => expand(body.hidden)
-  reload.onclick = show
+  edit.onclick = () => {
+    inputs.hidden = false
+    edit.hidden = true
+    model.focus()
+  }
+  reload.onclick = () => load('status')
   retry.onclick = () => load('resources')
   inputs.oninput = invalidate
   check.onclick = () => {
@@ -222,5 +242,5 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
   }
   find('[data-start]').onclick = () => post('start', plan)
   activate.onclick = () => post('activate', approval)
-  return { sync, show }
+  return { sync, show, leave }
 }

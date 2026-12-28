@@ -5,9 +5,18 @@
       <p class="muted">简化任务按时间预算推进，遇到复核步骤时等待审批。AGH 自主开发、补丁审批与下载请使用「深度优化（L3）」。</p>
     </div>
     <div class="task-actions">
-      <button type="button" class="secondary" id="task-history" aria-controls="task-versions" hidden>查看历史版本</button>
-      <button type="button" class="secondary" id="task-refresh">刷新任务</button>
-      <button type="button" class="primary" id="task-new" aria-controls="task-create" aria-expanded="false">新建任务</button>
+      <button type="button" class="secondary" id="task-history" aria-controls="task-versions" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>查看历史版本</span>
+      </button>
+      <button type="button" class="secondary" id="task-refresh">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9a8 8 0 1 0-.3 7M20 4v5h-5"/></svg>
+        刷新任务
+      </button>
+      <button type="button" class="primary" id="task-new" aria-controls="task-create-sheet" aria-haspopup="dialog">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>
+        新建任务
+      </button>
     </div>
   </header>
   <div class="task-line" id="task-versions" hidden>
@@ -16,83 +25,166 @@
     <span class="muted" id="task-history-info" role="status"></span>
   </div>
   <p class="notice" id="task-readonly" role="status" hidden></p>
-  <p class="notice" id="task-busy" role="status" hidden>任务运行中，请暂缓升级插件。</p>
+  <p class="muted" id="task-busy" role="status" hidden>任务运行中，请暂缓升级插件。</p>
   <div class="panel-card task-line" id="task-offline" hidden>
     <p class="muted">可查看已有任务。新建任务前，请先配置 GPU 服务器和实验目录。</p>
     <button type="button" class="secondary" id="task-server">配置服务器</button>
   </div>
-  <form class="panel-card" id="task-create" hidden>
-    <div class="task-line">
-      <h2>新建简化任务</h2>
-      <button class="text-button" type="button" id="task-close">收起</button>
-    </div>
-    <p class="muted">以 <code>sglang:baseline</code> 为基线，降低每个输出词元的耗时（TPOT）。预算为 10 至 4320 分钟，从启动时算起，包含等待审批的时间。</p>
-    <p class="muted" id="task-development">本入口仅同机 Linux 上的 OpenCode 可根据实测热点和公开资料开发新补丁，开发时可能向模型服务发送框架源码。未启用时，任务可能在 S3 暂停。SSH 自主开发请使用「深度优化（L3）」的 AGH 模型。</p>
-    <div class="task-inputs">
-      <label><span class="field">服务器模型</span><select id="task-model" required></select></label>
-      <label><span class="field">GPU 张数</span><input id="task-gpus" type="number" min="1" step="1" value="1" required></label>
-      <label><span class="field">预算（分钟）</span><input id="task-budget" type="number" min="10" max="4320" step="1" value="1440" required></label>
-      <label id="task-path-field" hidden>
-        <span class="field">实验服务器上的模型绝对路径</span>
-        <input id="task-model-path" type="text" placeholder="/models/MyModel" autocomplete="off" spellcheck="false" required disabled>
-      </label>
-    </div>
-    <div class="capture-consent">
-      <label for="task-auto-capture">S3 自动补采</label>
-      <select id="task-auto-capture" autocomplete="off" aria-describedby="task-capture-hint"></select>
-      <small id="task-capture-hint" aria-live="polite"></small>
-    </div>
-    <div class="task-line task-form-end">
-      <p class="muted" id="task-check" role="status"></p>
-      <div class="task-actions">
-        <button class="secondary" type="button" id="task-recheck">重新预检</button>
-        <button class="primary" id="task-submit" disabled>提交任务</button>
-      </div>
-    </div>
-  </form>
   <p class="notice" id="task-message" role="status" hidden></p>
   <p class="notice" id="task-error" data-error="true" role="alert" hidden></p>
-  <div class="task-grid">
-    <aside class="panel-card task-sidebar">
-      <div class="task-line"><h2>最近任务</h2><span class="muted" id="task-count"></span></div>
-      <div id="task-list" aria-label="最近任务列表"></div>
-      <button type="button" class="text-button" id="task-more" aria-controls="task-list" hidden>加载更多任务</button>
-    </aside>
-    <div class="panel-card task-empty" id="task-empty" role="status">正在读取任务…</div>
-    <div id="task-detail" hidden>
-      <section class="panel-card">
-        <div class="task-line">
-          <div translate="no"><h2 id="task-name"></h2><p class="run-id" id="task-id"></p></div>
-          <span id="task-status"></span>
-        </div>
-        <div class="task-line task-stage"><strong id="task-stage"></strong><span id="task-percent"></span></div>
-        <progress id="task-progress" aria-label="任务进度" max="1"></progress>
-        <div class="task-line task-meta">
-          <dl id="task-facts"></dl>
-          <div class="task-actions task-controls">
-            <button class="secondary" type="button" id="task-run" hidden>查看关联实验</button>
-            <button class="outline" type="button" id="task-cancel" hidden>取消任务</button>
+  <div class="studio-split">
+    <section class="studio-scene">
+      <div class="task-placeholder">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><path d="M2 4h20v16H2zM6 9l3 3-3 3m6 0h5"/></svg>
+        <p class="muted" id="task-empty" role="status">正在读取任务…</p>
+      </div>
+      <div id="task-dial" hidden>
+        <div translate="no"><h2 id="task-name"></h2><p class="run-id" id="task-id"></p></div>
+        <div class="task-gauge">
+          <svg viewBox="0 0 420 420" aria-hidden="true" fill="none">
+            <defs>
+              <g id="task-ticks">
+                <circle r="151" stroke-width="8" pathLength="100" stroke-dasharray=".3 .7"/>
+                <circle r="147" stroke-width="16" pathLength="100" stroke-dasharray=".3 4.7"/>
+              </g>
+              <mask id="task-sweep" maskUnits="userSpaceOnUse" x="-160" y="-160" width="320" height="320">
+                <circle r="147" stroke="white" stroke-width="18" pathLength="100" class="task-arc"/>
+              </mask>
+            </defs>
+            <g transform="translate(210 210)">
+              <circle r="185" class="task-orbit" stroke="currentColor" stroke-width="2" stroke-dasharray="100 14 4 450" opacity=".7"/>
+              <circle r="171" fill="var(--glow)" stroke="var(--grid-line)"/>
+              <g transform="rotate(-90)">
+                <use href="#task-ticks" stroke="var(--grid-line)"/>
+                <use href="#task-ticks" stroke="currentColor" mask="url(#task-sweep)"/>
+                <circle r="128" fill="var(--card)" stroke="var(--grid-line)" stroke-width="7"/>
+                <circle r="128" class="task-arc task-glow" pathLength="100" stroke="currentColor" stroke-width="15"/>
+                <circle r="128" class="task-arc" pathLength="100" stroke="currentColor" stroke-width="6"/>
+              </g>
+            </g>
+          </svg>
+          <div class="task-readout">
+            <strong id="task-status"></strong>
+            <span id="task-percent" role="progressbar" aria-label="任务进度"></span>
+            <span id="task-stage"></span>
           </div>
         </div>
-        <p id="task-reason" translate="no" hidden></p>
-        <section class="capture-history" id="task-captures" hidden></section>
-      </section>
-      <form class="panel-card" id="task-review" hidden>
-        <h2>人工审批</h2>
-        <div class="task-review-fields">
-          <label><span class="field">本次决定</span><select id="task-decision" required></select></label>
-          <label><span class="field">审批备注（选填）</span><textarea id="task-note" rows="2" placeholder="填写复核依据或停止原因，请勿包含密钥等敏感信息"></textarea></label>
+        <ol id="task-stages" aria-label="任务阶段"></ol>
+        <p class="muted task-hint">等待审批的时间计入任务预算。</p>
+      </div>
+    </section>
+    <aside class="studio-pane task-sidebar">
+      <div class="task-line"><h2 id="task-list-title">最近任务</h2><span class="muted" id="task-count"></span></div>
+      <div id="task-list" aria-labelledby="task-list-title"></div>
+      <button type="button" class="text-button" id="task-more" aria-controls="task-list" hidden>加载更多任务</button>
+      <div id="task-detail" hidden>
+        <div class="task-line">
+          <h2 id="task-detail-title">任务详情</h2>
+          <button type="button" class="text-button" id="task-open-report" aria-haspopup="dialog">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5"/></svg>
+            任务报告
+          </button>
         </div>
-        <div class="task-line task-form-end">
-          <p class="muted">驳回或停止将结束本任务。</p>
+        <dl id="task-facts"></dl>
+        <p id="task-reason" translate="no" hidden></p>
+        <div class="task-actions task-controls">
+          <button class="text-button" type="button" id="task-cancel" aria-haspopup="dialog" hidden>取消任务</button>
+          <button class="secondary" type="button" id="task-run" hidden>查看关联实验</button>
+          <button class="primary" type="button" id="task-open-review" aria-haspopup="dialog" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>
+            复核任务
+          </button>
+        </div>
+        <section class="capture-history" id="task-captures" hidden></section>
+      </div>
+    </aside>
+  </div>
+
+  <dialog class="studio-detail task-sheet" id="task-create-sheet" aria-labelledby="task-create-title" closedby="any">
+    <form id="task-create">
+      <div class="task-line task-sheet-head">
+        <h2 id="task-create-title">新建简化任务</h2>
+        <button class="text-button" type="button" id="task-close" aria-label="关闭面板" data-dismiss>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+      <div class="task-sheet-body">
+        <p class="muted">以 <code>sglang:baseline</code> 为基线，降低每个输出词元的耗时（TPOT）。预算为 10 至 4320 分钟，从启动时算起，包含等待审批的时间。</p>
+        <div class="task-inputs">
+          <label><span class="field">服务器模型</span><select id="task-model" required></select></label>
+          <label id="task-path-field" hidden>
+            <span class="field">实验服务器上的模型绝对路径</span>
+            <input id="task-model-path" type="text" placeholder="/models/MyModel" autocomplete="off" spellcheck="false" required disabled>
+          </label>
+          <label><span class="field">GPU 张数</span><input id="task-gpus" type="number" min="1" step="1" value="1" required></label>
+          <label><span class="field">预算（分钟）</span><input id="task-budget" type="number" min="10" max="4320" step="1" value="1440" required></label>
+        </div>
+        <div class="capture-consent">
+          <label for="task-auto-capture">S3 自动补采</label>
+          <select id="task-auto-capture" autocomplete="off" aria-describedby="task-capture-hint"></select>
+          <small id="task-capture-hint" aria-live="polite"></small>
+        </div>
+        <p class="muted" id="task-development">本入口仅同机 Linux 上的 OpenCode 可根据实测热点和公开资料开发新补丁，开发时可能向模型服务发送框架源码。未启用时，任务可能在 S3 暂停。SSH 自主开发请使用「深度优化（L3）」的 AGH 模型。</p>
+      </div>
+      <footer>
+        <p class="muted" id="task-check" role="status"></p>
+        <p class="dialog-error" role="alert"></p>
+        <div class="task-actions">
+          <button class="secondary" type="button" id="task-recheck">重新预检</button>
+          <button class="primary" id="task-submit" disabled>提交任务</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+  <dialog class="studio-detail task-sheet" id="task-review-sheet" aria-labelledby="task-review-title" closedby="any">
+    <form id="task-review">
+      <div class="task-line task-sheet-head">
+        <h2 id="task-review-title">人工审批</h2>
+        <button class="text-button" type="button" aria-label="关闭面板" data-dismiss>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+      <div class="task-sheet-body">
+        <div class="task-identity" translate="no"></div>
+        <p id="task-review-reason" translate="no"></p>
+        <label><span class="field">本次决定</span><select id="task-decision" required></select></label>
+        <label><span class="field">审批备注（选填）</span><textarea id="task-note" rows="4" placeholder="填写复核依据或停止原因，请勿包含密钥等敏感信息"></textarea></label>
+        <p class="muted">驳回或停止将结束本任务。</p>
+      </div>
+      <footer>
+        <p class="dialog-error" role="alert"></p>
+        <div class="task-actions">
+          <button class="secondary" type="button" data-dismiss>返回任务</button>
           <button class="primary" id="task-approve">提交决定</button>
         </div>
-      </form>
-      <section class="panel-card" aria-labelledby="task-report-title">
-        <div class="task-line"><h2 id="task-report-title">任务报告</h2><strong id="task-overall" translate="no"></strong></div>
-        <div id="task-report"></div>
-        <p class="muted" id="task-report-note" translate="no"></p>
-      </section>
+      </footer>
+    </form>
+  </dialog>
+  <dialog class="studio-detail task-sheet" id="task-report-sheet" aria-labelledby="task-report-title" closedby="any">
+    <div class="task-line task-sheet-head">
+      <h2 id="task-report-title">任务报告</h2>
+      <button class="text-button" type="button" id="task-close-report" aria-label="关闭报告" data-dismiss>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+      </button>
     </div>
-  </div>
+    <div class="task-sheet-body">
+      <div class="task-identity" translate="no"></div>
+      <p class="dialog-error" role="alert" id="task-report-error"></p>
+      <div>
+        <div class="task-line"><span id="task-report-summary"></span><strong id="task-overall" translate="no"></strong></div>
+        <progress id="task-progress" aria-label="任务进度" max="1"></progress>
+      </div>
+      <div id="task-report"></div>
+      <p class="muted" id="task-report-note" translate="no"></p>
+    </div>
+  </dialog>
+  <dialog id="task-cancel-dialog" aria-labelledby="task-cancel-title" closedby="any">
+    <h2 id="task-cancel-title">取消任务？</h2>
+    <div class="task-identity" translate="no"></div>
+    <p class="muted">取消后将停止任务的后续步骤。</p>
+    <div class="task-actions">
+      <button type="button" class="secondary" autofocus data-dismiss>返回任务</button>
+      <button type="button" class="primary" id="task-confirm-cancel">确认取消任务</button>
+    </div>
+  </dialog>
 </div>

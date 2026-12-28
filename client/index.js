@@ -2,89 +2,169 @@
 import { createElement, useEffect, useRef, useSyncExternalStore } from "react";
 
 // src/console.html
-var console_default = '<header class="topbar">\n  <div class="brand">\n    <svg class="brand-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true">\n      <rect width="36" height="36" rx="10" fill="#3657D9"/>\n      <path d="M6 23 18 16.5 30 23 18 29.5Z" fill="#99C6FF"/>\n      <path d="M6 18 18 11.5 30 18 18 24.5Z" fill="#BBDFFF" stroke="#3657D9" stroke-width="1.3"/>\n      <path d="M6 13 18 6.5 30 13 18 19.5Z" fill="white" stroke="#3657D9" stroke-width="1.3"/>\n      <path d="M14.5 13 18 11.2 21.5 13 18 14.8Z" fill="#3657D9"/>\n    </svg>\n    PAA<span class="brand-divider" aria-hidden="true"></span><span class="brand-label">\u63A8\u7406\u4F18\u5316\u63A7\u5236\u53F0</span>\n  </div>\n  <span class="connection" id="connection" role="status">\u8BFB\u53D6\u914D\u7F6E\u4E2D</span>\n</header>\n<nav id="navigation" aria-label="\u5DE5\u4F5C\u53F0\u5BFC\u822A">\n  <button type="button" data-page="setup">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h1m-1 9h1"/></svg>\u670D\u52A1\u5668\u73AF\u5883\n  </button>\n  <button type="button" data-page="resources">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></svg>GPU \u4E0E\u6A21\u578B\n  </button>\n  <button type="button" data-page="datasets" aria-controls="datasets">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0"/></svg>\u8BC4\u6D4B\u6570\u636E\n  </button>\n  <button type="button" data-page="knowledge">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14"/></svg>\u516C\u5F00\u7ECF\u9A8C\n  </button>\n  <button type="button" data-page="tune" aria-label="\u81EA\u52A8\u8C03\u4F18\uFF08L1/L2\uFF09">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>\u81EA\u52A8\u8C03\u4F18<span>L1/L2</span>\n  </button>\n  <button type="button" data-page="experiments" aria-label="\u6DF1\u5EA6\u4F18\u5316\uFF08L3\uFF09">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8m-6 0v6L4.3 18.4A1.7 1.7 0 0 0 5.8 21h12.4a1.7 1.7 0 0 0 1.5-2.6L14 9V3M7 14h10"/></svg>\u6DF1\u5EA6\u4F18\u5316<span>L3</span>\n  </button>\n  <button type="button" data-page="tasks">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>API \u4EFB\u52A1\n  </button>\n  <button type="button" data-page="server">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 4 1-2h3l1 2 2 .9 2.5-.4 1.8 2.8-1.2 2.2V12l1.2 2.4-1.8 3-2.5-.3-2 1.1-1 2.8h-3l-1-2.8-2-1.1-2.5.3-1.8-3L4.4 12V9.5L3.2 7.3 5 4.5l2.5.4Z"/><circle cx="12" cy="11.5" r="3"/></svg>\u624B\u52A8\u914D\u7F6E\n  </button>\n</nav>\n<p id="notice" class="notice" role="status" hidden></p>\n<div id="runtime-progress" role="status" hidden>\n  <span id="runtime-phase"></span>\n  <progress max="100" aria-labelledby="runtime-phase"></progress>\n</div>\n<div id="setup" class="work-page" hidden></div>\n<div id="knowledge" class="work-page" hidden></div>\n<div id="datasets" class="work-page" hidden></div>\n<div id="tune" class="work-page" hidden></div>\n<div id="server" class="work-page" hidden></div>\n<div id="resources" class="work-page" hidden></div>\n<div id="tasks" class="work-page" hidden></div>\n<div id="experiments" hidden>\n<template>\n\n<div class="layout">\n  <aside class="sidebar" aria-labelledby="runs-title">\n    <div class="sidebar-heading">\n      <h2 id="runs-title">\u5B9E\u9A8C\u4EFB\u52A1</h2>\n    </div>\n    <div id="run-versions" hidden>\n      <button class="text-button" type="button" id="run-history">\u67E5\u770B\u5386\u53F2\u7248\u672C</button>\n      <select id="run-release" aria-label="\u5B9E\u9A8C\u7248\u672C" hidden><option value="">\u5F53\u524D\u5DE5\u4F5C\u533A</option></select>\n      <small id="run-history-note" class="muted" role="status"></small>\n    </div>\n    <nav class="runs" id="runs" aria-label="\u5B9E\u9A8C\u4EFB\u52A1\u5217\u8868"></nav>\n    <p id="runs-empty" class="muted" role="status">\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u2026</p>\n    <button class="text-button" type="button" id="run-more" hidden>\u52A0\u8F7D\u66F4\u591A\u5B9E\u9A8C</button>\n    <button class="text-button" id="refresh" type="button">\n      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-.6 5M20 4v6h-6"/></svg>\n      \u5237\u65B0\u4EFB\u52A1\u5217\u8868\n    </button>\n  </aside>\n\n  <main class="main">\n    <div id="placeholder" class="placeholder">\n      <svg class="empty-graphic" viewBox="0 0 196 126" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">\n        <g opacity=".5" stroke-dasharray="3 5">\n          <path d="M12 62h31l16 12h78l16-12h31M31 36h18l18 12h62l18-12h18M66 85l-12 9H31m99-9 12 9h23"/>\n          <path d="M85 15V5m27 7V8M31 78h9m107 31h15"/>\n        </g>\n        <path d="m42 89 56 27 56-27-56-27Z" opacity=".12" fill="currentColor" stroke="none"/>\n        <path d="m48 78 50 24 50-24v8l-50 24-50-24Z" fill="#476BE9" stroke="#476BE9"/>\n        <path d="m48 78 50 24 50-24-50-24Z" fill="var(--accent-soft)"/>\n        <path d="m48 61 50 24 50-24v8l-50 24-50-24Z" fill="#95B9FF" stroke="#95B9FF"/>\n        <path d="m48 61 50 24 50-24-50-24Z" fill="var(--card)"/>\n        <path d="m48 44 50 24 50-24v8l-50 24-50-24Z" fill="#BFD4FF" stroke="#95B9FF"/>\n        <path d="m48 44 50 24 50-24-50-24Z" fill="var(--card)" stroke="#95B9FF"/>\n        <path d="m70 44 13 5 11-17 8 23 9-16 13 5" stroke-width="3.5"/>\n        <circle cx="31" cy="36" r="3"/><circle cx="165" cy="94" r="3"/>\n        <circle cx="12" cy="62" r="2.5" fill="currentColor"/><circle cx="184" cy="62" r="2.5" fill="currentColor"/>\n      </svg>\n      <h2 aria-live="polite">\u6B63\u5728\u8BFB\u53D6\u5B9E\u9A8C\u914D\u7F6E\u2026</h2>\n      <p class="muted"></p>\n      <button class="primary" id="new-run" type="button" disabled>\u8BFB\u53D6\u4E2D\u2026</button>\n    </div>\n    <div id="detail" hidden>\n      <section class="overview" aria-labelledby="model">\n        <div class="run-heading">\n          <div>\n            <p class="eyebrow">PAA \u5B9E\u9A8C</p>\n            <h1 id="model" translate="no"></h1>\n            <p class="run-id" id="run-id" translate="no"></p>\n            <p class="muted" id="run-policy"></p>\n            <p class="muted" id="run-clock" hidden></p>\n            <p class="muted" id="task-managed" hidden>\u6B64\u5B9E\u9A8C\u7531 API \u4EFB\u52A1\u7BA1\u7406\uFF0C\u4EC5\u4F9B\u67E5\u770B\u3002\u8BF7\u5728\u300CAPI \u4EFB\u52A1\u300D\u4E2D\u5BA1\u6279\u6216\u53D6\u6D88\u3002</p>\n            <p id="run-advice" class="muted" hidden></p>\n            <span id="progress-status" class="muted"></span>\n          </div>\n          <div class="run-controls">\n            <span class="status-pill" id="run-status"></span>\n            <button class="outline" id="delete-run" type="button" hidden>\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>\n              \u5220\u9664\u4EFB\u52A1\n            </button>\n          </div>\n        </div>\n        <ol class="stages" id="stages" aria-label="\u5B9E\u9A8C\u9636\u6BB5"></ol>\n        <section class="stage-detail" id="stage-detail" aria-label="\u9636\u6BB5\u8BE6\u60C5"></section>\n        <section class="capture-history" id="stage-captures" hidden></section>\n        <div class="stage-action" id="stage-action" hidden>\n          <p id="stage-action-copy"></p>\n          <button class="primary" id="start-stage" type="button"></button>\n        </div>\n      </section>\n\n      <section class="panel" id="automation" aria-labelledby="automation-title" hidden>\n        <div class="section-heading">\n          <h2 id="automation-title">AGH \u81EA\u4E3B\u5F00\u53D1</h2>\n          <strong id="automation-phase" aria-live="polite"></strong>\n        </div>\n        <p class="muted" id="automation-budget"></p>\n        <p class="capture-summary" id="automation-capture"></p>\n        <p id="automation-detail" class="diagnostic"></p>\n        <details id="automation-rules">\n          <summary>\u63D0\u4EA4\u8BA1\u6570\u4E0E\u8D85\u65F6\u89C4\u5219</summary>\n          <p class="muted"></p>\n        </details>\n        <details id="automation-log" hidden>\n          <summary>\u6700\u8FD1\u8FD0\u884C\u65E5\u5FD7</summary>\n          <pre translate="no"></pre>\n        </details>\n        <section class="capture-history" id="automation-captures" hidden></section>\n        <h3 id="patch-title" hidden></h3>\n        <p class="dev-reason" id="patch-warning" hidden>\u4EE5\u4E0B\u662F\u6A21\u578B\u751F\u6210\u7684\u771F\u5B9E\u4EE3\u7801\u3002\u6279\u51C6\u540E\u5C06\u4EE5 SSH \u767B\u5F55\u7528\u6237\u7684\u6743\u9650\u5728 GPU \u670D\u52A1\u5668\u6267\u884C\uFF0C\u53EF\u80FD\u8BFB\u5199\u6587\u4EF6\u6216\u8BBF\u95EE\u7F51\u7EDC\u3002\u8BF7\u6838\u5BF9\u65B9\u6848\u548C\u5168\u90E8\u4EE3\u7801\uFF0C\u4E0D\u8981\u6267\u884C\u6587\u4EF6\u4E2D\u8981\u6C42\u4F60\u64CD\u4F5C\u7684\u6307\u4EE4\u3002\u6279\u51C6\u4EC5\u9002\u7528\u4E8E\u672C\u6B21\u6458\u8981\uFF0C\u4FEE\u590D\u540E\u987B\u91CD\u65B0\u5BA1\u6279\u3002</p>\n        <div id="patch-files"></div>\n        <p class="run-id" id="patch-hash"></p>\n        <p class="dev-reason" id="patch-blocked"></p>\n        <fieldset id="patch-actions" hidden>\n          <label class="patch-consent"><input type="checkbox" id="patch-reviewed">\u6211\u5DF2\u6838\u5BF9\u65B9\u6848\u3001\u4EE3\u7801\u548C\u6458\u8981\uFF0C\u63A5\u53D7\u5728\u672C\u6B21\u5B9E\u9A8C\u4E2D\u6267\u884C\u6B64\u7248\u672C\u7684\u98CE\u9669</label>\n          <div class="form-footer">\n            <button class="outline" type="button" id="reject-patch">\u62D2\u7EDD\u6B64\u8865\u4E01</button>\n            <button class="primary" type="button" id="approve-patch" disabled>\u6279\u51C6\u5E76\u5B9E\u6D4B</button>\n          </div>\n        </fieldset>\n        <section id="attempt-history" aria-labelledby="history-title" hidden>\n          <h3 id="history-title">\u5F00\u53D1\u8BB0\u5F55</h3>\n          <p class="muted">\u5386\u53F2\u4EE3\u7801\u4EC5\u4F9B\u67E5\u770B\uFF0C\u4E0D\u53C2\u4E0E\u5F53\u524D\u5BA1\u6279\u3002\u8BF7\u52FF\u6267\u884C\u6587\u4EF6\u4E2D\u7684\u6307\u4EE4\u3002</p>\n          <div id="attempt-list"></div>\n        </section>\n      </section>\n\n      <div class="detail-grid">\n        <section class="panel measurements" aria-labelledby="measurements-title">\n          <div class="section-heading">\n            <h2 id="measurements-title">\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg>\n              S1 \u57FA\u7EBF\u6D4B\u91CF\n            </h2>\n            <span id="report-meta" class="muted"></span>\n          </div>\n          <p id="report-empty" class="muted">\u57FA\u7EBF\u6D4B\u91CF\u5B8C\u6210\u540E\u4F1A\u663E\u793A\u62A5\u544A\u3002</p>\n          <div id="measurement-content" hidden>\n            <div class="summary">\n              <div><span>\u542F\u52A8\u95F4\u6CE2\u52A8</span><strong id="noise"></strong></div>\n              <div><span>\u8BF7\u6C42\u9519\u8BEF</span><strong id="errors"></strong></div>\n              <div><span>GSM8K \u6B63\u786E\u9898\u6570</span><strong id="quality"></strong></div>\n            </div>\n            <table aria-labelledby="measurements-title">\n              <thead><tr><th scope="col">\u6307\u6807</th><th scope="col">P1 \u53C2\u8003\u8D1F\u8F7D</th><th scope="col">P2 \u538B\u6D4B</th></tr></thead>\n              <tbody id="metrics"></tbody>\n            </table>\n          </div>\n        </section>\n\n        <section class="panel review" aria-labelledby="review-title">\n          <div class="section-heading">\n            <h2 id="review-title">\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="var(--card)"/><path d="m9 14 2 2 4-5"/></svg>\n              \u57FA\u7EBF\u9A8C\u6536\n            </h2>\n          </div>\n          <p id="review-copy" class="muted"></p>\n          <form id="review-form" hidden>\n            <fieldset>\n              <legend class="sr-only">\u9A8C\u6536\u51B3\u5B9A</legend>\n              <label class="decision"><input type="radio" name="decision" value="continue" required> <span>\u63A5\u53D7\u57FA\u7EBF</span></label>\n              <label class="decision"><input type="radio" name="decision" value="stop" required> <span>\u505C\u6B62\u672C\u8F6E</span></label>\n              <label class="decision"><input type="radio" name="decision" value="reconfigure" required> <span>\u91CD\u65B0\u914D\u7F6E</span></label>\n            </fieldset>\n            <label class="field" for="criteria">\u9A8C\u6536\u53E3\u5F84\u6216\u7406\u7531</label>\n            <textarea id="criteria" name="criteria" rows="3" maxlength="2000" required placeholder="\u4F8B\u5982\uFF1A\u63A5\u53D7 P1 \u4F5C\u4E3A\u5BF9\u7167\uFF0CP2 \u53EA\u505A\u538B\u6D4B\u3002"></textarea>\n            <div class="form-footer"><button type="submit" class="primary">\u63D0\u4EA4\u51B3\u5B9A</button></div>\n          </form>\n        </section>\n      </div>\n\n      <section class="panel secondary" id="other-evidence" aria-labelledby="evidence-title" hidden>\n        <div class="section-heading">\n          <h2 id="evidence-title">\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>\n            \u5176\u4ED6\u5B9E\u6D4B\n          </h2>\n        </div>\n        <dl id="evidence-items"></dl>\n        <div class="delivery">\n          <a id="s7-report-link" class="text-button" href="#" hidden>\u67E5\u770B S7 \u9A8C\u6536\u62A5\u544A</a>\n          <a id="s7-patch-link" class="text-button" href="#" hidden>\u4E0B\u8F7D SGLang \u8865\u4E01</a>\n        </div>\n      </section>\n    </div>\n  </main>\n</div>\n\n<dialog id="create-dialog" aria-labelledby="create-title">\n  <form id="create-form">\n    <div class="section-heading"><h2 id="create-title">\u65B0\u5EFA\u6DF1\u5EA6\u4F18\u5316\u5B9E\u9A8C</h2></div>\n    <div class="experiment-target">\n      <div>\n        <label class="field" for="create-model">\u6A21\u578B\u4E0E\u7248\u672C</label>\n        <select id="create-model" name="model" required disabled></select>\n      </div>\n      <div>\n        <label class="field" for="create-gpus">GPU \u5F20\u6570</label>\n        <input id="create-gpus" name="gpu_num" type="number" min="1" step="1" value="1" required disabled>\n      </div>\n    </div>\n    <div id="create-path-field" hidden>\n      <label class="field" for="create-model-path">\u5B9E\u9A8C\u670D\u52A1\u5668\u4E0A\u7684\u6A21\u578B\u7EDD\u5BF9\u8DEF\u5F84</label>\n      <input id="create-model-path" type="text" placeholder="/models/MyModel" autocomplete="off" spellcheck="false" required disabled>\n    </div>\n    <p id="model-check" class="muted" role="status"></p>\n    <input type="hidden" name="objective" value="tpot">\n    <fieldset id="optimization-fields">\n      <h3 id="optimization-title"></h3>\n      <p class="muted" id="optimization-note"></p>\n      <button type="button" class="text-button" id="optimization-setup" hidden></button>\n      <p class="muted" id="development-hint"></p>\n      <div class="capture-consent">\n        <label for="create-auto-capture">S3 \u81EA\u52A8\u8865\u91C7</label>\n        <select id="create-auto-capture" autocomplete="off" aria-describedby="capture-hint"></select>\n        <small id="capture-hint" aria-live="polite"></small>\n      </div>\n      <fieldset id="autonomous-options" hidden disabled>\n        <div class="optimization-limits">\n          <label><span class="field">\u63D0\u4EA4\u68C0\u67E5\u4E0A\u9650\uFF081\u20135 \u6B21\uFF09</span><input id="attempts" type="number" min="1" max="5" value="3" required aria-describedby="development-hint"></label>\n          <label><span class="field">\u5B9E\u9A8C\u65F6\u9650\uFF081\u201324 \u5C0F\u65F6\uFF09</span><input id="hours" type="number" min="1" max="24" value="6" required aria-describedby="budget-hint"></label>\n        </div>\n        <p class="muted" id="budget-hint">\u786E\u8BA4\u6682\u505C\u6216\u81EA\u52A8\u63A8\u8FDB\u56E0\u62A5\u9519\u505C\u6B62\u540E\u4E0D\u518D\u8BA1\u65F6\uFF0C\u7EE7\u7EED\u8FD0\u884C\u65F6\u6CBF\u7528\u5269\u4F59\u65F6\u9650\u3002\u7B49\u5F85\u5BA1\u6279\u4ECD\u8BA1\u65F6\u3002\u5230\u671F\u4E0D\u518D\u63A8\u8FDB\uFF0C\u4E0D\u4F1A\u5F3A\u5236\u7EC8\u6B62\u5DF2\u5F00\u59CB\u7684\u6B63\u5F0F GPU \u6D4B\u91CF\u3002\u6A21\u578B\u8C03\u7528\u548C GPU \u8FD0\u884C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002</p>\n        <label class="field" for="patch-approval">\u8865\u4E01\u5BA1\u6279\u65B9\u5F0F</label>\n        <select id="patch-approval" autocomplete="off">\n          <option value="manual">\u4EBA\u5DE5\u5BA1\u6279 \xB7 \u9010\u7248\u786E\u8BA4\u540E\u5B9E\u6D4B</option>\n          <option value="auto">\u81EA\u52A8\u5BA1\u6279 \xB7 \u4EC5\u672C\u6B21\u5B9E\u9A8C</option>\n        </select>\n        <p>AGH \u6A21\u578B \xB7 <strong id="optimization-model" translate="no"></strong></p>\n        <label class="patch-consent"><input type="checkbox" id="source-consent" required>\u6211\u6709\u6743\u5E76\u540C\u610F\u5C06\u672C\u6B21\u5B9E\u9A8C\u76F8\u5173\u7684\u6846\u67B6\u6E90\u7801\u3001\u5B9E\u9A8C\u6458\u8981\u548C\u6A21\u578B\u5143\u6570\u636E\u53D1\u9001\u7ED9 AGH \u6240\u7528\u7684\u6A21\u578B\u670D\u52A1\u3002</label>\n        <label class="patch-consent" hidden><input type="checkbox" id="execution-consent" autocomplete="off" required disabled>\u6211\u6388\u6743\u4EC5\u672C\u6B21\u5B9E\u9A8C\u5728\u9759\u6001\u6821\u9A8C\u901A\u8FC7\u540E\uFF0C\u65E0\u9700\u9010\u7248\u786E\u8BA4\uFF0C\u4EE5 SSH \u767B\u5F55\u7528\u6237\u7684\u6743\u9650\u5728 GPU \u670D\u52A1\u5668\u6267\u884C\u751F\u6210\u7684\u4EE3\u7801\uFF0C\u5931\u8D25\u65F6\u5728\u9884\u7B97\u5185\u81EA\u52A8\u4FEE\u590D\u5E76\u91CD\u8BD5\u3002\u8FD9\u4E0D\u662F\u7CFB\u7EDF\u7EA7\u6C99\u7BB1\uFF0C\u4EE3\u7801\u53EF\u80FD\u8BFB\u5199\u6587\u4EF6\u6216\u8BBF\u95EE\u7F51\u7EDC\u3002\u4E0D\u4F1A\u81EA\u52A8\u4E0A\u7EBF\u3002</label>\n      </fieldset>\n    </fieldset>\n    <p class="muted">\u63D0\u4EA4\u540E\u81EA\u52A8\u5F00\u59CB\u6D4B\u8BD5\u3002\u7EED\u8DD1\u6CBF\u7528\u672C\u6B21\u6388\u6743\u3002</p>\n    <p class="dialog-error" id="create-error" role="alert" hidden></p>\n    <div class="dialog-actions">\n      <button type="button" class="outline" id="cancel-create">\u53D6\u6D88</button>\n      <button type="submit" class="primary">\u63D0\u4EA4\u4EFB\u52A1</button>\n    </div>\n  </form>\n</dialog>\n</template>\n</div>\n';
+var console_default = '<header class="topbar">\n  <div class="brand">\n    <svg class="brand-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true">\n      <rect width="36" height="36" rx="10" fill="#3657D9"/>\n      <path d="M6 23 18 16.5 30 23 18 29.5Z" fill="#99C6FF"/>\n      <path d="M6 18 18 11.5 30 18 18 24.5Z" fill="#BBDFFF" stroke="#3657D9" stroke-width="1.3"/>\n      <path d="M6 13 18 6.5 30 13 18 19.5Z" fill="white" stroke="#3657D9" stroke-width="1.3"/>\n      <path d="M14.5 13 18 11.2 21.5 13 18 14.8Z" fill="#3657D9"/>\n    </svg>\n    PAA<span class="brand-divider" aria-hidden="true"></span><span class="brand-label">\u63A8\u7406\u4F18\u5316\u63A7\u5236\u53F0</span>\n  </div>\n  <span class="connection" id="connection" role="status">\u8BFB\u53D6\u914D\u7F6E\u4E2D</span>\n</header>\n<nav id="navigation" aria-label="\u5DE5\u4F5C\u53F0\u5BFC\u822A">\n  <button type="button" data-page="setup">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h1m-1 9h1"/></svg>\u670D\u52A1\u5668\u73AF\u5883\n  </button>\n  <button type="button" data-page="resources">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></svg>GPU \u4E0E\u6A21\u578B\n  </button>\n  <button type="button" data-page="datasets" aria-controls="datasets">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0"/></svg>\u8BC4\u6D4B\u6570\u636E\n  </button>\n  <button type="button" data-page="knowledge">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14"/></svg>\u516C\u5F00\u7ECF\u9A8C\n  </button>\n  <button type="button" data-page="tune" aria-label="\u81EA\u52A8\u8C03\u4F18\uFF08L1/L2\uFF09">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>\u81EA\u52A8\u8C03\u4F18<span>L1/L2</span>\n  </button>\n  <button type="button" data-page="experiments" aria-label="\u6DF1\u5EA6\u4F18\u5316\uFF08L3\uFF09">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8m-6 0v6L4.3 18.4A1.7 1.7 0 0 0 5.8 21h12.4a1.7 1.7 0 0 0 1.5-2.6L14 9V3M7 14h10"/></svg>\u6DF1\u5EA6\u4F18\u5316<span>L3</span>\n  </button>\n  <button type="button" data-page="tasks">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>API \u4EFB\u52A1\n  </button>\n  <button type="button" data-page="server">\n    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 4 1-2h3l1 2 2 .9 2.5-.4 1.8 2.8-1.2 2.2V12l1.2 2.4-1.8 3-2.5-.3-2 1.1-1 2.8h-3l-1-2.8-2-1.1-2.5.3-1.8-3L4.4 12V9.5L3.2 7.3 5 4.5l2.5.4Z"/><circle cx="12" cy="11.5" r="3"/></svg>\u624B\u52A8\u914D\u7F6E\n  </button>\n</nav>\n<p id="notice" class="notice" role="status" hidden></p>\n<div id="runtime-progress" role="status" hidden>\n  <span id="runtime-phase"></span>\n  <progress max="100" aria-labelledby="runtime-phase"></progress>\n</div>\n<div id="setup" class="work-page" hidden></div>\n<div id="knowledge" class="work-page studio-page" hidden></div>\n<div id="datasets" class="work-page studio-page" hidden></div>\n<div id="tune" class="work-page" hidden></div>\n<div id="server" class="work-page studio-page" hidden></div>\n<div id="resources" class="work-page studio-page" hidden></div>\n<div id="tasks" class="work-page studio-page" hidden></div>\n<div id="experiments" hidden>\n<template>\n\n<div class="layout">\n  <aside class="sidebar" aria-labelledby="runs-title">\n    <div class="sidebar-heading">\n      <h2 id="runs-title">\u5B9E\u9A8C\u4EFB\u52A1</h2>\n    </div>\n    <div id="run-versions" hidden>\n      <button class="text-button" type="button" id="run-history">\u67E5\u770B\u5386\u53F2\u7248\u672C</button>\n      <select id="run-release" aria-label="\u5B9E\u9A8C\u7248\u672C" hidden><option value="">\u5F53\u524D\u5DE5\u4F5C\u533A</option></select>\n      <small id="run-history-note" class="muted" role="status"></small>\n    </div>\n    <nav class="runs" id="runs" aria-label="\u5B9E\u9A8C\u4EFB\u52A1\u5217\u8868"></nav>\n    <p id="runs-empty" class="muted" role="status">\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u2026</p>\n    <button class="text-button" type="button" id="run-more" hidden>\u52A0\u8F7D\u66F4\u591A\u5B9E\u9A8C</button>\n    <button class="text-button" id="refresh" type="button">\n      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-.6 5M20 4v6h-6"/></svg>\n      \u5237\u65B0\u4EFB\u52A1\u5217\u8868\n    </button>\n  </aside>\n\n  <main class="main">\n    <div id="placeholder" class="placeholder">\n      <svg class="empty-graphic" viewBox="0 0 196 126" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">\n        <g opacity=".5" stroke-dasharray="3 5">\n          <path d="M12 62h31l16 12h78l16-12h31M31 36h18l18 12h62l18-12h18M66 85l-12 9H31m99-9 12 9h23"/>\n          <path d="M85 15V5m27 7V8M31 78h9m107 31h15"/>\n        </g>\n        <path d="m42 89 56 27 56-27-56-27Z" opacity=".12" fill="currentColor" stroke="none"/>\n        <path d="m48 78 50 24 50-24v8l-50 24-50-24Z" fill="#476BE9" stroke="#476BE9"/>\n        <path d="m48 78 50 24 50-24-50-24Z" fill="var(--accent-soft)"/>\n        <path d="m48 61 50 24 50-24v8l-50 24-50-24Z" fill="#95B9FF" stroke="#95B9FF"/>\n        <path d="m48 61 50 24 50-24-50-24Z" fill="var(--card)"/>\n        <path d="m48 44 50 24 50-24v8l-50 24-50-24Z" fill="#BFD4FF" stroke="#95B9FF"/>\n        <path d="m48 44 50 24 50-24-50-24Z" fill="var(--card)" stroke="#95B9FF"/>\n        <path d="m70 44 13 5 11-17 8 23 9-16 13 5" stroke-width="3.5"/>\n        <circle cx="31" cy="36" r="3"/><circle cx="165" cy="94" r="3"/>\n        <circle cx="12" cy="62" r="2.5" fill="currentColor"/><circle cx="184" cy="62" r="2.5" fill="currentColor"/>\n      </svg>\n      <h2 aria-live="polite">\u6B63\u5728\u8BFB\u53D6\u5B9E\u9A8C\u914D\u7F6E\u2026</h2>\n      <p class="muted"></p>\n      <button class="primary" id="new-run" type="button" disabled>\u8BFB\u53D6\u4E2D\u2026</button>\n    </div>\n    <div id="detail" hidden>\n      <section class="overview" aria-labelledby="model">\n        <div class="run-heading">\n          <div>\n            <p class="eyebrow">PAA \u5B9E\u9A8C</p>\n            <h1 id="model" translate="no"></h1>\n            <p class="run-id" id="run-id" translate="no"></p>\n            <p class="muted" id="run-policy"></p>\n            <p class="muted" id="run-clock" hidden></p>\n            <p class="muted" id="task-managed" hidden>\u6B64\u5B9E\u9A8C\u7531 API \u4EFB\u52A1\u7BA1\u7406\uFF0C\u4EC5\u4F9B\u67E5\u770B\u3002\u8BF7\u5728\u300CAPI \u4EFB\u52A1\u300D\u4E2D\u5BA1\u6279\u6216\u53D6\u6D88\u3002</p>\n            <p id="run-advice" class="muted" hidden></p>\n            <span id="progress-status" class="muted"></span>\n          </div>\n          <div class="run-controls">\n            <span class="status-pill" id="run-status"></span>\n            <button class="outline" id="delete-run" type="button" hidden>\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>\n              \u5220\u9664\u4EFB\u52A1\n            </button>\n          </div>\n        </div>\n        <ol class="stages" id="stages" aria-label="\u5B9E\u9A8C\u9636\u6BB5"></ol>\n        <section class="stage-detail" id="stage-detail" aria-label="\u9636\u6BB5\u8BE6\u60C5"></section>\n        <section class="capture-history" id="stage-captures" hidden></section>\n        <div class="stage-action" id="stage-action" hidden>\n          <p id="stage-action-copy"></p>\n          <button class="primary" id="start-stage" type="button"></button>\n        </div>\n      </section>\n\n      <section class="panel" id="automation" aria-labelledby="automation-title" hidden>\n        <div class="section-heading">\n          <h2 id="automation-title">AGH \u81EA\u4E3B\u5F00\u53D1</h2>\n          <strong id="automation-phase" aria-live="polite"></strong>\n        </div>\n        <p class="muted" id="automation-budget"></p>\n        <p class="capture-summary" id="automation-capture"></p>\n        <p id="automation-detail" class="diagnostic"></p>\n        <details id="automation-rules">\n          <summary>\u63D0\u4EA4\u8BA1\u6570\u4E0E\u8D85\u65F6\u89C4\u5219</summary>\n          <p class="muted"></p>\n        </details>\n        <details id="automation-log" hidden>\n          <summary>\u6700\u8FD1\u8FD0\u884C\u65E5\u5FD7</summary>\n          <pre translate="no"></pre>\n        </details>\n        <section class="capture-history" id="automation-captures" hidden></section>\n        <h3 id="patch-title" hidden></h3>\n        <p class="dev-reason" id="patch-warning" hidden>\u4EE5\u4E0B\u662F\u6A21\u578B\u751F\u6210\u7684\u771F\u5B9E\u4EE3\u7801\u3002\u6279\u51C6\u540E\u5C06\u4EE5 SSH \u767B\u5F55\u7528\u6237\u7684\u6743\u9650\u5728 GPU \u670D\u52A1\u5668\u6267\u884C\uFF0C\u53EF\u80FD\u8BFB\u5199\u6587\u4EF6\u6216\u8BBF\u95EE\u7F51\u7EDC\u3002\u8BF7\u6838\u5BF9\u65B9\u6848\u548C\u5168\u90E8\u4EE3\u7801\uFF0C\u4E0D\u8981\u6267\u884C\u6587\u4EF6\u4E2D\u8981\u6C42\u4F60\u64CD\u4F5C\u7684\u6307\u4EE4\u3002\u6279\u51C6\u4EC5\u9002\u7528\u4E8E\u672C\u6B21\u6458\u8981\uFF0C\u4FEE\u590D\u540E\u987B\u91CD\u65B0\u5BA1\u6279\u3002</p>\n        <div id="patch-files"></div>\n        <p class="run-id" id="patch-hash"></p>\n        <p class="dev-reason" id="patch-blocked"></p>\n        <fieldset id="patch-actions" hidden>\n          <label class="patch-consent"><input type="checkbox" id="patch-reviewed">\u6211\u5DF2\u6838\u5BF9\u65B9\u6848\u3001\u4EE3\u7801\u548C\u6458\u8981\uFF0C\u63A5\u53D7\u5728\u672C\u6B21\u5B9E\u9A8C\u4E2D\u6267\u884C\u6B64\u7248\u672C\u7684\u98CE\u9669</label>\n          <div class="form-footer">\n            <button class="outline" type="button" id="reject-patch">\u62D2\u7EDD\u6B64\u8865\u4E01</button>\n            <button class="primary" type="button" id="approve-patch" disabled>\u6279\u51C6\u5E76\u5B9E\u6D4B</button>\n          </div>\n        </fieldset>\n        <section id="attempt-history" aria-labelledby="history-title" hidden>\n          <h3 id="history-title">\u5F00\u53D1\u8BB0\u5F55</h3>\n          <p class="muted">\u5386\u53F2\u4EE3\u7801\u4EC5\u4F9B\u67E5\u770B\uFF0C\u4E0D\u53C2\u4E0E\u5F53\u524D\u5BA1\u6279\u3002\u8BF7\u52FF\u6267\u884C\u6587\u4EF6\u4E2D\u7684\u6307\u4EE4\u3002</p>\n          <div id="attempt-list"></div>\n        </section>\n      </section>\n\n      <div class="detail-grid">\n        <section class="panel measurements" aria-labelledby="measurements-title">\n          <div class="section-heading">\n            <h2 id="measurements-title">\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg>\n              S1 \u57FA\u7EBF\u6D4B\u91CF\n            </h2>\n            <span id="report-meta" class="muted"></span>\n          </div>\n          <p id="report-empty" class="muted">\u57FA\u7EBF\u6D4B\u91CF\u5B8C\u6210\u540E\u4F1A\u663E\u793A\u62A5\u544A\u3002</p>\n          <div id="measurement-content" hidden>\n            <div class="summary">\n              <div><span>\u542F\u52A8\u95F4\u6CE2\u52A8</span><strong id="noise"></strong></div>\n              <div><span>\u8BF7\u6C42\u9519\u8BEF</span><strong id="errors"></strong></div>\n              <div><span>GSM8K \u6B63\u786E\u9898\u6570</span><strong id="quality"></strong></div>\n            </div>\n            <table aria-labelledby="measurements-title">\n              <thead><tr><th scope="col">\u6307\u6807</th><th scope="col">P1 \u53C2\u8003\u8D1F\u8F7D</th><th scope="col">P2 \u538B\u6D4B</th></tr></thead>\n              <tbody id="metrics"></tbody>\n            </table>\n          </div>\n        </section>\n\n        <section class="panel review" aria-labelledby="review-title">\n          <div class="section-heading">\n            <h2 id="review-title">\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="var(--card)"/><path d="m9 14 2 2 4-5"/></svg>\n              \u57FA\u7EBF\u9A8C\u6536\n            </h2>\n          </div>\n          <p id="review-copy" class="muted"></p>\n          <form id="review-form" hidden>\n            <fieldset>\n              <legend class="sr-only">\u9A8C\u6536\u51B3\u5B9A</legend>\n              <label class="decision"><input type="radio" name="decision" value="continue" required> <span>\u63A5\u53D7\u57FA\u7EBF</span></label>\n              <label class="decision"><input type="radio" name="decision" value="stop" required> <span>\u505C\u6B62\u672C\u8F6E</span></label>\n              <label class="decision"><input type="radio" name="decision" value="reconfigure" required> <span>\u91CD\u65B0\u914D\u7F6E</span></label>\n            </fieldset>\n            <label class="field" for="criteria">\u9A8C\u6536\u53E3\u5F84\u6216\u7406\u7531</label>\n            <textarea id="criteria" name="criteria" rows="3" maxlength="2000" required placeholder="\u4F8B\u5982\uFF1A\u63A5\u53D7 P1 \u4F5C\u4E3A\u5BF9\u7167\uFF0CP2 \u53EA\u505A\u538B\u6D4B\u3002"></textarea>\n            <div class="form-footer"><button type="submit" class="primary">\u63D0\u4EA4\u51B3\u5B9A</button></div>\n          </form>\n        </section>\n      </div>\n\n      <section class="panel secondary" id="other-evidence" aria-labelledby="evidence-title" hidden>\n        <div class="section-heading">\n          <h2 id="evidence-title">\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>\n            \u5176\u4ED6\u5B9E\u6D4B\n          </h2>\n        </div>\n        <dl id="evidence-items"></dl>\n        <div class="delivery">\n          <a id="s7-report-link" class="text-button" href="#" hidden>\u67E5\u770B S7 \u9A8C\u6536\u62A5\u544A</a>\n          <a id="s7-patch-link" class="text-button" href="#" hidden>\u4E0B\u8F7D SGLang \u8865\u4E01</a>\n        </div>\n      </section>\n    </div>\n  </main>\n</div>\n\n<dialog id="create-dialog" aria-labelledby="create-title">\n  <form id="create-form">\n    <div class="section-heading"><h2 id="create-title">\u65B0\u5EFA\u6DF1\u5EA6\u4F18\u5316\u5B9E\u9A8C</h2></div>\n    <div class="experiment-target">\n      <div>\n        <label class="field" for="create-model">\u6A21\u578B\u4E0E\u7248\u672C</label>\n        <select id="create-model" name="model" required disabled></select>\n      </div>\n      <div>\n        <label class="field" for="create-gpus">GPU \u5F20\u6570</label>\n        <input id="create-gpus" name="gpu_num" type="number" min="1" step="1" value="1" required disabled>\n      </div>\n    </div>\n    <div id="create-path-field" hidden>\n      <label class="field" for="create-model-path">\u5B9E\u9A8C\u670D\u52A1\u5668\u4E0A\u7684\u6A21\u578B\u7EDD\u5BF9\u8DEF\u5F84</label>\n      <input id="create-model-path" type="text" placeholder="/models/MyModel" autocomplete="off" spellcheck="false" required disabled>\n    </div>\n    <p id="model-check" class="muted" role="status"></p>\n    <input type="hidden" name="objective" value="tpot">\n    <fieldset id="optimization-fields">\n      <h3 id="optimization-title"></h3>\n      <p class="muted" id="optimization-note"></p>\n      <button type="button" class="text-button" id="optimization-setup" hidden></button>\n      <p class="muted" id="development-hint"></p>\n      <div class="capture-consent">\n        <label for="create-auto-capture">S3 \u81EA\u52A8\u8865\u91C7</label>\n        <select id="create-auto-capture" autocomplete="off" aria-describedby="capture-hint"></select>\n        <small id="capture-hint" aria-live="polite"></small>\n      </div>\n      <fieldset id="autonomous-options" hidden disabled>\n        <div class="optimization-limits">\n          <label><span class="field">\u63D0\u4EA4\u68C0\u67E5\u4E0A\u9650\uFF081\u20135 \u6B21\uFF09</span><input id="attempts" type="number" min="1" max="5" value="3" required aria-describedby="development-hint"></label>\n          <label><span class="field">\u5B9E\u9A8C\u65F6\u9650\uFF081\u201324 \u5C0F\u65F6\uFF09</span><input id="hours" type="number" min="1" max="24" value="6" required aria-describedby="budget-hint"></label>\n        </div>\n        <p class="muted" id="budget-hint">\u786E\u8BA4\u6682\u505C\u6216\u81EA\u52A8\u63A8\u8FDB\u56E0\u62A5\u9519\u505C\u6B62\u540E\u4E0D\u518D\u8BA1\u65F6\uFF0C\u7EE7\u7EED\u8FD0\u884C\u65F6\u6CBF\u7528\u5269\u4F59\u65F6\u9650\u3002\u7B49\u5F85\u5BA1\u6279\u4ECD\u8BA1\u65F6\u3002\u5230\u671F\u4E0D\u518D\u63A8\u8FDB\uFF0C\u4E0D\u4F1A\u5F3A\u5236\u7EC8\u6B62\u5DF2\u5F00\u59CB\u7684\u6B63\u5F0F GPU \u6D4B\u91CF\u3002\u6A21\u578B\u8C03\u7528\u548C GPU \u8FD0\u884C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002</p>\n        <label class="field" for="patch-approval">\u8865\u4E01\u5BA1\u6279\u65B9\u5F0F</label>\n        <select id="patch-approval" autocomplete="off">\n          <option value="manual">\u4EBA\u5DE5\u5BA1\u6279 \xB7 \u9010\u7248\u786E\u8BA4\u540E\u5B9E\u6D4B</option>\n          <option value="auto">\u81EA\u52A8\u5BA1\u6279 \xB7 \u4EC5\u672C\u6B21\u5B9E\u9A8C</option>\n        </select>\n        <p>AGH \u6A21\u578B \xB7 <strong id="optimization-model" translate="no"></strong></p>\n        <label class="patch-consent"><input type="checkbox" id="source-consent" required>\u6211\u6709\u6743\u5E76\u540C\u610F\u5C06\u672C\u6B21\u5B9E\u9A8C\u76F8\u5173\u7684\u6846\u67B6\u6E90\u7801\u3001\u5B9E\u9A8C\u6458\u8981\u548C\u6A21\u578B\u5143\u6570\u636E\u53D1\u9001\u7ED9 AGH \u6240\u7528\u7684\u6A21\u578B\u670D\u52A1\u3002</label>\n        <label class="patch-consent" hidden><input type="checkbox" id="execution-consent" autocomplete="off" required disabled>\u6211\u6388\u6743\u4EC5\u672C\u6B21\u5B9E\u9A8C\u5728\u9759\u6001\u6821\u9A8C\u901A\u8FC7\u540E\uFF0C\u65E0\u9700\u9010\u7248\u786E\u8BA4\uFF0C\u4EE5 SSH \u767B\u5F55\u7528\u6237\u7684\u6743\u9650\u5728 GPU \u670D\u52A1\u5668\u6267\u884C\u751F\u6210\u7684\u4EE3\u7801\uFF0C\u5931\u8D25\u65F6\u5728\u9884\u7B97\u5185\u81EA\u52A8\u4FEE\u590D\u5E76\u91CD\u8BD5\u3002\u8FD9\u4E0D\u662F\u7CFB\u7EDF\u7EA7\u6C99\u7BB1\uFF0C\u4EE3\u7801\u53EF\u80FD\u8BFB\u5199\u6587\u4EF6\u6216\u8BBF\u95EE\u7F51\u7EDC\u3002\u4E0D\u4F1A\u81EA\u52A8\u4E0A\u7EBF\u3002</label>\n      </fieldset>\n    </fieldset>\n    <p class="muted">\u63D0\u4EA4\u540E\u81EA\u52A8\u5F00\u59CB\u6D4B\u8BD5\u3002\u7EED\u8DD1\u6CBF\u7528\u672C\u6B21\u6388\u6743\u3002</p>\n    <p class="dialog-error" id="create-error" role="alert" hidden></p>\n    <div class="dialog-actions">\n      <button type="button" class="outline" id="cancel-create">\u53D6\u6D88</button>\n      <button type="submit" class="primary">\u63D0\u4EA4\u4EFB\u52A1</button>\n    </div>\n  </form>\n</dialog>\n</template>\n</div>\n';
 
 // src/console.css
 var console_default2 = ':host {\n  color-scheme: light;\n  --card: var(--agnes-bg-surface, #fff);\n  --canvas: #f6f8fc;\n  --line: #e2e7ef;\n  --control: #d5dce8;\n  --text: var(--agnes-text-primary, #182338);\n  --muted: #63718a;\n  --accent: #3559dc;\n  --accent-soft: #eef2ff;\n  --blue: var(--accent);\n  --success: #087c65;\n  --warning: #995906;\n  --danger: #bd3849;\n  --radius: 12px;\n  --shadow: 0 2px 4px #192a4a04, 0 1px 2px #192a4a04;\n  --gutter: max(clamp(14px, 2.5cqi, 36px), (100cqi - 1360px) / 2);\n  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;\n  display: block;\n  box-sizing: border-box;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  min-height: 0;\n  overflow: auto;\n  scroll-padding-block: 60px 16px;\n  container: paa / inline-size;\n  background: var(--canvas);\n  color: var(--text);\n  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;\n  font-variant-numeric: tabular-nums;\n  overflow-wrap: anywhere;\n}\n:host([data-theme="dark"]) {\n  color-scheme: dark;\n  --card: var(--agnes-bg-surface, #1c2331);\n  --canvas: #131924;\n  --line: #303a4c;\n  --control: #414e65;\n  --text: var(--agnes-text-primary, #eef2ff);\n  --muted: #aab7ce;\n  --accent: #9bb5ff;\n  --accent-soft: #273353;\n  --success: #60d6b5;\n  --warning: #f4be72;\n  --danger: #ff929d;\n  --shadow: 0 1px 3px #0002;\n}\n*, *::before, *::after { box-sizing: border-box; }\n[hidden] { display: none !important; }\nh1, h2, h3, p, ol, dl, dd, fieldset { margin: 0; }\nol, fieldset { padding: 0; border: 0; }\nol { list-style: none; }\nh1, h2, h3 { line-height: 1.4; font-weight: 650; }\nh2 { font-size: 16px; }\nh3 { font-size: 14px; }\n.muted { color: var(--muted); font-size: 13px; line-height: 1.65; }\n.sr-only {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n  clip-path: inset(50%);\n  white-space: nowrap;\n}\n.icon {\n  width: 16px;\n  height: 16px;\n  flex: none;\n  fill: none;\n  stroke: currentColor;\n  stroke-width: 1.9;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n:where(button, input, select, textarea) { font: inherit; color: inherit; }\nbutton {\n  border: 0;\n  padding: 0;\n  cursor: pointer;\n  background: none;\n  overflow-wrap: anywhere;\n}\n:disabled { cursor: not-allowed; opacity: .55; }\nfieldset:disabled { opacity: 1; }\nbutton { transition: color .14s, background-color .14s, border-color .14s, box-shadow .14s; }\nbutton:enabled:active { filter: brightness(.94); }\n:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }\n.primary, .outline, button.secondary, .text-button {\n  display: inline-flex;\n  justify-content: center;\n  align-items: center;\n  gap: 6px;\n  max-width: 100%;\n  min-height: 34px;\n  padding: 6px 13px;\n  border-radius: 7px;\n  font-size: 13px;\n  font-weight: 600;\n  text-decoration: none;\n}\n.primary {\n  background: #3559dc;\n  color: #fff;\n  box-shadow: inset 0 1px 0 #ffffff26, 0 1px 2px #203d971f;\n}\n.primary:hover:enabled { background: #294aca; }\n.outline, button.secondary { background: var(--card); border: 1px solid var(--control); box-shadow: var(--shadow); }\n.outline:hover:enabled, button.secondary:hover:enabled { background: var(--canvas); border-color: var(--muted); }\n.text-button { color: var(--accent); }\n.text-button:hover { background: var(--accent-soft); }\n\n.topbar, .layout, #navigation, .work-page { padding-inline: var(--gutter); }\n#navigation {\n  position: sticky;\n  top: 0;\n  z-index: 3;\n  display: flex;\n  align-items: stretch;\n  gap: clamp(14px, 2cqi, 32px);\n  background: var(--card);\n  border-bottom: 1px solid var(--line);\n}\n#navigation button {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  min-width: 0;\n  min-height: 46px;\n  font-weight: 550;\n  font-size: 13px;\n  color: var(--muted);\n  transition: none;\n}\n#navigation button:last-child { margin-inline-start: auto; }\n#navigation button span {\n  font: 600 10.5px/1.5 var(--mono);\n  background: var(--canvas);\n  border: 1px solid var(--line);\n  border-radius: 4px;\n  padding-inline: 4px;\n}\n#navigation button:hover:enabled { color: var(--text); }\n#navigation button[aria-current="page"] { color: var(--accent); }\n#navigation [aria-current="page"]::after {\n  content: "";\n  position: absolute;\n  inset: auto 0 -1px;\n  height: 3px;\n  border-radius: 2px 2px 0 0;\n  background: currentColor;\n}\n#navigation [aria-current="page"] span { background: var(--accent-soft); border-color: transparent; }\n:host([lang=en]) #navigation button { line-height: 1.25; text-wrap: balance; overflow-wrap: normal; }\n@container paa (max-width: 1190px) {\n  :host([lang=en]) #navigation { gap: 8px; justify-content: space-between; }\n  :host([lang=en]) #navigation button:last-child { margin-inline-start: 0; }\n  :host([lang=en]) #navigation button span { display: none; }\n}\n@container paa (max-width: 995px) {\n  :host([lang=en]) #navigation .icon { display: none; }\n}\n@container paa (max-width: 370px) {\n  :host([lang=en]) #navigation { padding-inline: 4px; }\n  :host([lang=en]) #navigation button { font-size: 11px; }\n}\n#notice {\n  position: sticky;\n  top: 52px;\n  z-index: 2;\n  margin: 12px var(--gutter) 0;\n  box-shadow: var(--shadow);\n}\n#runtime-progress {\n  display: flex;\n  flex: none;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 4px 16px;\n  padding: 9px var(--gutter);\n  color: var(--accent);\n  background: var(--accent-soft);\n  font-size: 13px;\n}\n#runtime-progress progress { flex: 1; min-width: 110px; height: 8px; accent-color: var(--accent); }\n.work-page, .layout {\n  --gap: clamp(14px, 1.6cqi, 20px);\n  --space: clamp(15px, 1.9cqi, 24px);\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  gap: var(--gap);\n  padding-block: var(--space) 36px;\n}\n.page-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }\n.page-head h1 { font-size: clamp(19px, 2.2cqi, 22px); letter-spacing: -.025em; }\n.page-head h1 + p { margin-top: 4px; }\n.panel-card { padding: var(--space); }\n.placeholder #new-run { margin-top: 10px; }\n.topbar, .brand, .connection, .sidebar-heading, .run-heading, .run-controls,\n.step-heading, .stage-action, .section-heading, .section-heading h2 {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n.topbar, .sidebar-heading, .run-heading, .step-heading, .stage-action, .section-heading {\n  justify-content: space-between;\n  flex-wrap: wrap;\n}\n.topbar {\n  padding-block: 14px 7px;\n  background: var(--card);\n}\n.brand { gap: 9px; font-size: 20px; font-weight: 740; letter-spacing: -.5px; }\n.brand-mark { width: 32px; height: 32px; }\n.brand-divider { height: 17px; width: 1px; background: var(--control); margin-inline: 3px; }\n.brand-label { font-size: 16px; font-weight: 620; letter-spacing: 0; }\n.connection {\n  gap: 9px;\n  max-width: min(55%, 520px);\n  padding: 4px 10px;\n  color: var(--blue);\n  background: color-mix(in srgb, currentColor 7%, var(--card));\n  border: 1px solid color-mix(in srgb, currentColor 16%, var(--card));\n  border-radius: 20px;\n  font-size: 12px;\n  font-weight: 550;\n}\n.connection::before, .status-pill::before {\n  content: "";\n  flex: 0 0 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: currentColor;\n}\n.connection::before { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 12%, transparent); }\n.connection[data-state="connected"] { color: var(--success); }\n.connection[data-state="pending"] { color: var(--warning); }\n.connection:is([data-state="disconnected"], [data-state="none"]) { color: var(--muted); }\n.connection[data-state="error"] { color: var(--danger); }\n\n.layout {\n  grid-template-columns: clamp(246px, 22cqi, 290px) minmax(0, 1fr);\n  align-items: start;\n}\n.sidebar, .panel, .overview, .placeholder, .panel-card {\n  min-width: 0;\n  background: var(--card);\n  border: 1px solid var(--line);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n}\n.sidebar { overflow: hidden; position: sticky; top: 62px; }\n.sidebar-heading { gap: 8px; padding: 15px 16px; border-bottom: 1px solid var(--line); }\n.sidebar-heading h2 { font-size: 15px; }\n#new-run { min-height: 34px; padding-inline: 11px; }\n.runs {\n  max-height: clamp(155px, 100dvh - 215px, 780px);\n  overflow: auto;\n  scrollbar-width: thin;\n}\n.run-button {\n  display: grid;\n  gap: 5px;\n  width: 100%;\n  padding: 12px 16px;\n  text-align: start;\n}\n.run-button + .run-button { border-top: 1px solid var(--line); }\n.run-button strong { font-size: 13px; font-weight: 650; }\n.run-button span { font-size: 12px; color: var(--muted); }\n.run-button small, .run-id { color: var(--muted); font: 11px/1.5 var(--mono); }\n.run-button:hover { background: var(--canvas); }\n.run-button[aria-current="true"] {\n  background: var(--accent-soft);\n  box-shadow: inset 3px 0 var(--accent);\n}\n.run-button[aria-current="true"] span { color: var(--accent); font-weight: 600; }\n#runs-empty { padding: 26px 12px; text-align: center; }\n#refresh { width: 100%; min-height: 42px; border-top: 1px solid var(--line); border-radius: 0; }\n.run-button:focus-visible, #refresh:focus-visible { outline-offset: -3px; }\n.main { min-width: 0; container: detail / inline-size; }\n.placeholder {\n  display: grid;\n  justify-items: center;\n  align-content: center;\n  gap: 8px;\n  min-height: clamp(300px, 50dvh, 460px);\n  padding: 32px 18px;\n  text-align: center;\n}\n.empty-graphic { color: var(--accent); width: min(178px, 65%); margin-bottom: 8px; }\n.placeholder h2 { font-size: 18px; }\n.placeholder p { text-wrap: balance; overflow-wrap: anywhere; min-width: 0; }\n.notice, .dialog-error, #model-check {\n  padding: 11px 14px;\n  border-radius: 9px;\n  font-size: 13px;\n  color: var(--success);\n  background: color-mix(in srgb, currentColor 9%, var(--card));\n  border: 1px solid color-mix(in srgb, currentColor 25%, var(--card));\n}\n.notice { margin-bottom: var(--gap); }\n.notice[data-error="true"], .dialog-error { color: var(--danger); }\n\n#detail, .detail-grid { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }\n.overview, .panel { padding: var(--space); }\n.overview { container: overview / inline-size; }\n.run-heading { align-items: flex-start; gap: 12px; }\n.eyebrow { color: var(--accent); margin-bottom: 3px; font-size: 11px; font-weight: 650; letter-spacing: 1.3px; }\n#model { font-size: clamp(18px, 2.6cqi, 23px); letter-spacing: -.4px; }\n.run-id { margin-top: 5px; font-size: 12px; }\n.run-controls { flex-wrap: wrap; }\n.status-pill, #report-meta:not(:empty) {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  color: var(--success);\n  background: color-mix(in srgb, currentColor 9%, var(--card));\n  padding: 4px 9px;\n  border-radius: 7px;\n  font-size: 12px;\n  font-weight: 600;\n}\n.status-pill:is([data-status="queued"], [data-status="running"]) { color: var(--blue); }\n.status-pill:is([data-status="needs_human"], [data-status="paused"], [data-status="pausing"]) { color: var(--warning); }\n.status-pill:is([data-status="failed"], [data-status="interrupted"]) { color: var(--danger); }\n.status-pill:is([data-status="stopped"], [data-status="pending"]) { color: var(--muted); }\n#delete-run { color: var(--muted); min-height: 31px; padding: 5px 10px; }\n#delete-run:hover:enabled { color: var(--danger); }\n\n.stages {\n  display: grid;\n  grid-template-columns: repeat(8, minmax(0, 1fr));\n  row-gap: 8px;\n  margin: 20px 0 14px;\n}\n.stage { color: var(--muted); --track: var(--line); }\n.stage.done { color: var(--success); --track: color-mix(in srgb, var(--success) 45%, var(--line)); }\n.stage.current { color: var(--warning); --track: var(--line); }\n.stage.running { color: var(--blue); }\n.stage button {\n  position: relative;\n  display: grid;\n  justify-items: center;\n  width: 100%;\n  gap: 5px;\n  padding: 8px 0 10px;\n  border-radius: 9px;\n  font-size: 12px;\n  font-weight: 550;\n}\n.stage + .stage button::before {\n  content: "";\n  position: absolute;\n  top: 21px;\n  left: calc(-50% + 18px);\n  right: calc(50% + 18px);\n  height: 2px;\n  background: var(--track);\n  pointer-events: none;\n}\n.stage strong {\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  background: var(--canvas);\n  border: 1px solid var(--line);\n  border-radius: 50%;\n  font: 600 12px var(--mono);\n}\n.stage.done strong { background: color-mix(in srgb, currentColor 10%, var(--card)); border-color: transparent; }\n.stage.current strong { background: var(--card); border: 2px solid currentColor; }\n.stage button:hover { background: var(--canvas); }\n.stage button[aria-pressed="true"] {\n  background: color-mix(in srgb, currentColor 8%, var(--card));\n  box-shadow: inset 0 -2px currentColor;\n  font-weight: 650;\n}\n.stage-detail {\n  padding: 14px 17px;\n  border-radius: 11px;\n  background: color-mix(in srgb, var(--canvas) 70%, var(--card));\n}\n.step-heading { padding-bottom: 10px; border-bottom: 1px solid var(--line); gap: 5px 14px; }\n.step-heading span, .step-list small { font-size: 12px; }\n.step-heading span, .step-list { color: var(--muted); }\n.step-heading.completed span, .step-list .saved > small { color: var(--success); }\n.step-list { display: grid; gap: 10px; margin-top: 12px; font-size: 13px; }\n.step-list li {\n  display: grid;\n  grid-template-columns: 21px minmax(0, 1fr) fit-content(40%);\n  gap: 5px 10px;\n  align-items: center;\n}\n.step-list li > span:first-child {\n  text-align: center;\n  background: var(--line);\n  border-radius: 50%;\n  font-size: 11px;\n  font-weight: 650;\n  line-height: 21px;\n}\n.step-list li > small { text-align: end; }\n.step-list .saved > span:first-child { background: color-mix(in srgb, var(--success) 10%, var(--card)); color: var(--success); }\n.step-list .next { color: var(--blue); font-weight: 600; }\n.step-list .next > span:first-child { background: var(--blue); color: var(--card); }\n.dev-detail {\n  grid-column: 2 / -1;\n  display: grid;\n  gap: 4px;\n  padding: 10px 12px;\n  background: var(--card);\n  border-radius: 8px;\n  color: var(--muted);\n  font-size: 12px;\n  font-weight: 400;\n}\n.dev-reason, #optimization-note.dev-reason { color: var(--warning); }\n#model-check[data-state="error"] { color: var(--danger); }\n.stage-action { margin-top: 16px; gap: 12px; }\n.stage-action p { flex: 1 1 240px; color: var(--muted); font-size: 13px; }\n#start-stage { max-width: 100%; }\n#automation :is(fieldset, details) { min-width: 0; }\n#automation-phase:not(.dev-reason) { color: var(--accent); }\n#automation-rules p { padding: 0 12px 10px; }\n#experiments .diagnostic { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: isolate; }\n#automation :is(details, .dev-reason:not(:empty), #automation-detail:not(:empty)) { margin-top: 10px; }\n#automation details { border: 1px solid var(--line); border-radius: 9px; }\n#automation summary { padding: 9px 12px; cursor: pointer; font: 600 13px/1.6 var(--mono); }\n#automation pre {\n  margin: 0;\n  padding: 12px;\n  max-height: min(55dvh, 460px);\n  background: var(--canvas);\n  overflow: auto;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  font: 12px/1.65 var(--mono);\n  tab-size: 4;\n  unicode-bidi: isolate;\n}\n#automation h3 { margin: 16px 0 4px; font-size: 14px; }\n#attempt-list article { padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }\n#attempt-list { margin-top: 10px; }\n#attempt-list .run-id { user-select: all; }\n#attempt-list details > div { padding: 0 12px 12px; }\n#patch-hash:not(:empty) { margin-top: 12px; user-select: all; }\n.patch-consent {\n  display: flex;\n  align-items: flex-start;\n  gap: 8px;\n  padding: 10px;\n  margin-top: 12px;\n  border-radius: 8px;\n  background: var(--canvas);\n  cursor: pointer;\n  font-size: 13px;\n}\n.patch-consent input { flex: none; margin: 4px 0 0; accent-color: var(--accent); }\n.patch-consent:has(:checked) { background: var(--accent-soft); }\n.capture-consent {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 6px;\n  margin-top: 12px;\n  padding: 12px;\n  background: var(--canvas);\n  border: 1px solid var(--line);\n  border-radius: 9px;\n}\n.capture-consent label { font-size: 13px; font-weight: 600; }\n.capture-consent select { max-width: 340px; }\n.capture-consent small { font-size: 12px; color: var(--muted); }\n.capture-consent:has(option[value=on_demand]:checked) { background: var(--accent-soft); border-color: var(--accent); }\n.spec-label .capture-activity, .capture-outcome { color: var(--accent); }\n.capture-history { margin-top: 16px; font-size: 13px; }\n.capture-history > p { margin-top: 4px; font-size: 12px; }\n.capture-history details { margin-top: 9px; border: 1px solid var(--line); border-radius: 9px; min-width: 0; }\n.capture-history summary { padding: 9px 12px; font-weight: 600; cursor: pointer; }\n.capture-history details > div { padding: 0 12px 10px; }\n.capture-history details p:not(:empty) { margin-top: 4px; }\n.capture-history .diagnostic { white-space: pre-wrap; unicode-bidi: isolate; }\n.capture-stats { max-height: min(36dvh, 320px); overflow: auto; scrollbar-width: thin; }\n.capture-stats p { background: var(--canvas); border-radius: 6px; padding: 8px; white-space: pre-line; font-size: 12px; }\n.capture-summary:not(:empty), #task-managed { margin-top: 10px; padding: 9px 11px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }\n#run-policy:not(:empty) { margin-top: 6px; }\n#reject-patch { color: var(--danger); }\n\n.detail-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }\n.section-heading { margin-bottom: 14px; }\n.section-heading h2 { gap: 8px; }\n.section-heading .icon { color: var(--accent); width: 18px; height: 18px; }\n.measurements { container: report / inline-size; }\n.summary {\n  display: grid;\n  grid-template-columns: 1fr .8fr 1.4fr;\n  gap: 8px;\n  margin-bottom: 16px;\n}\n.summary div { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }\n.summary div:first-child { background: var(--accent-soft); border-color: transparent; color: var(--accent); }\n.summary span, .secondary dt { color: var(--muted); font-size: 12px; }\n.summary strong { display: block; margin-top: 3px; font-size: clamp(15px, 3.6cqi, 20px); letter-spacing: -.025em; }\ntable { width: 100%; border-spacing: 0; font-size: 13px; }\nth, td { padding: 10px; text-align: end; border-bottom: 1px solid var(--line); }\nth { font-weight: 550; }\nth:first-child { text-align: start; }\nthead th { background: var(--canvas); font-size: 12px; color: var(--muted); }\nthead th:first-child { border-radius: 8px 0 0 0; }\nthead th:last-child { border-radius: 0 8px 0 0; }\ntbody tr:last-child > * { border-bottom: 0; }\ntbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 50%, var(--card)); }\n.secondary dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr)); gap: 16px 24px; }\n.secondary dd { margin-top: 4px; font-size: 13px; font-weight: 600; }\n.delivery { display: flex; flex-wrap: wrap; gap: 8px; }\n.secondary dl:not(:empty) + .delivery:has(a:not([hidden])) { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }\n.delivery a { background: var(--accent-soft); }\n.delivery a:hover { text-decoration: underline; }\n\n#review-form fieldset {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(90px, 100%), 1fr));\n  gap: 6px;\n  min-width: 0;\n  margin-top: 12px;\n}\n.decision {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  gap: 6px;\n  padding: 8px;\n  border: 1px solid var(--line);\n  border-radius: 8px;\n  font-size: 12px;\n  cursor: pointer;\n}\n.decision:hover, .decision:has(input:checked) { border-color: var(--accent); }\n.decision:has(input:checked) { background: var(--accent-soft); color: var(--accent); font-weight: 600; }\ninput[type="radio"] { margin: 0; accent-color: var(--accent); cursor: pointer; }\n.field { display: block; margin: 16px 0 6px; font-size: 13px; font-weight: 600; }\n:where(input:not([type=radio], [type=checkbox], [type=file]), select, textarea) {\n  color: var(--text);\n  display: block;\n  min-width: 0;\n  min-height: 36px;\n  width: 100%;\n  padding: 7px 10px;\n  background: var(--card);\n  border: 1px solid var(--control);\n  border-radius: 7px;\n  font-size: 13px;\n  font-weight: 400;\n  line-height: 1.5;\n  transition: border-color .14s, box-shadow .14s;\n}\n:is(input, textarea)::placeholder { color: color-mix(in srgb, var(--muted) 77%, var(--card)); opacity: 1; }\n:is(input, select, textarea):enabled:hover { border-color: color-mix(in srgb, var(--muted) 55%, var(--line)); }\n:is(input:not([type=radio], [type=checkbox], [type=file]), select, textarea):focus-visible {\n  outline: 2px solid transparent;\n  border-color: var(--accent);\n  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);\n}\n#create-model-path, #task-model-path { font-family: var(--mono); }\ntextarea { resize: vertical; min-height: 82px; }\ntextarea::placeholder { color: var(--muted); }\n.form-footer, .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }\ndialog {\n  width: min(440px, 100vw - 28px);\n  max-height: calc(100dvh - 32px);\n  padding: 0;\n  border: 1px solid var(--line);\n  border-radius: 14px;\n  color: var(--text);\n  background: var(--card);\n  box-shadow: 0 22px 72px #07162540;\n}\ndialog::backdrop { background: #0f172a5c; backdrop-filter: blur(3px); }\n.report-dialog { width: min(880px, 92vw); padding: 20px; }\n.report-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.75 var(--mono); }\n.report-actions { display: flex; gap: 12px; justify-content: flex-end; position: sticky; top: 0; background: var(--card); padding-bottom: 12px; }\n#create-form { padding: 22px clamp(16px, 5vw, 24px) 0; }\n#create-form fieldset, .optimization-limits label { min-width: 0; }\n.optimization-limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }\n.experiment-target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(84px, 24%); gap: 12px; }\n.experiment-target > div { min-width: 0; }\n#create-dialog { width: min(560px, 100vw - 28px); }\n#optimization-title { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }\n#optimization-note { margin-top: 5px; }\n#optimization-setup { margin-top: 6px; }\n#create-title { font-size: 19px; }\ndialog p { margin-top: 12px; }\n.dialog-actions {\n  position: sticky;\n  bottom: 0;\n  margin-top: 20px;\n  padding-block: 16px 20px;\n  border-top: 1px solid var(--line);\n  background: var(--card);\n}\n.dialog-actions button { min-width: 82px; }\n\n@media (max-height: 800px) {\n  .work-page, .layout { --gap: 14px; --space: 16px; }\n  .topbar { padding-block: 10px 4px; }\n  #navigation button { min-height: 42px; }\n}\n@container paa (max-width: 965px) {\n  #navigation { gap: 8px; justify-content: space-between; }\n  #navigation button:last-child { margin-inline-start: 0; }\n  #navigation button span { display: none; }\n}\n@container paa (max-width: 805px) {\n  #navigation .icon { display: none; }\n}\n@container paa (max-width: 780px) {\n  .topbar { padding-block: 12px 6px; }\n  .sidebar { position: static; }\n  .layout { grid-template-columns: minmax(0, 1fr); }\n  .sidebar-heading { padding: 10px 14px; }\n  .runs { max-height: 168px; }\n  .run-button { padding: 9px 14px; }\n  #runs-empty { padding: 12px; }\n  #refresh { min-height: 36px; }\n  .placeholder { min-height: 245px; }\n}\n@container paa (max-width: 650px) {\n  #navigation {\n    position: static;\n    display: grid;\n    grid-template-columns: repeat(4, minmax(0, 1fr));\n    gap: 2px;\n    padding-block: 6px;\n  }\n  #navigation button { font-size: 12px; min-height: 36px; border-radius: 6px; }\n  #navigation button[aria-current="page"] { background: var(--accent-soft); }\n  #navigation [aria-current="page"]::after { display: none; }\n  #notice { top: 4px; }\n  .topbar { gap: 6px; }\n  .brand { gap: 7px; font-size: 18px; }\n  .brand-mark { width: 27px; height: 27px; }\n  .brand-label { font-size: 14px; }\n  .connection { max-width: 100%; padding: 3px 8px; font-size: 11px; }\n}\n@container paa (max-width: 490px) {\n  .brand-label, .brand-divider { display: none; }\n  .connection { border-radius: 7px; max-width: calc(100% - 90px); }\n}\n@media (prefers-reduced-motion: reduce) {\n  button, input, select, textarea { transition: none; }\n}\n@container detail (max-width: 750px) {\n  .detail-grid { grid-template-columns: minmax(0, 1fr); }\n}\n@container overview (max-width: 650px) {\n  .stages { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; }\n  .stage:nth-child(4n + 1) button::before { display: none; }\n}\n@container overview (max-width: 460px) {\n  .stage-detail { padding: 12px; }\n  .step-list li { grid-template-columns: 21px minmax(0, 1fr) fit-content(30%); column-gap: 7px; }\n  .stage-action { align-items: stretch; flex-direction: column; }\n  .stage-action p { flex: auto; }\n}\n@container overview (max-width: 285px) {\n  .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n  .stage:nth-child(odd) button::before { display: none; }\n  .step-list li { grid-template-columns: 21px minmax(0, 1fr); }\n  .step-list li > small { grid-column: 2; text-align: start; }\n}\n@container report (max-width: 410px) {\n  .summary div { padding: 8px; }\n  th, td { padding: 8px 5px; font-size: 12px; }\n}\n@container report (max-width: 335px) {\n  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n  .summary div:last-child { grid-column: 1 / -1; }\n}\n@media (forced-colors: active) {\n  .run-button[aria-current="true"], .stage button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }\n}\n';
 
 // src/server-view.css
-var server_view_default = '.server-view {\n  display: grid;\n  gap: var(--gap);\n  container-type: inline-size;\n  grid-template-columns: minmax(0, 1fr);\n}\n.server-view .panel-card { min-width: 0; }\n.server-current, .server-fields {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 16px;\n}\n.server-current { background: color-mix(in srgb, var(--accent-soft) 55%, var(--card)); }\n.server-current > div + div { border-inline-start: 1px solid var(--control); padding-inline-start: var(--space); }\n.server-current p { margin-top: 4px; }\n.server-current [data-active], .server-view [data-draft], .server-view [role="status"] { color: var(--accent); }\n.server-row, .server-modes {\n  display: flex;\n  gap: 10px;\n  align-items: center;\n  flex-wrap: wrap;\n}\n.server-view [data-draft] { font-size: 13px; }\n.server-view [data-action="discard"] { margin-inline-start: auto; }\n.server-modes { gap: 3px; margin: 14px 0; background: var(--canvas); padding: 4px; width: fit-content; max-width: 100%; border-radius: 9px; }\n.server-modes label {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 6px 14px;\n  border: 1px solid transparent;\n  border-radius: 6px;\n  font-size: 13px;\n  cursor: pointer;\n}\n.server-modes label:has(:checked) {\n  background: var(--card);\n  border-color: var(--line);\n  box-shadow: var(--shadow);\n  color: var(--accent);\n}\n.server-modes input { margin: 0; accent-color: var(--accent); }\n.server-editor [data-ssh] h2, .server-editor footer {\n  margin: 20px 0 6px;\n  padding-top: 18px;\n  border-top: 1px solid var(--line);\n}\n.server-editor footer { margin-bottom: 0; }\n.server-fields { margin: 14px 0 8px; gap: 12px 16px; }\n.server-login { grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(100px, .7fr); }\n.server-wide { grid-column: 1 / -1; }\n.server-fields .field { margin: 0; min-width: 0; }\n.server-fields input { margin-top: 5px; font-family: var(--mono); }\n.server-limit { margin-top: 6px; font-size: 13px; color: var(--warning); }\n.server-editor .secondary, .server-editor [role="status"]:not(:empty) { margin-top: 12px; }\n.server-view [role="status"] { font-size: 13px; }\n.server-view [data-error="true"] { color: var(--danger); }\n.server-view ul { list-style: none; margin: 0; padding: 0; }\n.server-view li {\n  display: grid;\n  grid-template-columns: 4em minmax(110px, 1fr) 3fr;\n  padding: 9px 12px;\n  gap: 8px;\n  align-items: baseline;\n  background: var(--canvas);\n}\n.server-view li + li { border-top: 1px solid var(--line); }\n.server-view li span:first-of-type { color: var(--text); }\n.server-view [data-feedback] {\n  padding: 10px 14px;\n  background: var(--card);\n  border: 1px solid var(--line);\n  border-radius: 10px;\n}\n@container (max-width: 560px) {\n  .server-current, .server-fields { grid-template-columns: minmax(0, 1fr); }\n  .server-current > div + div { border: 0; border-top: 1px solid var(--line); padding: 12px 0 0; }\n  .server-view li { grid-template-columns: 4em minmax(0, 1fr); }\n  .server-view li .muted { grid-column: 1 / -1; }\n  .server-modes label { padding-inline: 9px; }\n}\n';
+var server_view_default = '.server-view { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: var(--gap); }\n.server-view .studio-scene { text-align: center; }\n.server-current { max-width: 100%; }\n.server-current > span { color: var(--blue); font-size: 12px; font-weight: 600; letter-spacing: .08em; }\n.server-current h2 { margin-top: 6px; font-size: clamp(17px, 1.75cqi, 23px); }\n.server-current [data-root] { margin-top: 4px; }\n.server-wiring { color: var(--blue); font-size: 17px; }\n.server-wiring text { fill: var(--text); font-weight: 600; }\n.server-wiring text + text { fill: currentColor; font-size: 15px; font-weight: 500; }\n.server-wiring .wire-icon { fill: none; stroke: currentColor; stroke-width: 1.5; }\n.server-wiring .wire-base { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 4 5; }\n.server-wiring .wire-stream { display: none; stroke: currentColor; stroke-width: 3; stroke-dasharray: 18 200; }\n.server-wiring [data-state="passed"] .wire-stream { display: inline; animation: wire-stream 2s linear infinite; }\n@keyframes wire-stream { to { stroke-dashoffset: -218; } }\n.server-view [data-state=""] { color: var(--blue); }\n.server-view [data-state="passed"] { color: var(--green); }\n.server-view [data-state="inherit"] { color: var(--violet); }\n.server-view :is([data-state="warning"], [data-state="pending"], .server-limit) { color: var(--gold); }\n.server-view :is([data-state="failed"], [data-error="true"]) { color: var(--red); }\n.server-view .studio-pane { container: wiring / inline-size; }\n.server-editor, .server-editor fieldset { min-width: 0; }\n.server-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }\n.server-editor [data-action="back"] { padding: 4px; min-height: 28px; }\n.server-editor [data-draft] { margin-inline-start: auto; }\n.server-step, .server-editor [data-ssh], .server-fields, .server-editor [data-summary] footer {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 14px;\n}\n.server-step { margin-top: 16px; animation: server-enter .23s ease-out; }\n@keyframes server-enter { from { opacity: .45; transform: translateX(12px); } }\n.server-modes {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 4px;\n  padding: 4px;\n  background: var(--canvas);\n  border: 1px solid var(--line);\n  border-radius: 11px;\n}\n.server-modes label {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  padding: 7px 5px;\n  text-align: center;\n  border: 1px solid transparent;\n  border-radius: 8px;\n  font-size: 13px;\n  color: var(--soft);\n  cursor: pointer;\n}\n.server-modes label:has(:checked) {\n  background: var(--card);\n  border-color: var(--line);\n  color: var(--blue);\n  box-shadow: var(--shadow);\n  font-weight: 600;\n}\n.server-modes input { margin: 0; flex: none; accent-color: var(--blue); }\n.server-editor .server-link {\n  display: grid;\n  grid-template-columns: 34px minmax(0, 1fr) auto 16px;\n  gap: 10px;\n  align-items: center;\n  text-align: start;\n  padding: 12px;\n  border: 1px solid var(--line);\n  border-radius: 12px;\n  background: var(--frost);\n}\n.server-editor .server-link:enabled:hover { background: var(--accent-soft); border-color: var(--blue); }\n.server-link strong { font-size: 14px; color: var(--text); }\n.server-link small { max-width: 8em; font-size: 12px; }\n.server-link [data-target] {\n  display: block;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  font: 12px/1.6 var(--mono);\n  color: var(--muted);\n}\n.server-tile {\n  display: grid;\n  place-items: center;\n  aspect-ratio: 1;\n  font: 600 13px var(--mono);\n  border-radius: 9px;\n  background: color-mix(in srgb, currentColor 12%, transparent);\n}\n.server-editor [data-summary] footer, .server-actions { padding-top: 14px; border-top: 1px solid var(--line); }\n.server-editor [data-summary] .server-row { justify-content: space-between; }\n.server-actions { margin-top: 14px; justify-content: flex-end; }\n.server-actions [data-action="draft"] { margin-inline-end: auto; }\n.server-editor .server-login { grid-template-columns: minmax(0, 1fr) 90px; }\n.server-wide { grid-column: 1 / -1; }\n.server-fields .field { margin: 0; min-width: 0; }\n.server-fields input { margin-top: 5px; font-family: var(--mono); }\n.server-editor summary { color: var(--blue); font-size: 13px; cursor: pointer; }\n.server-editor details p { margin-top: 8px; }\n.server-limit, .server-view [role="status"] { font-size: 13px; }\n.server-view [role="status"]:empty { display: none; }\n.server-view ul { list-style: none; margin: 0; padding: 0; }\n.server-view li {\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr);\n  gap: 4px 9px;\n  align-items: baseline;\n  padding: 9px 12px;\n  border-radius: 9px;\n  background: var(--canvas);\n  color: var(--text);\n}\n.server-view li + li { margin-top: 6px; }\n.server-view li .muted { grid-column: 1 / -1; }\n.server-view [data-feedback] {\n  padding: 10px 14px;\n  background: var(--canvas);\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  color: var(--blue);\n}\n@container wiring (max-width: 360px) {\n  .server-editor .server-link { gap: 4px 10px; grid-template-columns: 34px minmax(0, 1fr) 16px; }\n  .server-link small { grid-column: 2; max-width: none; }\n  .server-link :is(.server-tile, .icon) { grid-row: 1 / 3; }\n  .server-link .icon { grid-column: 3; }\n  .server-actions button { padding-inline: 8px; }\n}\n@container paa (max-width: 800px) {\n  .server-wiring { max-width: 570px; }\n  .server-wiring text, .server-wiring text + text { font-size: 19px; }\n}\n';
 
 // src/task-view.css
 var task_view_default = `.task-view {
   container: tasks / inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   gap: var(--gap);
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
+  min-width: 0;
 }
 .task-view .notice, .task-view .page-head { margin: 0; }
 .task-view .page-head > div:first-child { flex: 1 1 380px; }
-.task-view .page-head p, #task-create > p { margin-top: 4px; }
 .task-line, .task-actions, #task-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .task-line { justify-content: space-between; }
 .task-line > :first-child { min-width: 0; }
 #task-offline p { flex: 1 1 260px; }
 #task-versions { justify-content: flex-start; }
 #task-release { width: min(100%, 270px); }
-#task-readonly, #task-busy { color: var(--warning); }
-.task-inputs, .task-review-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(120px, 1fr));
-  gap: 12px 16px;
-  margin-top: 16px;
-}
-.task-view label:not(.patch-consent) { display: grid; align-content: start; gap: 6px; min-width: 0; }
-.task-view .field { margin: 0; font-size: 13px; font-weight: 550; color: var(--text); }
-.task-view code, #task-model-path { font-family: var(--mono); }
-#task-path-field { grid-column: 1 / -1; }
-.task-form-end { margin-top: 16px; }
-#task-create .task-form-end { border-top: 1px solid var(--line); padding-top: 16px; }
-.task-form-end p { flex: 1 1 180px; }
-#task-check[data-state="ready"] { color: var(--success); }
-#task-development { color: var(--warning); }
-#task-check[data-state="error"], #task-cancel { color: var(--danger); }
-.task-grid {
-  display: grid;
-  grid-template-columns: clamp(250px, 29cqi, 340px) minmax(0, 1fr);
-  gap: var(--gap);
-  align-items: start;
-}
-.task-view .task-sidebar { padding: 0; overflow: hidden; }
-.task-sidebar .task-line { padding: 16px; }
-#task-count { font-size: 12px; }
-#task-more { width: 100%; border-top: 1px solid var(--line); border-radius: 0; }
-#task-list { max-height: clamp(240px, 100dvh - 290px, 720px); overflow: auto; scrollbar-width: thin; }
-#task-list:not(:empty) { border-top: 1px solid var(--line); }
-#task-list button { display: flex; flex-wrap: wrap; gap: 5px 8px; justify-content: space-between; padding: 14px 16px; }
-#task-list :is(strong, span) { width: 100%; }
-#task-list :is(small, time) { font-size: 11px; line-height: 1.6; color: var(--muted); }
-#task-list [aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
-#task-list [aria-current="true"] strong { color: var(--accent); }
-#task-list button, #task-status { --task-state: var(--muted); }
-.task-view :is(#task-status, #task-list button):is([data-status="running"], [data-status="queued"]) { --task-state: var(--accent); }
-.task-view :is(#task-status, #task-list button)[data-status="needs_human"] { --task-state: var(--warning); }
-.task-view :is(#task-status, #task-list button)[data-status="failed"] { --task-state: var(--danger); }
-.task-view :is(#task-status, #task-list button)[data-status="succeeded"] { --task-state: var(--success); }
-#task-list button span { color: var(--muted); font-weight: 400; }
-#task-status { color: var(--task-state); font-size: 13px; font-weight: 600; }
-#task-list button span::before, #task-status::before {
-  content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--task-state); margin-inline-end: 7px; vertical-align: 2px;
-}
-.task-empty { display: grid; place-items: center; text-align: center; color: var(--muted); min-height: 180px; }
-#task-detail { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); container: task-detail / inline-size; }
+#task-readonly, #task-busy, #task-development { color: var(--gold); }
+#task-busy { margin-top: calc(6px - var(--gap)); }
+
+.task-view [data-status] { --task-state: var(--muted); }
+.task-view :is([data-status="running"], [data-status="queued"]) { --task-state: var(--blue); }
+.task-view [data-status="needs_human"] { --task-state: var(--gold); }
+.task-view [data-status="failed"] { --task-state: var(--red); }
+.task-view [data-status="succeeded"] { --task-state: var(--green); }
+.task-view [data-status="succeeded_no_gain"] { --task-state: var(--violet); }
+.task-placeholder { max-width: 38ch; text-wrap: balance; padding-block: 48px; }
+.task-placeholder:has(#task-empty[hidden]) { display: none; }
+.task-placeholder svg { width: 50px; height: 50px; color: var(--muted); stroke-width: 1.1; margin-bottom: 12px; }
+.task-hint { margin-top: 18px; font-size: 12px; }
+#task-dial { width: min(100%, 740px); }
 #task-name { font-size: 18px; }
-#task-id { margin-top: 4px; font: 12px/1.55 var(--mono); }
-.task-stage { margin-top: 18px; font-size: 13px; }
-#task-percent { color: var(--accent); font-weight: 600; }
+#task-id { margin-top: 4px; font-size: 12px; }
+.task-gauge {
+  width: min(100%, clamp(270px, 48dvh, 490px));
+  container: task-gauge / inline-size;
+  margin: 6px auto 12px;
+  position: relative;
+  color: var(--task-state);
+}
+.task-gauge svg { display: block; width: 100%; }
+.task-arc {
+  stroke-dasharray: 100;
+  stroke-dashoffset: var(--task-remaining);
+  transition: stroke-dashoffset .65s ease-out;
+  animation: task-sweep .75s ease-out;
+}
+.task-glow { opacity: .5; filter: blur(5px); }
+.task-live[data-status="running"] .task-orbit { animation: task-orbit 36s linear infinite; }
+.task-live[data-status="needs_human"] .task-orbit { animation: task-pulse 3s ease-in-out infinite; }
+@keyframes task-sweep { from { stroke-dashoffset: 100; } }
+@keyframes task-orbit { to { transform: rotate(360deg); } }
+@keyframes task-pulse { 50% { opacity: .24; } }
+.task-readout {
+  position: absolute;
+  inset: 21% 24%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.5cqi;
+  font-size: clamp(12px, 4cqi, 19px);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+#task-percent { font-weight: 600; color: var(--text); font-size: 13cqi; letter-spacing: -.04em; line-height: 1.1; }
+#task-stage { font-size: clamp(12px, 3.7cqi, 17px); color: var(--soft); }
+#task-stages { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); font-size: clamp(12px, 1.8cqi, 14px); }
+#task-stages li { position: relative; padding: 26px 4px 0; color: var(--muted); line-height: 1.4; text-wrap: balance; }
+#task-stages li::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: var(--canvas);
+}
+#task-stages li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: calc(50% + 10px);
+  width: calc(100% - 20px);
+  border-top: 1px dashed currentColor;
+  opacity: .65;
+}
+#task-stages li:has(~ [aria-current]) { color: var(--blue); }
+#task-stages li[aria-current] { color: var(--task-state); font-weight: 650; }
+#task-stages li[aria-current]::before { transform: scale(1.5); background: currentColor; box-shadow: 0 0 9px color-mix(in srgb, currentColor 45%, transparent); }
+
+.task-sidebar { container: task-sidebar / inline-size; }
+#task-count { font-size: 12px; }
+#task-list { display: grid; gap: 9px; max-height: 299px; overflow: auto; scrollbar-width: thin; }
+#task-list:empty { display: none; }
+#task-list button {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--canvas);
+}
+#task-list button:hover, #task-list [aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); }
+#task-list button:focus-visible { outline-offset: -3px; }
+#task-list .studio-badge { justify-self: end; color: var(--task-state); max-width: 15ch; text-align: center; line-height: 1.3; }
+#task-list .studio-badge::before { flex-shrink: 0; }
+#task-list button span:not(.studio-badge) { grid-column: 1 / -1; font-weight: 400; color: var(--muted); }
+#task-list time { font-size: 11px; text-align: end; color: var(--muted); }
+#task-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+#task-facts { gap: 12px 22px; font-size: 13px; }
+#task-facts dt { color: var(--muted); font-size: 12px; }
+#task-facts dd { font-weight: 550; margin-top: 2px; }
+#task-reason, #task-review-reason { white-space: pre-wrap; font-size: 13px; }
+#task-captures { margin-top: 0; }
+.task-controls:not(:has(button:not([hidden]))) { display: none; }
+#task-cancel { color: var(--red); padding-inline: 0; margin-right: auto; }
+#task-open-report { padding-inline: 4px; }
+
+.task-view .studio-detail.task-sheet { padding: 0; overflow: hidden; }
+.task-sheet[open], .task-sheet form { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.task-sheet-head, .task-sheet-body, .task-sheet footer { padding: 19px 22px; }
+.task-sheet-head { border-bottom: 1px solid var(--line); }
+.task-sheet-head button { padding: 7px; }
+.task-sheet-head .icon { width: 20px; height: 20px; }
+.task-sheet-body, .task-inputs, #task-report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 17px; }
+.task-sheet-body { flex: 1; overflow: auto; align-content: start; overscroll-behavior: contain; }
+.task-sheet footer { border-top: 1px solid var(--line); max-height: 42%; overflow: auto; }
+.task-view dialog .task-actions { justify-content: flex-end; }
+.task-sheet footer p:not(:empty) ~ .task-actions { margin-top: 12px; }
+.task-sheet p, #task-create .capture-consent { margin-top: 0; }
+.task-sheet p:empty { display: none; }
+.task-sheet .dialog-error { white-space: pre-wrap; }
+.task-sheet .dialog-error:not(:empty) { margin-top: 8px; }
+.task-sheet .capture-consent select { max-width: none; }
+.task-view .task-sheet code { display: inline; color: inherit; }
+.task-identity { font-weight: 600; white-space: pre-wrap; }
+.task-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.task-inputs label:first-child, #task-path-field { grid-column: 1 / -1; }
+.task-view label { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.task-view .field { margin: 0; font-size: 13px; font-weight: 550; color: var(--text); }
+#task-check[data-state="ready"] { color: var(--green); }
+#task-check[data-state="error"] { color: var(--red); }
+#task-cancel-dialog { padding: 22px; background: var(--sheet); }
+#task-cancel-dialog > * + * { margin-top: 16px; }
+.task-view #task-confirm-cancel { background: #ba3348; }
+#task-report-summary { font-size: 13px; color: var(--muted); }
 #task-progress {
   display: block;
   appearance: none;
   width: 100%;
   height: 7px;
-  margin: 8px 0 18px;
+  margin: 8px 0 0;
   background: var(--line);
   border: none;
   border-radius: 6px;
@@ -92,478 +172,41 @@ var task_view_default = `.task-view {
   accent-color: var(--accent);
 }
 #task-progress::-webkit-progress-bar { background: transparent; }
-#task-progress::-webkit-progress-value { background: var(--accent); border-radius: inherit; }
+#task-progress::-webkit-progress-value { background: linear-gradient(90deg, #4686ff, #59d9db); border-radius: inherit; }
 #task-progress::-moz-progress-bar { background: var(--accent); border-radius: inherit; }
-.task-meta { gap: 16px; }
-#task-facts { gap: 10px 24px; font-size: 13px; }
-#task-facts dt { color: var(--muted); font-size: 12px; }
-#task-facts dd { font-weight: 550; margin-top: 3px; }
-#task-reason { margin-top: 16px; padding: 10px 12px; border-radius: 7px; background: var(--canvas); white-space: pre-wrap; font-size: 13px; }
-.task-controls:not(:has(button:not([hidden]))) { display: none; }
-.task-review-fields { grid-template-columns: minmax(204px, 1fr) minmax(0, 2fr); }
-#task-note { resize: vertical; }
-#task-report { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-top: 12px; }
 #task-report p { font-size: 13px; color: var(--muted); }
 #task-report caption { text-align: start; font-weight: 600; margin-bottom: 6px; }
-#task-report-note:not(:empty) { margin-top: 14px; }
-@container tasks (max-width: 720px) {
-  .task-grid { grid-template-columns: minmax(0, 1fr); }
-  #task-list { max-height: 178px; }
-  .task-empty { min-height: 140px; }
-  .task-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .task-inputs label:first-child { grid-column: 1 / -1; }
+#task-report-note { white-space: pre-wrap; }
+@container tasks (max-width: 980px) {
+  #task-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
+  #task-stages li:nth-child(3)::after { display: none; }
 }
 @container tasks (max-width: 475px) {
-  .task-actions { width: 100%; }
-  .task-actions button { flex: 1; }
+  .task-view .page-head .task-actions { width: 100%; }
+  .task-view .page-head button { flex: 1 1 auto; }
+  #task-list { max-height: 224px; }
+  .task-sheet-head, .task-sheet-body, .task-sheet footer { padding: 16px; }
 }
-@container task-detail (max-width: 530px) {
-  .task-review-fields { grid-template-columns: minmax(0, 1fr); }
-  #task-report :is(th, td) { padding: 8px 4px; font-size: 12px; }
+@container task-sidebar (max-width: 285px) {
+  #task-list button { grid-template-columns: minmax(0, 1fr); }
+  #task-list .studio-badge, #task-list time { justify-self: start; max-width: 100%; }
 }
 `;
 
 // src/resources.css
-var resources_default = `#resources { container: resources / inline-size; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.resource-sections, .resource-section, .resource-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-}
-.resource-section { gap: 12px; }
-.resource-content:empty { display: none; }
-.resource-content .notice { margin: 0; }
-.resource-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
-.resource-heading :is(h2, h3) { margin-inline-end: auto; }
-.resource-heading .text-button { min-height: 28px; padding: 3px 6px; margin-inline-end: -6px; }
-.resource-heading [role="status"], .resource-counts .muted { font-size: 12px; }
-.resource-counts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  background: var(--canvas);
-  border-radius: 9px;
-  padding-block: 16px;
-}
-.resource-counts > div { padding-inline: var(--space); font-size: 13px; }
-.resource-counts > div + div { border-inline-start: 1px solid var(--line); }
-.resource-counts strong { display: inline-block; margin-inline-start: 12px; font-size: 24px; line-height: 1.3; vertical-align: middle; }
-.resource-counts > div:last-child strong { color: var(--success); }
-.resource-counts .muted { margin-top: 4px; }
-.resource-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
-.resource-facts dt { font-size: 12px; color: var(--muted); }
-.resource-facts dd { font-size: 13px; font-weight: 550; margin-top: 2px; }
-.resource-id { margin-top: 3px; font: 12px/1.5 var(--mono); color: var(--muted); }
-.resource-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 12px; }
-.resource-gpu {
-  container: gpu / inline-size;
-  border: 1px solid var(--line);
-  padding: 16px;
-  border-radius: 9px;
-}
-.resource-index { color: var(--accent); font: 600 13px var(--mono); }
-.resource-state { color: var(--success); font-size: 13px; font-weight: 550; }
-.resource-state::before {
-  content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-  margin-inline-end: 6px; background: currentColor; vertical-align: 2px;
-}
-.resource-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; margin-top: 14px; }
-.resource-usage { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 13px; }
-.resource-usage strong { font-weight: 620; font-size: 14px; color: var(--text); }
-.resource-usage progress {
-  appearance: none;
-  width: 100%;
-  height: 8px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--line);
-  color: var(--accent);
-}
-.resource-usage + .resource-usage progress { color: var(--success); }
-.resource-usage progress::-webkit-progress-bar { background: transparent; }
-.resource-usage progress::-webkit-progress-value { background: currentColor; border-radius: 4px; }
-.resource-usage progress::-moz-progress-bar { background: currentColor; border-radius: 4px; }
-.resource-gpu .resource-facts { margin-top: 16px; }
-.resource-warning { color: var(--warning); }
-.resource-gpu > .resource-warning { margin-top: 10px; font-size: 13px; }
-.resource-model {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
-  align-items: center;
-  gap: 8px 20px;
-  padding-block: 14px;
-  border-top: 1px solid var(--line);
-}
-.resource-model:last-child { padding-bottom: 0; }
-.resource-model .resource-facts { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
-.resource-model button.secondary, .resource-neutral { min-width: 94px; text-align: center; font-size: 13px; }
-.resource-model button.secondary { color: var(--accent); }
-.resource-neutral { color: var(--muted); }
-.resource-model .resource-warning { grid-column: 1 / -1; font-size: 13px; }
-@container gpu (max-width: 540px) {
-  .resource-metrics { grid-template-columns: minmax(0, 1fr); }
-}
-@container gpu (max-width: 390px) {
-  .resource-gpu .resource-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container resources (max-width: 760px) {
-  .resource-model { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
-  .resource-model .resource-facts { grid-column: 1 / -1; grid-row: 2; }
-}
-@container resources (max-width: 570px) {
-  .resource-counts { grid-template-columns: minmax(0, 1fr); padding: 4px 12px; }
-  .resource-counts > div { display: grid; grid-template-columns: minmax(74px, 28%) max-content minmax(0, 1fr); align-items: center; gap: 6px; padding: 9px 0; }
-  .resource-counts > div + div { border-inline-start: 0; border-top: 1px solid var(--line); }
-  .resource-counts strong { font-size: 18px; margin: 0; }
-  .resource-counts .muted { margin: 0; line-height: 1.45; }
-  .resource-content > .resource-facts, .resource-model .resource-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .resource-heading [role="status"] { order: 1; flex-basis: 100%; }
-}
-`;
+var resources_default = ".resource-heading, .resource-pager, .resource-open { display: flex; align-items: center; gap: 6px 12px; }\n.resource-heading { flex-wrap: wrap; }\n.resource-heading :is(h2,h3), .resource-open strong { margin-inline-end: auto; }\n.resource-heading .text-button { min-height: 28px; padding: 3px; }\n.resource-heading [role=status] { font-size: 12px; }\n.resource-inventory { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 14px; width: 100%; }\n.resource-counts {\n  width: min(100%, 500px);\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  color: var(--soft);\n  font-size: 13px;\n}\n.resource-counts > div { padding-inline: 8px; }\n.resource-counts > div + div { border-inline-start: 1px solid var(--control); }\n.resource-counts strong { display: block; margin-top: 5px; font: 600 26px/1.3 var(--mono); color: var(--text); }\n.resource-counts > div:last-child strong { color: var(--green); }\n.resource-inventory details { width: min(100%, 560px); }\n.resource-inventory summary { color: var(--accent); font-size: 13px; cursor: pointer; }\n.resource-inventory details p { margin-top: 14px; }\n.resource-stack { display: flex; flex-direction: column; align-items: center; width: min(98%, 680px, 76dvh); padding-block: 16px 6px; }\n.resource-board {\n  --board: var(--muted);\n  position: relative;\n  display: flex;\n  width: 95%;\n  align-items: center;\n  isolation: isolate;\n  color: var(--board);\n  transition: transform .38s cubic-bezier(.22,.8,.18,1), opacity .3s;\n}\n.resource-board + .resource-board { margin-top: -10%; }\n.resource-board:first-child { z-index: 4; }\n.resource-board:nth-child(2) { z-index: 3; }\n.resource-board:nth-child(3) { z-index: 2; }\n.resource-board[data-tone=ready] { --board: var(--green); }\n.resource-board[data-tone=busy] { --board: var(--gold); }\n.resource-board[data-tone=reserved] { --board: var(--violet); }\n.resource-board svg { width: 78%; height: auto; pointer-events: none; }\n.resource-board > span {\n  display: grid;\n  justify-items: start;\n  gap: 2px;\n  width: 22%;\n  padding: 7px 10px;\n  background: var(--glass);\n  border: 1px solid var(--board);\n  border-radius: 10px;\n  font: 600 14px var(--mono);\n}\n.resource-board b { color: var(--text); }\n.resource-board small { font: 500 12px/1.5 system-ui, sans-serif; }\n.resource-board[aria-pressed=false] svg { opacity: .72; }\n.resource-board:hover { transform: translate(-1%, -3%); }\n.resource-board[aria-pressed=true] { transform: translate(-3%, -6%); filter: drop-shadow(0 6px 11px color-mix(in srgb, var(--board) 24%, transparent)); }\n.resource-board[aria-pressed=true] > span { box-shadow: inset 0 0 0 1px var(--board); }\n.gpu-scan { opacity: 0; }\n.resource-board[aria-pressed=true] .gpu-scan { animation: gpu-scan 4s ease-in-out infinite; }\n@keyframes gpu-scan { 0%, 70%, 100% { opacity: 0; } 14%, 54% { opacity: .75; } 70%, 100% { transform: translateY(94px); } }\n#gpu-details:empty { display: none; }\n.resource-gpu { border-bottom: 1px solid var(--line); padding-bottom: 18px; }\n.resource-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin-top: 16px; }\n.resource-facts dt { font-size: 12px; color: var(--muted); }\n.resource-facts dd { font-size: 13px; font-weight: 550; margin-top: 2px; }\n.resource-id { margin-top: 8px; font: 12px/1.5 var(--mono); color: var(--muted); }\n.resource-index { color: var(--accent); font: 600 13px var(--mono); }\n.resource-state { color: var(--green); font-size: 13px; font-weight: 550; }\n.resource-state::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-inline-end: 6px; background: currentColor; vertical-align: 2px; }\n.resource-metrics { display: grid; gap: 12px; margin-top: 14px; }\n.resource-usage { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 13px; }\n.resource-usage strong { font: 600 13px var(--mono); color: var(--text); }\n.resource-usage progress { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 4px; background: var(--line); }\n.resource-usage progress::-webkit-progress-bar { background: transparent; }\n.resource-usage progress::-webkit-progress-value { background: linear-gradient(90deg, #4686ff, #59d9db); border-radius: 4px; }\n.resource-usage progress::-moz-progress-bar { background: var(--accent); border-radius: 4px; }\n.resource-warning { color: var(--gold); }\n.resource-gpu > .resource-warning { margin-top: 10px; font-size: 13px; }\n.resource-models { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }\n.resource-models .muted { margin-top: 6px; font-size: 12px; }\n.resource-open {\n  text-align: start;\n  width: 100%;\n  background: var(--card);\n  border: 1px solid var(--line);\n  border-radius: 11px;\n  padding: 11px;\n  font-size: 13px;\n}\n.resource-open:hover { background: var(--accent-soft); border-color: var(--blue); }\n.resource-open svg { color: var(--blue); flex: none; }\n.resource-open small { color: var(--soft); }\n.resource-detail :is(button, .muted) { margin-top: 22px; display: inline-flex; }\n@container paa (max-width: 1020px) {\n  .resource-board > span { font-size: 12px; padding: 5px; }\n  .resource-board small { font-size: 11px; }\n  .resource-counts strong { font-size: 21px; }\n}\n@container paa (max-width: 490px) {\n  .resource-board + .resource-board { margin-top: -5%; }\n  .resource-board svg { width: 72%; }\n  .resource-board > span { width: 28%; }\n}\n";
 
 // src/setup-view.css
-var setup_view_default = `.setup-view {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-  container: setup / inline-size;
-}
-.setup-grid, .setup-side, .setup-editor {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-  align-content: start;
-}
-.setup-grid {
-  grid-template-columns: minmax(0, 1fr) clamp(288px, 29cqi, 340px);
-  grid-template-areas: "editor side";
-}
-.setup-editor { grid-area: editor; }
-.setup-side { grid-area: side; }
-.setup-title {
-  display: inline-flex;
-  gap: 9px;
-  align-items: center;
-}
-.setup-title .icon { width: 19px; height: 19px; color: var(--accent); }
-.setup-title > span {
-  display: inline-grid;
-  place-items: center;
-  width: 23px;
-  height: 23px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 13px;
-  border-radius: 6px;
-}
-.target-card.panel-card { padding: 0; overflow: hidden; }
-.target-art {
-  position: relative;
-  display: grid;
-  gap: 4px;
-  align-content: center;
-  min-height: 117px;
-  padding: 17px 40% 17px 18px;
-  background: linear-gradient(105deg, var(--accent-soft), color-mix(in srgb, var(--accent-soft) 89%, #557dff));
-}
-.target-art svg {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 46%;
-  max-width: 158px;
-  pointer-events: none;
-}
-.target-art h2, .target-art p { font-size: 12px; color: var(--muted); }
-.target-art code { font: 11px/1.5 var(--mono); color: var(--muted); }
-.target-art strong { font-size: 17px; font-weight: 670; line-height: 1.45; letter-spacing: -.02em; }
-.target-card [data-ssh-help] { padding: 14px 18px; font-size: 12px; }
-.connection-panel:not([hidden]) + [data-ssh-help] { border-top: 1px solid var(--line); }
-.setup-guide.panel-card { padding: 16px 18px 10px; }
-.setup-guide h2 { font-size: 15px; margin-bottom: 8px; }
-.setup-guide li { position: relative; }
-.setup-guide li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  inset: calc(50% + 13px) auto auto 11px;
-  height: calc(100% - 26px);
-  border-left: 1px dashed var(--control);
-}
-.setup-guide li button {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 41px;
-  gap: 11px;
-  font-size: 13px;
-  font-weight: 550;
-}
-.setup-guide li button:disabled { opacity: 1; cursor: default; }
-.setup-guide li button:enabled:hover small { color: var(--accent); }
-.setup-guide i {
-  display: grid;
-  place-items: center;
-  width: 23px;
-  height: 23px;
-  border-radius: 50%;
-  border: 1px solid var(--control);
-  color: var(--muted);
-  font: 600 12px var(--mono);
-}
-.setup-guide small { margin-inline-start: auto; font-size: 12px; font-weight: 450; color: var(--muted); }
-.setup-guide [data-step="current"] i { color: white; background: #3559dc; border-color: transparent; box-shadow: 0 0 0 3px var(--accent-soft); }
-.setup-guide [data-step="current"], .setup-guide [data-step="current"] small, .setup-guide li button:enabled:hover { color: var(--accent); }
-.setup-guide [data-step="done"] small { color: var(--success); }
-.setup-guide [data-step="done"] i {
-  background: color-mix(in srgb, var(--success) 12%, var(--card));
-  border: 0;
-  font-size: 0;
-}
-.setup-guide [data-step="done"] i::after {
-  content: "";
-  width: 10px;
-  height: 6px;
-  border: solid var(--success);
-  border-width: 0 0 2px 2px;
-  transform: translateY(-1px) rotate(-45deg);
-}
-.setup-guide [data-jump="agent"] {
-  width: 100%;
-  padding: 12px 2px 4px;
-  margin-top: 8px;
-  border-radius: 0;
-  border-top: 1px solid var(--line);
-  gap: 12px;
-}
-.setup-guide [data-jump="agent"] svg:last-child { margin-inline-start: auto; }
-.setup-view :is(fieldset, .panel-card, .setup-fields label, [data-report]) { min-width: 0; }
-.setup-view :is(form, fieldset, [data-report], article, .l3-wizard, #l3-body, [data-ai]) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-}
-.setup-view article { grid-template-rows: auto 1fr auto auto; }
-.setup-view article button { justify-self: start; }
-.setup-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.setup-row .text-button { margin-inline-start: auto; max-width: 100%; }
-.connection-panel { display: grid; gap: 9px; padding: 14px 18px; grid-template-columns: minmax(0, 1fr); }
-.connection-panel .setup-row { gap: 6px; }
-.connection-panel .setup-row button { font-size: 12px; padding-inline: 9px; min-height: 32px; }
-.connection-panel [data-change="delete"] { color: var(--danger); }
-.connection-panel [data-change="delete"]:enabled:hover { background: color-mix(in srgb, var(--danger) 7%, var(--card)); }
-.connection-panel [data-delete-help] { font-size: 12px; }
-.connection-panel [data-connection-detail] { color: var(--danger); font-size: 13px; }
-.setup-view form fieldset:disabled :disabled { opacity: 1; }
-.setup-view form fieldset:disabled { opacity: .75; }
-.setup-view form fieldset:disabled input { background: var(--canvas); }
-.setup-view form [data-reset] { padding-inline: 6px; font-size: 12px; }
-.setup-view form [data-reset]:disabled { color: var(--muted); opacity: .85; }
-.draft-label { color: var(--warning); font-size: 12px; }
-.paths-heading, .workspace-heading { border-top: 1px solid var(--line); margin-top: 3px; padding-top: 16px; }
-.setup-submit { padding-top: 3px; }
-.setup-submit .primary { min-height: 37px; padding-inline: 18px; }
-.setup-submit .text-button { padding-inline: 5px; }
-.setup-submit .muted, .paths-heading .muted, .setup-view .field-hint { font-size: 12px; }
-.setup-view .field-hint { margin-top: -6px; }
-.setup-view [data-toggle], .setup-view [data-ai-status] { margin-inline-start: auto; }
-.setup-view :is([data-version], [data-deployment], [data-ai-status]) {
-  background: var(--canvas);
-  font-size: 13px;
-  padding: 3px 10px;
-  border-radius: 8px;
-}
-.setup-fields, .setup-levels, .setup-inventory {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-.setup-login { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(86px, .52fr); }
-.span-full { grid-column: 1 / -1; }
-.ai-fields { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
-.ai-fields [data-remove] { color: var(--danger); }
-.setup-view [data-ai] fieldset { min-width: 0; }
-.agent-fields { grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr); }
-.setup-view #agent-picker {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 8px;
-}
-.agent-fields label { grid-template-columns: minmax(0, 1fr); }
-.agent-fields [data-agent-refresh] { min-height: 36px; }
-.agent-fields [data-agent-model] { text-overflow: ellipsis; }
-.setup-view #agent-info {
-  padding: 9px 12px;
-  border-radius: 7px;
-  background: var(--canvas);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.setup-view :is([data-owner-note], [data-legacy-default]) { color: var(--warning); }
-.setup-fields label { display: grid; align-content: end; gap: 5px; font-weight: 550; font-size: 13px; }
-.setup-fields label small, .setup-view summary span { color: var(--muted); font-size: 12px; margin-inline-start: 4px; font-weight: 400; }
-.setup-fields label b { color: var(--danger); }
-.setup-fields input:not([type=password]) { font-family: var(--mono); }
-.setup-view details { padding-block: 8px; border-bottom: 1px solid var(--line); }
-.setup-view summary { cursor: pointer; font-weight: 550; font-size: 13px; list-style: none; display: flex; align-items: center; gap: 6px; }
-.setup-view summary::-webkit-details-marker { display: none; }
-.setup-view summary::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-  margin: 0 5px 0 1px;
-}
-.setup-view details[open] summary::before { transform: rotate(45deg); }
-.setup-view summary:hover { color: var(--accent); }
-.setup-view details[open] > :not(summary) { margin-top: 10px; }
-.setup-view :is([role="status"], [data-message]) {
-  padding: 11px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--accent);
-  background: color-mix(in srgb, currentColor 7%, var(--card));
-  border: 1px solid color-mix(in srgb, currentColor 20%, var(--card));
-}
-.setup-view [data-error="true"] { color: var(--danger); }
-.setup-view [data-ai] > fieldset, .setup-view [data-ai] fieldset p { font-size: 13px; }
-.setup-view #agent-info[data-error="true"] {
-  color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 8%, var(--card));
-}
-.setup-links {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  padding: 12px;
-  background: var(--canvas);
-  border-radius: 10px;
-  font-size: 13px;
-}
-.setup-links strong { color: var(--accent); }
-.setup-links code { font-family: var(--mono); white-space: break-spaces; unicode-bidi: isolate; }
-.setup-links ol { max-height: 180px; overflow: auto; }
-.setup-links li + li { border-top: 1px solid var(--line); }
-.setup-links[data-source-issue] { border-inline-start: 3px solid var(--warning); }
-.setup-links[data-source-issue] strong { color: var(--warning); }
-.setup-links [data-approve-link] { justify-self: start; }
-.setup-check {
-  display: grid;
-  grid-template-columns: 55px minmax(125px, 1fr) 3fr;
-  gap: 10px;
-  font-size: 13px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-.setup-check [data-ok="true"] { color: var(--success); }
-.setup-check [data-ok="false"] { color: var(--warning); }
-.setup-inventory { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; }
-.setup-inventory section { background: var(--canvas); border-radius: 10px; padding: 12px; }
-.setup-inventory h3 { margin: 0 0 6px; font-size: 14px; }
-.setup-inventory section > div { max-height: 280px; overflow: auto; font-size: 13px; }
-.setup-inventory section > div:empty::before { content: '\u672A\u68C0\u6D4B\u5230'; color: var(--muted); }
-:host([lang=en]) .setup-inventory section > div:empty::before { content: 'Not detected'; }
-.setup-item { padding: 5px 2px; }
-.setup-item + .setup-item { border-top: 1px solid var(--line); }
-.setup-item .text-button { padding-inline: 0; }
-.l3-wizard [data-cards] {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 8px;
-  margin-top: 8px;
-}
-.l3-wizard [data-cards] label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 10px;
-  font-size: 13px;
-  cursor: pointer;
-}
-.l3-wizard [data-cards] input { flex: none; accent-color: var(--accent); }
-.l3-wizard label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
-.l3-wizard label:has(input:disabled) { background: var(--canvas); color: var(--muted); cursor: not-allowed; }
-.l3-wizard [data-results]:empty, .l3-wizard [data-cards]:empty { display: none; }
-.l3-wizard [data-reason] { color: var(--warning); }
-.l3-wizard .setup-links button { justify-self: start; max-width: 100%; }
-:host([lang=en]) .setup-guide li button { white-space: normal; text-align: start; }
-:host([lang=en]) .setup-guide i { flex: none; }
-:host([lang=en]) .setup-guide small { text-align: end; }
-:host([lang=en]) .l3-wizard :is([data-start], [data-l3-check]) {
-  max-width: 100%;
-  white-space: normal;
-  line-height: 1.4;
-  padding-block: 8px;
-}
-@container setup (min-width: 651px) {
-  :host([lang=en]) .agent-fields { grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); }
-}
-@container setup (max-width: 650px) {
-  :host([lang=en]) .agent-fields { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-height: 800px) {
-  .setup-view form fieldset { gap: 9px; }
-  .setup-view form .setup-fields { row-gap: 10px; }
-  .setup-view form .paths-heading { padding-top: 12px; }
-  .setup-view form .field-hint { margin-top: -3px; }
-  .setup-guide li button { min-height: 35px; }
-  .setup-view .target-art { min-height: 106px; padding-block: 12px; }
-}
-@container setup (max-width: 845px) {
-  .setup-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "target" "editor" "guide"; }
-  .setup-side { display: contents; }
-  .target-card { grid-area: target; }
-  .setup-side [role="status"] { grid-area: feedback; }
-  .setup-grid:has(.setup-side [role="status"]:not([hidden])) { grid-template-areas: "target" "feedback" "editor" "guide"; }
-  .setup-guide.panel-card { grid-area: guide; padding: 12px; }
-  .setup-guide ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .setup-guide li button { display: grid; justify-items: center; gap: 4px; font-size: 12px; }
-  .setup-guide small { margin: 0; }
-  :host([lang=en]) .setup-guide li button, :host([lang=en]) .setup-guide small { text-align: center; }
-  .setup-guide li:not(:last-child)::after {
-    inset: 11px auto auto calc(50% + 17px);
-    width: calc(100% - 34px);
-    height: 0;
-    border: 0;
-    border-top: 1px dashed var(--control);
-  }
-  .setup-guide [data-jump="agent"] { margin-top: 12px; padding-block: 10px 0; }
-  .target-art { min-height: 94px; padding-block: 12px; }
-  .target-art svg { width: 127px; }
-  .connection-panel { padding-block: 12px; gap: 7px; }
-  .target-card [data-ssh-help] { padding-block: 10px; }
-  .ai-fields { grid-template-columns: minmax(0, 1fr); }
-  .setup-inventory { grid-template-columns: minmax(0, 1fr); }
-}
-@container setup (min-width: 601px) and (max-width: 845px) {
-  .target-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; }
-  .target-art { height: 100%; }
-  .connection-panel:not([hidden]) + [data-ssh-help] { grid-column: 1 / -1; }
-}
-@container setup (max-width: 540px) {
-  .connection-panel button { flex: 1; min-height: 38px; }
-  .setup-fields, .setup-levels { grid-template-columns: minmax(0, 1fr); }
-  .agent-fields [data-agent-refresh] { padding-inline: 9px; }
-  .setup-login { grid-template-columns: minmax(0, 1fr) 96px; }
-  .setup-login label:first-child { grid-column: 1 / -1; }
-  .setup-submit { gap: 6px; }
-  .setup-submit .muted { order: 1; width: 100%; }
-  .setup-view .setup-submit .text-button { margin-inline-start: auto; }
-  .setup-check { grid-template-columns: 55px minmax(0, 1fr); gap: 3px 8px; }
-  .setup-check .muted { grid-column: 1 / -1; }
-  .setup-row .text-button { margin-inline-start: 0; }
-}
-`;
+var setup_view_default = ".setup-view {\n  --studio-blue: var(--blue);\n  --studio-purple: var(--violet);\n  --studio-bg: var(--canvas);\n  --ease: cubic-bezier(.22,.75,.18,1);\n  --drawer: min(100%, clamp(390px, 33cqi, 484px));\n  position: relative;\n  isolation: isolate;\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  overflow: clip;\n  background: var(--canvas);\n}\n.setup-desk {\n  container: desk / inline-size;\n  position: relative;\n  isolation: isolate;\n  flex: 1;\n  min-width: 0;\n  overflow: auto;\n  scrollbar-width: thin;\n  background: radial-gradient(ellipse at 50% 46%, var(--glow), transparent 66%);\n  transition: margin-right .4s var(--ease);\n}\n.setup-desk::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  background: radial-gradient(var(--grid-line) .85px, transparent 1px) center/22px 22px;\n  mask-image: linear-gradient(transparent, black 30%, black 72%, transparent);\n}\n.setup-layout {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-height: 530px;\n  max-width: 1660px;\n  margin: auto;\n  padding: clamp(18px, 3.5vh, 38px) 3.5cqw clamp(16px, 3vh, 36px);\n}\n.setup-head, .setup-actions, .setup-row, .setup-view .node-head {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n}\n.setup-actions, .setup-row { flex-wrap: wrap; }\n.setup-head, .setup-view .node-head { justify-content: space-between; }\n.setup-identity { min-width: 0; }\n.setup-identity .setup-row { gap: 5px 12px; }\n.setup-identity h1 {\n  font-size: clamp(22px, 2.3cqw, 32px);\n  letter-spacing: -.02em;\n  max-width: 45cqw;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.setup-identity p { margin-top: 5px; }\n.setup-view [data-state-badge] {\n  font-size: 12px;\n  padding: 3px 10px;\n  border-radius: 20px;\n  background: color-mix(in srgb, currentColor 7%, transparent);\n  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);\n  color: var(--muted);\n}\n.setup-view [data-state-badge]::before, .node-head span::before {\n  content: '';\n  display: inline-block;\n  margin: 0 6px 2px 0;\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: currentColor;\n  box-shadow: 0 0 8px color-mix(in srgb,currentColor 45%,transparent);\n}\n.setup-view :is([data-state=connected], [data-state=ready], [data-ready=true]) { color: var(--green); }\n.setup-view :is([data-state=error], [data-error=true], [data-python-error], [data-connection-detail], [data-change=delete], [data-remove]) { color: var(--red); }\n.setup-view :is([data-state=bundled], [data-state=missing], [data-state=pending], [data-upgrade-hint]) { color: var(--gold); }\n.setup-view :is(.primary,.secondary) { min-height: 39px; border-radius: 9px; }\n.setup-view .primary { background: linear-gradient(112deg,#286de6,#505cec); box-shadow: 0 4px 16px #295bdf30, inset 0 1px #ffffff30; }\n.setup-view .primary:enabled:hover { filter: brightness(1.12); }\n.setup-view .secondary:hover:enabled { border-color: var(--blue); color: var(--blue); }\n.setup-notices { max-height: 92px; overflow: auto; scrollbar-width: thin; }\n.setup-notices:not(:empty) > p { margin-top: 8px; font-size: 13px; }\n.setup-stage {\n  container: scene / size;\n  position: relative;\n  flex: 1 0 300px;\n  width: 100%;\n  max-width: 1420px;\n  margin: auto;\n}\n.setup-view .assembly { position: absolute; inset: 0; margin: auto; height: min(100%,53cqw,750px); }\n.setup-view .label {\n  position: absolute;\n  left: 50%;\n  top: calc(min(52cqw,89cqh,640px) * .746);\n  translate: -50% 0;\n  max-width: 58%;\n  display: grid;\n  gap: 3px;\n  padding: 4px 9px;\n  border-radius: 8px;\n}\n.setup-view :is(.label,.node) strong { font-size: 16px; font-weight: 620; }\n.setup-view :is(.label,.node) strong::after {\n  content: '';\n  display: inline-block;\n  width: 6px;\n  height: 6px;\n  margin: 0 3px 2px 8px;\n  border: solid var(--muted);\n  border-width: 1.5px 1.5px 0 0;\n  transform: rotate(45deg);\n}\n.setup-view .label:hover { color: var(--blue); }\n.setup-view :is(.label,.node) small { color: var(--muted); font-size: 12px; }\n.setup-view .label > *, .setup-view .node small { max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.setup-view .node {\n  --node: var(--blue);\n  position: absolute;\n  top: 43%;\n  translate: 0 -50%;\n  width: clamp(172px, 20%, 246px);\n  display: grid;\n  grid-template-columns: minmax(0,1fr);\n  text-align: left;\n  padding: 19px 20px 17px;\n  border: 1px solid color-mix(in srgb,var(--node) 31%,var(--line));\n  border-radius: 17px;\n  background: linear-gradient(135deg,color-mix(in srgb,var(--node) 7%,var(--card)),var(--card) 85%);\n  box-shadow: var(--shadow);\n  transition: box-shadow .25s, border-color .25s, transform .25s var(--ease);\n}\n.setup-view .node.left { left: 3.5%; }\n.setup-view .node.right { right: 3.5%; --node: var(--violet); }\n.setup-view .node:is(:hover,.active) {\n  transform: translateY(-5px);\n  border-color: var(--node);\n  box-shadow: 0 14px 45px color-mix(in srgb,var(--node) 15%,transparent);\n}\n.setup-view .node-head { font-size: 12px; color: var(--muted); margin-bottom: 14px; }\n.setup-view .node-head .icon {\n  color: var(--node);\n  width: 42px;\n  height: 42px;\n  padding: 9px;\n  border-radius: 11px;\n  background: color-mix(in srgb, currentColor 12%, transparent);\n  border: 1px solid color-mix(in srgb, currentColor 23%, transparent);\n}\n.setup-view .node-head span { text-align: right; line-height: 1.35; }\n.setup-guide { margin: 0 auto; width: 100%; max-width: 1390px; }\n.setup-guide .setup-head { margin-bottom: 8px; }\n.setup-guide h2 { font-size: 14px; color: var(--soft); }\n.setup-guide .setup-head button { min-height: 25px; font-size: 12px; color: var(--muted); padding: 2px 6px; box-shadow: none; background: transparent; border: 0; }\n.setup-guide ol {\n  display: grid;\n  grid-template-columns: repeat(4,minmax(0,1fr));\n  border: 1px solid var(--line);\n  background: var(--glass);\n  padding: 9px;\n  border-radius: 18px;\n  box-shadow: var(--shadow);\n}\n.setup-guide li { display: flex; }\n.setup-guide li button {\n  display: grid;\n  position: relative;\n  grid-template-columns: auto minmax(0,1fr) auto;\n  align-items: center;\n  text-align: left;\n  gap: 3px clamp(10px,1.4cqw,22px);\n  width: 100%;\n  padding: clamp(12px,1.8vh,22px) clamp(10px,1.9cqw,33px);\n  font-size: 15px;\n  font-weight: 600;\n  line-height: 1.4;\n  border: 1px solid transparent;\n  border-radius: 11px;\n}\n.setup-guide li + li button::before {\n  content: '';\n  position: absolute;\n  height: 52%;\n  left: -1px;\n  width: 1px;\n  background: var(--line);\n}\n.setup-guide i {\n  grid-row: 1 / 3;\n  display: grid;\n  place-items: center;\n  width: 39px;\n  height: 39px;\n  color: var(--muted);\n  border-radius: 50%;\n  background: color-mix(in srgb,currentColor 8%,transparent);\n  border: 1px solid color-mix(in srgb,currentColor 22%,transparent);\n}\n.setup-guide i .icon { width: 20px; height: 20px; }\n.setup-guide li button::after {\n  content: '';\n  grid-area: 1/3/3/4;\n  width: 7px;\n  height: 7px;\n  border: solid var(--muted);\n  border-width: 1.5px 1.5px 0 0;\n  transform: rotate(45deg);\n}\n.setup-guide small { grid-area: 2/2; font-size: 12px; font-weight: 450; color: var(--muted); }\n.setup-guide li button:is(:enabled:hover,[aria-current=step]), .setup-view:not(.sheet-open) .setup-guide [data-step=current] {\n  background: color-mix(in srgb,var(--blue) 9%, transparent);\n  border-color: color-mix(in srgb,var(--blue) 38%, transparent);\n}\n.setup-guide li [data-step=done] :is(i,small) { color: var(--green); }\n.setup-guide li [data-step=done] small::before { content: '\u2713'; margin-right: 5px; }\n.setup-guide li [data-step=current] :is(i,small), .setup-guide li .working :is(i,small) { color: var(--blue); }\n.setup-guide li .working i { animation: setup-pulse 1.25s infinite alternate; }\n@keyframes setup-pulse { to { box-shadow: 0 0 0 6px var(--glow); } }\n\n.setup-view.sheet-open .setup-desk { margin-right: var(--drawer); }\n.setup-veil { display: none; }\n.setup-sheet {\n  position: absolute;\n  right: 0;\n  inset-block: 0;\n  width: var(--drawer);\n  display: flex;\n  flex-direction: column;\n  background: var(--sheet);\n  border-left: 1px solid var(--line);\n  box-shadow: -14px 0 44px #04143312;\n  transform: translateX(105%);\n  visibility: hidden;\n  transition: transform .36s var(--ease), visibility 0s .36s;\n}\n.sheet-open .setup-sheet { transform: none; visibility: visible; transition-delay: 0s; }\n.setup-sheet > .setup-head { border-bottom: 1px solid var(--line); padding: 17px 22px; }\n.setup-sheet [data-kicker] { display: block; font-size: 12px; color: var(--blue); margin-bottom: 4px; }\n#setup-heading { font-size: 20px; outline: none; }\n.setup-sheet [data-close-setup] { color: var(--muted); padding: 10px; border-radius: 8px; display: flex; }\n.setup-sheet [data-close-setup]:hover { background: var(--accent-soft); color: var(--blue); }\n.setup-sheet [data-close-setup] svg { width: 19px; height: 19px; }\n.setup-scroll { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 20px 22px; font-size: 13px; }\n.setup-scroll [data-pane]:not([hidden]), .setup-scroll [data-fields]:not([hidden]) { animation: setup-in .24s var(--ease); }\n@keyframes setup-in { from { opacity: 0; transform: translateY(7px); } }\n.setup-scroll :where([data-pane],fieldset,[data-report],[data-deploy],[data-connection],#l3-body,#assistant-body,.setup-fields,.setup-inventory,.setup-links,[data-fields]) {\n  display: grid;\n  grid-template-columns: minmax(0,1fr);\n  min-width: 0;\n  gap: 15px;\n  align-content: start;\n}\n.setup-scroll .setup-tabs { display: flex; background: var(--canvas); padding: 4px; border-radius: 10px; gap: 3px; }\n.setup-tabs button { flex: 1; padding: 7px 3px; color: var(--muted); font-weight: 550; border-radius: 7px; line-height: 1.4; }\n.setup-tabs button:is(:hover,[aria-pressed=true]) { color: var(--blue); background: var(--accent-soft); }\n.setup-scroll .setup-login { grid-template-columns: minmax(0,1fr) minmax(88px,28%); }\n.setup-login .span-full { grid-column: 1 / -1; }\n.setup-fields label { display: grid; align-content: end; gap: 6px; font-size: 13px; font-weight: 550; min-width: 0; }\n.setup-fields label small { font-size: 12px; color: var(--muted); font-weight: 400; }\n.setup-fields b { color: var(--red); }\n.setup-fields :is(input,select) { background: var(--canvas); height: 41px; border-radius: 9px; text-overflow: ellipsis; }\n.setup-fields input:not([type=password]) { font-family: var(--mono); }\n.setup-scroll .field-hint { font-size: 12px; margin-top: -5px; }\n.setup-scroll summary { cursor: pointer; color: var(--soft); }\n.setup-scroll details p { margin-top: 6px; }\n.setup-submit, .setup-scroll [data-delete-row] { padding-top: 14px; border-top: 1px solid var(--line); }\n.setup-submit .muted { font-size: 12px; }\n.setup-submit > .secondary { margin-left: auto; }\n.setup-scroll form { gap: 11px; }\n.setup-submit .primary, .setup-scroll .setup-actions button { flex: auto; }\n.setup-submit [data-draft] { width: 100%; justify-content: space-between; color: var(--gold); }\n.setup-submit .text-button { font-size: 12px; padding: 2px 0; }\n.setup-scroll [data-go=openKB] { margin-right: auto; }\n.setup-view :is([role=status],[data-message],#agent-info) { padding: 10px 13px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }\n.setup-scroll [role=status] { margin-bottom: 13px; }\n.setup-view [data-error=true] { color: var(--red); background: color-mix(in srgb,var(--red) 9%,var(--card)); }\n.setup-scroll :is([data-hint],[data-ai-status],[data-python-meta],[data-workspace]) { overflow-wrap: anywhere; }\n.setup-view [data-owner-note], .setup-view [data-legacy-default], .l3-wizard [data-reason] { color: var(--gold); }\n.setup-view #agent-picker { grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 6px; }\n.setup-view #agent-picker button { padding-inline: 8px; min-height: 41px; }\n.setup-scroll :is([data-report-hint],[data-upgrade-result],[data-results],[data-availability]):empty { display: none; }\n.setup-scroll :is(.setup-links,.setup-inventory section) { border: 1px solid var(--line); padding: 13px; background: var(--canvas); border-radius: 12px; }\n.setup-links strong { color: var(--accent); }\n.setup-links code { white-space: break-spaces; font-family: var(--mono); unicode-bidi: isolate; }\n.setup-links li + li { border-top: 1px solid var(--line); }\n.setup-links[data-source-issue] { border-left: 3px solid var(--gold); }\n.setup-links[data-source-issue] strong { color: var(--gold); }\n.setup-check { display: grid; grid-template-columns: 83px minmax(0,1fr); gap: 4px; padding-block: 12px; border-bottom: 1px solid var(--line); }\n.setup-check .muted { grid-column: 1 / -1; }\n.setup-check [data-ok=true] { color: var(--green); }\n.setup-check [data-ok=false] { color: var(--gold); }\n.setup-inventory h3 { margin-bottom: 5px; }\n.setup-inventory section > div:empty::before { content: '\u672A\u68C0\u6D4B\u5230'; color: var(--muted); }\n:host([lang=en]) .setup-inventory section > div:empty::before { content: 'Not detected'; }\n.setup-item { padding: 6px 0; }\n.setup-item + .setup-item { border-top: 1px solid var(--line); }\n.setup-item .text-button { padding-inline: 0; }\n.l3-wizard [data-cards] { display: grid; gap: 8px; margin-top: 9px; }\n.l3-wizard [data-cards] label {\n  display: flex;\n  gap: 10px;\n  padding: 11px;\n  align-items: center;\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  cursor: pointer;\n}\n.l3-wizard [data-cards] label:has(:checked) { border-color: var(--blue); background: var(--accent-soft); }\n.l3-wizard [data-cards] label:has(:disabled) { cursor: not-allowed; opacity: .58; }\n.l3-wizard input[type=checkbox] { flex: none; accent-color: var(--blue); }\n.l3-wizard .setup-row button { flex: auto; }\n.setup-scroll button { white-space: normal; }\n\n@container scene (min-aspect-ratio:19/10) {\n  .setup-view .label { top: calc(50% + min(89cqh,640px) * .30); }\n  .setup-view .node { top: 47%; }\n}\n@container paa (max-width:1100px) {\n  .setup-view.sheet-open .setup-desk { margin-right: 0; }\n  .sheet-open .setup-veil { display: block; position: absolute; inset: 0; background: #02091980; backdrop-filter: blur(3px); }\n}\n@container desk (max-width:1000px) {\n  .setup-view .node { min-width: 169px; padding: 14px; }\n  .setup-view .node.left { left: 0; }\n  .setup-view .node.right { right: 0; }\n  .setup-view .node strong { font-size: 14px; }\n  .setup-view .node-head .icon { width: 37px; height: 37px; padding: 7px; }\n  .setup-guide li button { font-size: 14px; padding: 14px 10px; gap: 4px 9px; grid-template-columns: auto minmax(0,1fr); }\n  .setup-guide li button::after { display: none; }\n  .setup-guide i { width: 32px; height: 32px; }\n  .setup-guide i .icon { width: 17px; height: 17px; }\n  .setup-layout > .setup-head button { font-size: 12px; padding: 6px 10px; }\n}\n@container desk (max-width:760px) {\n  .setup-view .node { min-width: 148px; padding: 11px; }\n  .setup-view .node-head { font-size: 11px; gap: 6px; margin-bottom: 8px; }\n  .setup-view .node-head .icon { width: 30px; height: 30px; padding: 5px; }\n  .setup-view .node strong { font-size: 13px; }\n  .setup-view :is(.node,.label) small { font-size: 11px; }\n  .setup-view .label strong { font-size: 14px; }\n  .setup-guide ol { padding: 5px; }\n  .setup-guide li button { font-size: 13px; padding: 12px 6px; }\n  .setup-guide small { font-size: 11px; }\n  .setup-identity h1 { max-width: 35cqw; }\n  .setup-head .setup-actions { gap: 6px; }\n}\n@container desk (max-width:625px) {\n  .setup-layout { padding: 16px; min-height: 680px; }\n  .setup-layout > .setup-head { display: block; }\n  .setup-identity h1 { max-width: 65cqw; }\n  .setup-layout .setup-actions { margin-top: 10px; }\n  .setup-actions button:not([data-manage]) { flex: 1; }\n  .setup-stage { flex-basis: 334px; }\n  .setup-view .assembly { height: 100%; }\n  .setup-view .label { top: calc((100% - 114px)/2 + min(84cqw,75cqh) * .27); padding: 0; max-width: 95%; }\n  .setup-view .node { top: auto; bottom: 6px; translate: 0; width: 48.5%; min-width: 0; height: 104px; border-radius: 13px; }\n  .setup-view .node strong { line-height: 1.25; }\n  .setup-view .node-head { margin-bottom: 3px; }\n  .setup-guide .setup-head { margin: 8px 0; }\n  .setup-guide ol { grid-template-columns: 1fr 1fr; gap: 4px; border-radius: 14px; }\n  .setup-guide li + li button::before { display: none; }\n  .setup-guide li button { padding: 9px 6px; }\n}\n@container paa (max-width:490px) {\n  .setup-view { --drawer: 100%; }\n  .setup-sheet > .setup-head, .setup-scroll { padding: 14px 16px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  .setup-view *, .setup-view ::before, .setup-view ::after { animation: none !important; transition: none !important; }\n}\n";
+
+// src/setup-rack.css
+var setup_rack_default = '.setup-view .circuit {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  overflow: visible;\n  color: var(--studio-blue);\n  pointer-events: none;\n}\n.setup-view .signals > g { transition: opacity .35s; }\n.setup-view .signals > g:last-child { color: var(--studio-purple); }\n.setup-view .assembly:has(.node.left:hover, .node.left.active) .signals > g:last-child,\n.setup-view .assembly:has(.node.right:hover, .node.right.active) .signals > g:first-child { opacity: .2; }\n.setup-view .circuit .beam {\n  stroke-dasharray: 3 8;\n  animation: rack-flow 11s linear infinite;\n}\n.setup-view .circuit .spark { filter: drop-shadow(0 0 5px currentColor); }\n.setup-view .assembly:has(.node:hover) .beam,\n.setup-view .assembly.running .beam { animation-duration: 2s; }\n\n.setup-view .rack {\n  --rack-ease: cubic-bezier(.22, .75, .18, 1);\n  display: block;\n  position: absolute;\n  top: 0;\n  left: 50%;\n  width: min(52cqw, 89cqh, 640px);\n  height: auto;\n  translate: -50% 0;\n  padding: 0;\n  border: 0;\n  background: transparent;\n  cursor: pointer;\n}\n.setup-view .rack > svg {\n  display: block;\n  width: 100%;\n  height: auto;\n  overflow: visible;\n  transform: perspective(1000px) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));\n  transition: transform .38s var(--rack-ease);\n}\n:host(:not([data-theme="dark"])) .setup-view .rack .machine {\n  filter: drop-shadow(0 14px 17px #36538443);\n}\n.setup-view .rack .unit { transition: transform .6s var(--rack-ease); }\n.setup-view .rack:is(:hover, .active) .top { transform: translateY(-17px); }\n.setup-view .rack:is(:hover, .active) .low { transform: translateY(12px); }\n.setup-view .rack:hover .lid { filter: brightness(1.15); }\n.setup-view .rack:hover .lightline { filter: brightness(1.4); }\n.setup-view .rack .pulse { animation: rack-blink 2.6s infinite alternate; }\n.setup-view .rack .disc {\n  transform-origin: 300px 350px;\n  animation: rack-orbit 55s infinite linear;\n}\n.setup-view .rack .scan { display: none; }\n.setup-view .assembly.running .rack .scan {\n  display: block;\n  animation: rack-scan 1.65s ease-in-out infinite alternate;\n}\n.setup-view .assembly.running .rack .top { transform: translateY(-14px); }\n.setup-view .assembly.running .rack .disc { animation-duration: 9s; }\n.setup-view .assembly.running .rack .lightline { filter: drop-shadow(0 0 6px #5eeaff); }\n.setup-view .assembly.hold .rack :is(.pulse, .disc),\n.setup-view .assembly.hold .circuit .beam { animation: none; opacity: .25; }\n.setup-view .assembly.hold .rack .unit { filter: saturate(.35); }\n.setup-view .assembly.hold .rack .live,\n.setup-view .assembly.hold .circuit .spark { display: none; }\n\n@keyframes rack-blink {\n  0%, 35% { opacity: .36; }\n  80%, 100% { opacity: 1; }\n}\n@keyframes rack-flow { to { stroke-dashoffset: -110; } }\n@keyframes rack-orbit { to { rotate: 360deg; } }\n@keyframes rack-scan {\n  from { transform: translateY(-126px); }\n  to { transform: translateY(82px); }\n}\n\n@container scene (min-aspect-ratio: 19/10) {\n  .setup-view .rack { top: calc((100% - min(89cqh, 640px) * .9) / 2); }\n}\n@container desk (max-width: 625px) {\n  .setup-view .circuit { display: none; }\n  .setup-view .rack {\n    width: min(84cqw, 75cqh);\n    top: calc((100% - 114px - min(84cqw, 75cqh) * .92) / 2);\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .setup-view .rack > svg { transform: none; }\n  .setup-view .rack *, .setup-view .circuit * {\n    animation: none !important;\n    transition: none !important;\n  }\n  .setup-view .circuit .spark { display: none; }\n}\n';
 
 // src/knowledge-view.css
-var knowledge_view_default = ".kb-view {\n  container: knowledge / inline-size;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  gap: var(--gap);\n}\n.kb-view .page-head > div { flex: 1 1 420px; }\n.kb-view .notice { margin: 0; }\n#kb-retry { justify-self: start; }\n.kb-heading, .kb-pager, .kb-pager > div {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n}\n.kb-heading .muted { font-size: 12px; }\n.kb-toolbar, .kb-filter {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 20px;\n}\n.kb-toolbar { padding-block: 16px; border-bottom: 1px solid var(--line); }\n.kb-filter { grid-template-columns: minmax(200px, 32%) minmax(0, 1fr); gap: 10px; }\n.kb-filter label { min-width: 0; }\n.kb-search { position: relative; }\n.kb-search .icon {\n  position: absolute;\n  inset: 50% auto auto 11px;\n  transform: translateY(-50%);\n  color: var(--muted);\n  pointer-events: none;\n}\n#kb-query { padding-inline-start: 34px; }\n.kb-pager { gap: 12px; }\n.kb-pager button { padding-inline: 11px; }\n#kb-items li {\n  display: grid;\n  grid-template-columns: clamp(168px, 22%, 230px) minmax(0, 1fr);\n  gap: var(--space);\n  padding-block: 17px;\n  overflow-wrap: anywhere;\n}\n#kb-items li + li { border-top: 1px solid var(--line); }\n#kb-items li:last-child { padding-bottom: 0; }\n.kb-meta { display: grid; align-content: start; gap: 5px; }\n.kb-category { color: var(--accent); font-size: 13px; font-weight: 600; line-height: 22px; }\n.kb-meta code { color: var(--muted); font: 12px/1.55 var(--mono); user-select: all; }\n#kb-items strong { display: block; font-size: 15px; line-height: 22px; }\n#kb-items p {\n  color: color-mix(in srgb, var(--text) 42%, var(--muted));\n  font-size: 13.5px;\n  line-height: 1.65;\n  margin-top: 5px;\n}\n#kb-empty { text-align: center; padding: 32px 0 16px; }\n@container knowledge (max-width: 840px) {\n  .kb-toolbar { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 14px 12px; }\n}\n@container knowledge (max-width: 640px) {\n  #kb-items li { grid-template-columns: minmax(0, 1fr); gap: 5px; padding-top: 14px; }\n  .kb-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; }\n}\n@container knowledge (max-width: 490px) {\n  .kb-filter { grid-template-columns: minmax(0, 1fr); }\n  .kb-pager { gap: 6px; }\n  #kb-range { font-size: 12px; }\n  .kb-pager button { padding-inline: 9px; }\n}\n";
+var knowledge_view_default = ".kb-view { display: flex; flex-direction: column; gap: var(--gap); flex: 1 0 auto; }\n.kb-view .page-head > div { flex: 1 1 380px; }\n.kb-view .notice { margin: 0; }\n#kb-retry { align-self: start; }\n.kb-map {\n  position: relative;\n  width: min(72%, 58dvh, 560px);\n  aspect-ratio: 1;\n  container-type: inline-size;\n  background: repeating-radial-gradient(circle, transparent 0 12.9%, var(--grid-line) 13%, transparent 13.4% 14%);\n  border-radius: 50%;\n}\n.kb-caption { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 12px; }\n#kb-motion { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 6px; font-size: 12px; }\n#kb-motion::before { content: ''; width: 9px; height: 10px; border-inline: 3px solid; box-sizing: border-box; }\n.kb-map.paused + .kb-caption #kb-motion::before { border: 5px solid transparent; border-right: 0; border-left: 8px solid currentColor; }\n.kb-map::before, .kb-map::after {\n  content: '';\n  position: absolute;\n  inset: 10%;\n  pointer-events: none;\n  border-radius: 50%;\n  color: var(--blue);\n  background: conic-gradient(transparent 70%, currentColor 99%, transparent);\n  mask: radial-gradient(closest-side, transparent calc(100% - 2px), #000 calc(100% - 1px), transparent);\n  animation: kb-revolve 12s linear infinite;\n}\n.kb-map::after {\n  inset: 23%;\n  color: var(--green);\n  scale: -1 1;\n  animation-duration: 8s;\n  animation-delay: -4s;\n}\n.kb-core, .kb-cluster {\n  position: absolute;\n  translate: -50% -50%;\n  border-radius: 50%;\n  aspect-ratio: 1;\n}\n.kb-core {\n  inset: 50% auto auto 50%;\n  width: 33%;\n  display: grid;\n  align-content: center;\n  gap: 4px;\n  background: var(--glow);\n  border: 1px solid var(--blue);\n  box-shadow: 0 0 40px var(--glow), inset 0 0 16px var(--glow);\n  font-size: clamp(11px, 3cqi, 14px);\n  color: var(--soft);\n}\n.kb-core::after {\n  content: '';\n  position: absolute;\n  inset: -6%;\n  border-radius: 50%;\n  border: 2px solid transparent;\n  border-left-color: var(--blue);\n  border-right-color: var(--blue);\n  animation: kb-revolve 16s linear infinite;\n}\n@keyframes kb-revolve { to { transform: rotate(1turn); } }\n#kb-total { color: var(--text); font: 600 clamp(18px, 8cqi, 44px)/1.1 var(--mono); }\n.kb-cluster { width: 15%; color: var(--blue); transition: opacity .25s, scale .25s; }\n.kb-cluster:nth-child(4n+2) { color: var(--green); }\n.kb-cluster:nth-child(4n+3) { color: var(--violet); }\n.kb-cluster:nth-child(4n) { color: var(--gold); }\n.kb-cluster svg {\n  display: block;\n  pointer-events: none;\n  fill: currentColor;\n  filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 32%, transparent));\n  animation: kb-drift 5s ease-in-out -2.5s infinite alternate, kb-spin 29s linear infinite;\n}\n.kb-cluster:nth-child(even) svg { animation-direction: alternate, reverse; }\n.kb-cluster:nth-child(3n) svg { animation-duration: 5s, 21s; }\n@keyframes kb-drift {\n  from { translate: calc(-1 * var(--kb-dx)) calc(-1 * var(--kb-dy)); opacity: .78; }\n  to { translate: var(--kb-dx) var(--kb-dy); opacity: 1; }\n}\n@keyframes kb-spin { to { rotate: 1turn; } }\n.kb-map:is(.paused, :hover, :focus-within) { --kb-motion: paused; }\n.kb-map .kb-cluster svg, .kb-map .kb-core::after,\n.kb-map::before, .kb-map::after { animation-play-state: var(--kb-motion, running); }\n@media (prefers-reduced-motion: reduce) {\n  #kb-motion, .kb-map::before, .kb-map::after { display: none; }\n}\n.kb-cluster.dim { opacity: .32; }\n.kb-cluster .dim { opacity: .18; }\n.kb-cluster:is([aria-pressed=true],:hover,:focus-visible) { opacity: 1; scale: 1.07; box-shadow: 0 0 0 1px currentColor, inset 0 0 12px var(--glow); }\n.kb-cluster span {\n  position: absolute;\n  top: 50%;\n  translate: 0 -50%;\n  color: var(--soft);\n  max-width: 25cqi;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  overflow: hidden;\n  font-size: clamp(10px, 2.7cqi, 13px);\n}\n.kb-cluster .east { left: 102%; }\n.kb-cluster .west { right: 102%; }\n#kb-detail .studio-pane { height: clamp(460px, 100dvh - 218px, 840px); }\n.kb-pager, .kb-pager > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }\n.kb-pager button { padding-inline: 9px; min-height: 30px; font-size: 12px; }\n#kb-range { font-size: 12px; }\n.kb-filter { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 6px; }\n.kb-filter label { min-width: 0; }\n.kb-search { position: relative; grid-column: 1 / -1; }\n.kb-search .icon { position: absolute; inset: 50% auto auto 11px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }\n#kb-query { padding-inline-start: 34px; }\n#kb-items { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }\n#kb-items li { border-top: 1px solid var(--line); }\n#kb-items button { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); gap: 5px; text-align: start; padding: 12px 8px; }\n#kb-items button:hover { background: var(--frost); color: var(--accent); }\n#kb-items button:focus-visible { outline-offset: -2px; }\n.kb-category { color: var(--accent); font: 12px/1.6 var(--mono); }\n#kb-items p { color: var(--soft); font-size: 13px; line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n#kb-empty { text-align: center; padding-block: 12px; }\n@container paa (max-width: 800px) {\n  .kb-map { width: min(80%, 420px); }\n  .kb-cluster span { display: none; }\n  #kb-detail .studio-pane { height: 510px; }\n}\n";
 
 // src/canvas.css
-var canvas_default = `.workbench:not(.canvas-active) { display: contents; }
-.canvas-active {
+var canvas_default = `.workbench {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -591,7 +234,7 @@ var canvas_default = `.workbench:not(.canvas-active) { display: contents; }
   background: var(--canvas);
   color: var(--text);
 }
-:host([data-theme="dark"]) .canvas-active {
+:host([data-theme="dark"]) .workbench {
   --card: #0d172b;
   --canvas: #070b19;
   --line: #293751;
@@ -614,11 +257,11 @@ var canvas_default = `.workbench:not(.canvas-active) { display: contents; }
   --shadow: inset 0 1px #bedfff08, 0 6px 17px #0207144d;
   --sheet: linear-gradient(160deg, #13213a, #0a1223 43%);
 }
-.canvas-active > :is(.topbar, #navigation, #notice) { flex: none; }
-.canvas-active .topbar { padding-block: 10px 4px; }
-.canvas-active #navigation button { min-height: 42px; }
-.canvas-active > #notice { margin: 0; padding: 7px var(--gutter); border-radius: 0; }
-.canvas-active > :is(#tune,#experiments) { display: flex; flex: 1; min-width: 0; min-height: 0; padding: 0; }
+.workbench > :is(.topbar, #navigation, #notice) { flex: none; }
+.workbench .topbar { padding-block: 10px 4px; }
+.workbench #navigation button { min-height: 42px; }
+.workbench > #notice { margin: 0; padding: 7px var(--gutter); border-radius: 0; }
+.workbench > :is(#setup,#tune,#experiments) { display: flex; flex: 1; min-width: 0; min-height: 0; padding: 0; }
 .paa-studio {
   --tint-0: var(--blue);
   --tint-1: var(--violet);
@@ -697,7 +340,7 @@ var canvas_default = `.workbench:not(.canvas-active) { display: contents; }
 .paa-studio button svg { flex-shrink: 0; }
 .paa-studio .glass { background: var(--glass); border: 1px solid var(--control); border-radius: 16px; box-shadow: var(--shadow); }
 .studio-surface { flex: 1; min-height: clamp(290px, 30cqi, 440px); position: relative; overflow: hidden; touch-action: none; user-select: none; cursor: grab; }
-.studio-scene { position: absolute; width: 1340px; height: 540px; transform-origin: 0 0; }
+.studio-surface .studio-scene { position: absolute; width: 1340px; height: 540px; transform-origin: 0 0; }
 .studio-surface.hand .studio-scene { pointer-events: none; }
 .studio-surface.moving { cursor: grabbing; }
 .studio-dock { margin-inline: auto; width: min(94%, 1190px); }
@@ -742,13 +385,13 @@ var canvas_default = `.workbench:not(.canvas-active) { display: contents; }
   .studio-veil:has(+ .studio-sheet:not([hidden])) { display: block; position: absolute; inset: 0; z-index: 1; background: #04122a55; }
 }
 @container paa (max-width: 740px) {
-  .canvas-active #navigation button { min-height: 34px; }
+  .workbench #navigation button { min-height: 34px; }
   .studio-main { display: block; }
   .studio-bar { padding: 14px 15px; }
   .studio-heading p { white-space: normal; }
   .studio-ops { width: 100%; }
   .studio-surface { min-height: 0; overflow: visible; touch-action: auto; cursor: auto; }
-  .studio-scene { position: relative; width: 100%; height: auto; transform: none !important; }
+  .studio-surface .studio-scene { position: relative; width: 100%; height: auto; transform: none !important; }
   .studio-dock { margin: 14px auto 22px; width: calc(100% - 28px); }
   .studio-footer { display: none; }
 }
@@ -762,6 +405,9 @@ var canvas_default = `.workbench:not(.canvas-active) { display: contents; }
   .paa-studio *, .paa-studio ::after, .paa-studio ::before { animation: none !important; transition: none !important; }
 }
 `;
+
+// src/studio.css
+var studio_default = ".studio-page {\n  flex: 1;\n  min-width: 0;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  overflow: auto;\n  scrollbar-width: thin;\n  background: radial-gradient(var(--grid-line) .8px, transparent 1px) 0 0 / 22px 22px,\n    radial-gradient(ellipse 64% 76% at 32% 48%, var(--sky), transparent), var(--canvas);\n  padding-bottom: var(--space);\n}\n.studio-page > * { flex-shrink: 0; min-width: 0; }\n.studio-page .page-head h1 { font-size: clamp(20px, 2cqi, 26px); }\n.studio-page .page-head :is(.secondary,.primary) { min-height: 38px; border-radius: 10px; }\n.studio-page .secondary { background: var(--glass); }\n.studio-page .secondary:hover:enabled { border-color: var(--accent); color: var(--accent); }\n.studio-page button.primary {\n  background: linear-gradient(115deg, #2264e9, #5552e1);\n  box-shadow: 0 3px 14px var(--glow), inset 0 1px #d1efff33;\n}\n.studio-page button.primary:hover:enabled { filter: brightness(1.1); }\n.studio-split {\n  flex: 1 0 auto;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) clamp(360px, 34cqi, 480px);\n  align-items: center;\n  gap: clamp(16px, 2.6cqi, 42px);\n}\n.studio-split .studio-scene {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 16px;\n  min-width: 0;\n  text-align: center;\n  animation: studio-arrive .34s ease-out;\n}\n.studio-split .studio-scene > * { max-width: 100%; }\n.studio-art { display: block; width: 100%; height: auto; max-height: 58dvh; }\n.studio-pane {\n  display: flex;\n  flex-direction: column;\n  gap: 16px;\n  min-width: 0;\n  max-height: max(460px, 100dvh - 218px);\n  overflow: auto;\n  scrollbar-width: thin;\n  padding: clamp(17px, 2cqi, 30px);\n  border-radius: 19px;\n  border: 1px solid var(--line);\n  background: var(--glass);\n  box-shadow: var(--shadow), 0 20px 58px #071a4009;\n  animation: studio-arrive .26s ease-out;\n}\n.studio-pane > * { min-width: 0; flex-shrink: 0; }\n.studio-page .studio-detail {\n  margin: 0 0 0 auto;\n  height: 100dvh;\n  width: min(454px, 100%);\n  max-height: 100dvh;\n  max-width: 100%;\n  padding: 24px;\n  border-radius: 18px 0 0 18px;\n  background: var(--sheet);\n}\n.studio-detail[open] { animation: studio-slide .26s ease-out; }\n.studio-detail > .studio-detail-head { display: flex; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 22px; }\n.studio-detail h3 { font-size: 18px; margin-block: 10px; }\n.studio-detail code { display: block; margin-top: 16px; color: var(--muted); font: 12px/1.6 var(--mono); user-select: all; }\n@keyframes studio-arrive { from { opacity: .2; transform: translateY(8px); } }\n@keyframes studio-slide { from { opacity: .2; transform: translateX(36px); } }\n@container paa (max-width: 800px) {\n  .studio-split { grid-template-columns: minmax(0, 1fr); align-content: start; }\n  .studio-pane { max-height: none; }\n  .studio-art { max-width: 540px; }\n  .studio-split .studio-scene { gap: 10px; }\n  .studio-page .page-head :is(.primary,.secondary) { min-height: 34px; padding: 6px 10px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  .studio-page *, .studio-page ::before, .studio-page ::after { animation: none !important; transition: none !important; }\n}\n";
 
 // src/experiment-canvas.css
 var experiment_canvas_default = `#experiments .studio-ops :is(#refresh, #new-run, #delete-run) { width: auto; min-height: 36px; padding: 8px 14px; border-radius: 9px; }
@@ -1055,7 +701,7 @@ var experiment_canvas_default = `#experiments .studio-ops :is(#refresh, #new-run
 var tune_view_default = ".tune-bench, .tune-fan { position: absolute; inset: 0; }\n.tune-fan { width: 100%; pointer-events: none; }\n.tune-device { position: absolute; left: -10px; top: 57px; width: 376px; border-radius: 24px; }\n.tune-chip { display: block; width: 100%; height: 376px; pointer-events: none; transition: filter .2s, transform .25s; }\n.tune-device:hover .tune-chip { filter: brightness(1.1); transform: translateY(-3px); }\n.tune-caption { display: grid; gap: 5px; position: relative; margin-top: -27px; padding-inline: 12px; text-align: center; }\n.tune-caption strong, .tune-caption small, .tune-setting strong, .tune-lane-name b, .tune-outcome span {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.tune-caption strong { font-size: 20px; color: var(--text); }\n.tune-caption small { font-size: 16px; color: var(--soft); }\n.tune-lanes { position: absolute; left: 449px; top: 17px; width: 883px; }\n.tune-lane { position: relative; width: 100%; height: 112px; display: block; text-align: left; border-radius: 13px; }\n.tune-lane::before { content: ''; position: absolute; inset: 2px 0 2px -17px; border-radius: 12px; border: 1px solid transparent; transition: .18s; }\n.tune-lane:is(:hover, .testing)::before {\n  border-color: color-mix(in srgb, var(--tint) 42%, transparent);\n  background: linear-gradient(110deg, color-mix(in srgb, var(--tint) 10%, transparent), transparent);\n}\n.tune-lane-name { position: absolute; left: 0; top: 13px; max-width: 646px; display: flex; gap: 13px; align-items: center; white-space: nowrap; }\n.tune-lane-name small, .tune-lane-name em {\n  font-size: 13px;\n  border: 1px solid color-mix(in srgb, var(--tint) 31%, transparent);\n  background: color-mix(in srgb, var(--tint) 9%, var(--card));\n  border-radius: 6px;\n  padding: 3px 9px;\n  color: var(--tint);\n  font-style: normal;\n  line-height: 1.4;\n}\n.tune-lane-name b { font-size: 18px; font-weight: 580; }\n.tune-lane-name em, .tune-result { border: 0; color: var(--green); background: color-mix(in srgb, var(--green) 10%, var(--card)); }\n.tune-track { position: absolute; left: 0; top: 47px; width: 646px; height: 50px; }\n.tune-track svg { width: 100%; height: 100%; overflow: visible; }\n.tune-track i { position: absolute; top: -36px; height: 112px; border-left: 1px dashed color-mix(in srgb, var(--soft) 60%, transparent); pointer-events: none; }\n.tune-lane:first-child .tune-track i { top: -10px; height: 86px; }\n.tune-lane:nth-child(4) .tune-track i { height: 91px; }\n.tune-track::after {\n  content: '';\n  position: absolute;\n  inset: -34px 0 -28px;\n  background: linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 25% 100%;\n  z-index: -1;\n  mask-image: linear-gradient(90deg, transparent 45%, black 49%);\n}\n.tune-lane:is(.winner, .testing) .channel { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--tint) 34%, transparent)); }\n.tune-lane-rate {\n  position: absolute;\n  right: 0;\n  top: 24px;\n  display: grid;\n  align-items: baseline;\n  justify-content: end;\n  grid-template-columns: auto auto 18px;\n  gap: 3px 9px;\n  text-align: right;\n}\n.tune-lane-rate strong { color: var(--tint); font-size: 27px; letter-spacing: -.02em; }\n.tune-lane-rate small { font: 14px var(--mono); color: var(--muted); }\n.tune-lane-rate em { grid-column: 1 / 3; font-size: 15px; color: var(--muted); font-style: normal; }\n.tune-lane-rate svg { grid-column: 3; grid-row: 1 / 3; color: var(--muted); align-self: center; }\n.tune-lane-rate b { grid-column: 1 / 3; grid-row: 1 / 3; font-size: 17px; color: var(--muted); padding-top: 17px; }\n.testing .tune-lane-rate b { color: var(--tint); }\n.tune-ruler {\n  position: relative;\n  margin-top: -3px;\n  width: 646px;\n  background: repeating-linear-gradient(to right, var(--control) 0 1px, transparent 1px 2.5%) 0 0 / 100% 5px no-repeat;\n  height: 5px;\n}\n.tune-ruler span { position: absolute; top: 10px; transform: translateX(-50%); white-space: nowrap; color: var(--muted); font: 13px var(--mono); }\n.tune-ruler span:nth-child(2) { left: 25%; }\n.tune-ruler span:nth-child(3) { left: 50%; }\n.tune-ruler span:nth-child(4) { left: 75%; }\n.tune-ruler span:nth-child(5) { left: 100%; }\n.tune-outcome {\n  position: absolute;\n  bottom: 4px;\n  left: 449px;\n  right: 17px;\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  font-size: 16px;\n  color: var(--soft);\n  min-height: 36px;\n}\n.tune-outcome > svg { color: var(--blue); flex: none; }\n.tune-outcome code { font: 16px var(--mono); color: var(--text); }\n.tune-outcome .link { margin-left: auto; flex: none; font-size: 16px; }\n.tune-outcome progress { width: 240px; height: 7px; accent-color: var(--green); }\n.tune-bench .bit { stroke-dasharray: 3 176; animation: tune-bit 5s linear infinite; }\n.tune-bench .bit.rapid { animation-duration: 1.1s; stroke-dasharray: 7 172; }\n.tune-bench .probe { animation: tune-probe 2.2s linear infinite; }\n@keyframes tune-bit { to { stroke-dashoffset: -179; } }\n@keyframes tune-probe { to { transform: translateX(646px); } }\n\n.tune-settings {\n  --model: #007799;\n  --data: #af397a;\n  display: grid;\n  grid-template-columns: 125px repeat(4, minmax(0, 1fr));\n  padding: 8px;\n}\n:host([data-theme=dark]) .tune-settings { --model: #53ebff; --data: #ff87cf; }\n.tune-tabs { display: grid; gap: 3px; justify-content: center; align-content: center; color: var(--soft); }\n.tune-tab { font-size: 12px; font-weight: 550; padding: 4px 15px; border: 1px solid transparent; border-radius: 7px; color: var(--muted); }\n.tune-tab:hover { color: var(--text); }\n.tune-tab[aria-pressed=true] { color: var(--blue); background: var(--accent-soft); border-color: var(--control); }\n.tune-setting { position: relative; display: flex; gap: 11px; align-items: center; padding: 9px 17px; text-align: left; min-width: 0; border-radius: 11px; }\n.tune-setting[data-setting=model] { --hue: var(--model); }\n.tune-setting[data-setting=gpu] { --hue: var(--blue); }\n.tune-setting[data-setting=datasetId] { --hue: var(--data); }\n.tune-setting[data-setting=level] { --hue: var(--gold); }\n.tune-setting::before { content: ''; position: absolute; background: var(--line); width: 1px; top: 12px; bottom: 12px; left: 0; }\n.tune-setting:hover { background: color-mix(in srgb, var(--hue) 9%, transparent); }\n.tune-setting small { color: var(--hue); font-size: 13px; }\n.tune-setting > span { display: grid; min-width: 0; gap: 4px; }\n.tune-setting strong { font-size: 15px; }\n.tune-setting svg:last-child { color: var(--muted); margin-left: auto; }\n.tune-setting .etched { width: 44px; height: 44px; color: var(--hue); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--hue) 30%, transparent)); }\n\n.tune-pane, .tune-box, #tune [data-history], .tune-pane label, .tune-data {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  min-width: 0;\n  gap: 14px;\n}\n.tune-box { gap: 9px; padding: 15px; background: var(--frost); border: 1px solid var(--line); border-radius: 12px; }\n.tune-pane label { gap: 6px; font-size: 13px; color: var(--soft); font-weight: 550; }\n.tune-data { grid-template-columns: minmax(0, 1fr) max-content; gap: 6px; align-items: center; }\n.tune-data select { grid-column: 1 / -1; }\n.tune-pane code, #tune [data-source] { font: 12px/1.6 var(--mono); color: var(--soft); white-space: normal; }\n.tune-pane summary { cursor: pointer; font-weight: 550; font-size: 13px; }\n.tune-line { display: flex; gap: 7px; align-items: center; justify-content: space-between; flex-wrap: wrap; }\n.tune-line .btn { min-height: 32px; padding: 5px 10px; font-size: 12px; }\n.tune-plan dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }\n.tune-plan dt, #tune-workload { font-size: 12px; color: var(--muted); }\n.tune-plan dd { margin-top: 3px; font-size: 15px; font-weight: 620; }\n#tune-workload { padding-top: 10px; border-top: 1px solid var(--line); line-height: 1.7; }\n#tune [data-summary], .tune-status { color: var(--accent); font-size: 13px; font-weight: 550; }\n#tune [data-summary]::before, .tune-status::before {\n  content: ''; display: inline-block; width: 7px; height: 7px; margin-inline-end: 7px;\n  background: currentColor; border-radius: 50%; vertical-align: 2px;\n}\n#tune [data-state=ready], .tune-status[data-status=succeeded], #tune .tune-ok, .tune-score { color: var(--green); }\n#tune [data-state=blocked] { color: var(--gold); }\n.tune-status[data-status=cancelled] { color: var(--muted); }\n#tune [data-state=error], .tune-status[data-status=failed], #tune .tune-error { color: var(--red); }\n.tune-feedback { font-size: 13px; color: var(--accent); padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; background: var(--accent-soft); }\n.tune-feedback[data-error=true] { color: var(--red); background: color-mix(in srgb, var(--red) 8%, var(--card)); }\n#tune .tune-upgrade { color: var(--gold); background: color-mix(in srgb, var(--gold) 9%, var(--card)); }\n#tune .paa-studio:has(.studio-sheet:not([hidden])) :is([data-message], [data-upgrade]) { display: none; }\n#tune .paa-studio:has(.studio-sheet:not([hidden]) [data-form]:not([hidden])) .studio-ops .primary { display: none; }\n.tune-score { font-size: 24px; }\n.tune-job { font-size: 13px; }\n.tune-model { font-family: var(--mono); font-weight: 550; }\n.tune-result { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 9px 11px; border-radius: 8px; font-weight: 600; }\n.tune-result strong { font-size: 19px; line-height: 1.25; }\n.tune-trial {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 5px 10px;\n  padding-top: 10px;\n  border-top: 1px solid var(--line);\n}\n.tune-trial code, .tune-trial progress, .tune-trial > span { grid-column: 1 / -1; }\n.tune-trial code { user-select: all; }\n.tune-trial > .tune-rate { grid-column: 2; grid-row: 1; font-weight: 600; }\n.tune-trial progress { width: 100%; height: 7px; accent-color: var(--blue); }\n.tune-best :is(strong, progress, .tune-rate) { color: var(--green); accent-color: var(--green); }\n\n@container studio (max-width: 1150px) {\n  .tune-settings { grid-template-columns: 92px repeat(4, minmax(0, 1fr)); }\n  .tune-tab { padding: 3px 10px; }\n  .tune-setting { padding: 7px 11px; gap: 8px; }\n  .tune-setting strong { font-size: 13px; }\n  .tune-setting .etched { width: 35px; height: 35px; }\n}\n@container studio (min-width: 871px) and (max-width: 1060px) {\n  :host([lang|=en]) .tune-setting svg:last-child { display: none; }\n}\n@container studio (max-width: 870px) {\n  .tune-setting svg { display: none; }\n  .tune-setting { padding: 6px 9px; }\n  .tune-setting strong, .tune-setting small { font-size: 12px; }\n}\n@container paa (max-width: 740px) {\n  .tune-bench { position: relative; padding: 0 16px; }\n  .tune-fan, .tune-ruler, .tune-track::after { display: none; }\n  .tune-device { position: relative; inset: auto; margin: 0 auto; display: flex; align-items: center; width: fit-content; max-width: 100%; }\n  .tune-chip { width: 145px; height: 134px; flex: none; }\n  .tune-caption { margin: 0; text-align: left; min-width: 0; padding: 0; }\n  .tune-caption strong { font-size: 14px; }\n  .tune-caption small { font-size: 12px; }\n  .tune-lanes { position: relative; inset: auto; width: 100%; }\n  .tune-lane { height: 73px; }\n  .tune-lane::before { left: -7px; }\n  .tune-lane-name { top: 7px; gap: 6px; max-width: calc(100% - 83px); }\n  .tune-lane-name b { font-size: 13px; }\n  .tune-lane-name small, .tune-lane-name em { font-size: 10px; padding: 1px 4px; }\n  .tune-track { top: 31px; width: calc(100% - 83px); height: 33px; }\n  .tune-lanes .tune-lane .tune-track i { top: 1px; height: 32px; }\n  .tune-lane-rate { top: 9px; grid-template-columns: 1fr; gap: 0; }\n  .tune-lane-rate svg { display: none; }\n  .tune-lane-rate strong { font-size: 15px; }\n  .tune-lane-rate small { grid-row: 2; font-size: 10px; }\n  .tune-lane-rate em { font-size: 11px; grid-row: 3; }\n  .tune-lane-rate b { font-size: 12px; }\n  .tune-outcome { position: static; font-size: 12px; flex-wrap: wrap; gap: 5px; padding: 7px 0 9px; }\n  .tune-outcome span { white-space: normal; flex: 1 1 115px; }\n  .tune-outcome code { font-size: 12px; order: 4; width: 100%; }\n  .tune-outcome .link { font-size: 12px; }\n  .tune-outcome progress { width: 25%; }\n  .tune-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 5px; }\n  .tune-tabs { grid-column: 1 / -1; display: flex; justify-content: flex-start; border-bottom: 1px solid var(--line); padding: 2px 4px 6px; margin: 0 4px 4px; }\n  .tune-tabs strong { font-size: 12px; padding: 3px 1px; }\n  .tune-setting { gap: 6px; padding: 6px; }\n  .tune-setting:nth-child(even)::before { display: none; }\n  .tune-setting > span { gap: 1px; }\n  .tune-setting strong, .tune-setting small { font-size: 11px; }\n  .tune-setting .etched { display: block; width: 25px; height: 25px; }\n}\n@container paa (max-width: 480px) {\n  :host([lang|=en]) .tune-lane { height: 86px; }\n  :host([lang|=en]) .tune-lane-name { max-width: 100%; }\n  :host([lang|=en]) .tune-lane-rate { top: 26px; }\n  :host([lang|=en]) .tune-track { top: 37px; }\n}\n@container inspector (max-width: 325px) {\n  .tune-data { grid-template-columns: minmax(0, 1fr); justify-items: start; }\n  .tune-data select { width: 100%; }\n}\n";
 
 // src/datasets-view.css
-var datasets_view_default = '#datasets { container: datasets / inline-size; }\n#datasets .page-head > div { min-width: 0; flex: 1 1 400px; }\n.datasets-body, #datasets .panel-card {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  align-items: start;\n  gap: var(--gap);\n}\n@container datasets (min-width: 960px) {\n  .datasets-body { grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr); }\n}\n#datasets .panel-card { gap: 12px; overflow-wrap: anywhere; }\n.dataset-heading, .dataset-actions, .dataset-actions > div {\n  display: flex;\n  flex-wrap: wrap;\n  justify-content: space-between;\n  align-items: center;\n  gap: 6px 12px;\n}\n.dataset-library > .dataset-heading { margin-block: -4px; }\n#datasets article { padding-block: 16px; border-top: 1px solid var(--line); }\n#datasets article:last-child { padding-bottom: 0; }\n.dataset-summary {\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr);\n  align-items: start;\n  gap: 12px;\n}\n.dataset-symbol {\n  display: grid;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  border-radius: 9px;\n  color: var(--muted);\n  background: var(--canvas);\n}\n.dataset-symbol .icon { width: 21px; height: 21px; stroke-width: 1.7; }\n[data-builtin] .dataset-symbol { background: var(--accent-soft); color: var(--accent); }\n[data-builtin] .dataset-file, :not([data-builtin]) > .dataset-summary .dataset-builtin { display: none; }\n#datasets h3 { margin: 0; font-size: 15px; unicode-bidi: isolate; }\n#datasets [data-size] { font-size: 13px; }\n#datasets [data-origin] { font-size: 12px; margin-top: 3px; }\n#datasets code {\n  display: block;\n  margin-block: 10px;\n  font: 12px/1.55 var(--mono);\n  user-select: all;\n}\n.dataset-actions > div { margin-inline-start: auto; }\n#datasets [data-state] {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  font-size: 13px;\n  color: var(--muted);\n}\n#datasets [data-state]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }\n#datasets [data-ready="true"] { color: var(--success); font-weight: 600; }\n#datasets [data-error="true"], #datasets [data-remove] { color: var(--danger); }\n#datasets .notice { margin: 0; }\n#datasets-retention { padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; }\n.dataset-picker {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  justify-items: center;\n  gap: 6px;\n  position: relative;\n  padding: 20px 12px;\n  border: 1px dashed color-mix(in srgb, var(--accent) 50%, var(--line));\n  border-radius: 9px;\n  background: color-mix(in srgb, var(--accent-soft) 42%, var(--card));\n  color: var(--accent);\n  text-align: center;\n  font-size: 13px;\n}\n.dataset-picker .icon { width: 22px; height: 22px; }\n.dataset-picker [data-file-name] { font-weight: 600; unicode-bidi: isolate; }\n.dataset-picker input {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  opacity: 0;\n  cursor: pointer;\n}\n.dataset-picker:has(input:enabled:hover) { border-color: var(--accent); background: var(--accent-soft); }\n.dataset-picker:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }\n.dataset-picker:has(input:disabled) { opacity: .65; }\n.dataset-picker input:disabled { cursor: not-allowed; }\n#upload-limits { font-size: 12px; }\n#upload-privacy { font-size: 13px; }\n#datasets details { border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px; }\n#datasets summary { cursor: pointer; font-weight: 600; color: var(--accent); }\n#datasets details p { margin-top: 10px; }\n#datasets pre {\n  white-space: pre-wrap;\n  background: var(--canvas);\n  padding: 12px;\n  margin: 6px 0 0;\n  border-radius: 8px;\n  font: 12px/1.6 var(--mono);\n}\n';
+var datasets_view_default = "#datasets .page-head > :first-child { min-width: 0; flex: 1 1 330px; }\n#datasets .studio-scene { text-align: center; }\n.dataset-caption { max-width: 100%; }\n#dataset-name { font-size: clamp(17px, 2cqi, 20px); unicode-bidi: isolate; }\n#datasets [data-origin] { margin-top: 5px; }\n#datasets [data-hint] { font-size: 12px; text-wrap: balance; }\n#datasets .studio-art { color: var(--muted); }\n#datasets .studio-art[data-tone=live] { color: var(--blue); }\n#datasets .studio-art[data-tone=ready] { color: var(--green); }\n#datasets .studio-art text { font-size: 16px; font-weight: 580; }\n#datasets .studio-art:not([data-tone=ready]) .sync-lines { stroke-dasharray: 5 6; }\n#datasets .studio-art:not([data-tone=ready]) .sync-stream { display: none; }\n#datasets .studio-art[data-waiting] .sync-lines { animation: sync-wait 1.4s ease-in-out infinite; }\n@keyframes sync-wait { 50% { opacity: 1; } }\n.sync-stream use { animation: sync-stream 2s linear infinite; }\n.sync-stream use:nth-child(2) { animation-delay: -.4s; }\n.sync-stream use:nth-child(3) { animation-delay: -.8s; }\n.sync-sheets { animation: sync-float 5s ease-in-out infinite; }\n@keyframes sync-stream { to { stroke-dashoffset: -293; } }\n@keyframes sync-float { 50% { transform: translateY(-9px); } }\n\n.dataset-heading, .dataset-actions {\n  display: flex;\n  flex-wrap: wrap;\n  justify-content: space-between;\n  align-items: center;\n  gap: 8px;\n}\n#datasets [data-list] {\n  position: relative;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 10px;\n  max-height: 295px;\n  overflow: auto;\n  scrollbar-width: thin;\n}\n#datasets [data-list]:empty, #datasets [data-workspace]:empty { display: none; }\n#datasets [data-pick] {\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr) auto;\n  width: 100%;\n  text-align: left;\n  align-items: center;\n  gap: clamp(8px, 1cqi, 12px);\n  padding: clamp(9px, 1cqi, 14px);\n  background: var(--frost);\n  border: 1px solid var(--line);\n  border-radius: 11px;\n  font-size: 13px;\n  outline-offset: -3px;\n}\n#datasets [data-pick]:is(:hover, [aria-pressed=true]) {\n  background: var(--accent-soft);\n  border-color: var(--blue);\n}\n#datasets [data-pick][aria-pressed=true] { box-shadow: inset 3px 0 var(--blue); }\n.dataset-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }\n.dataset-summary strong { unicode-bidi: isolate; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }\n.dataset-summary .muted, #datasets-retention { font-size: 12px; }\n.dataset-symbol {\n  display: grid;\n  place-items: center;\n  width: 36px;\n  height: 38px;\n  border-radius: 9px;\n  color: var(--blue);\n  background: var(--glow);\n}\n.dataset-symbol .icon { width: 21px; height: 21px; stroke-width: 1.7; }\n#datasets [data-builtin] .dataset-file, #datasets article:not([data-builtin]) .dataset-builtin { display: none; }\n#datasets .studio-badge { max-width: 132px; line-height: 1.4; }\n#datasets .studio-badge::before { flex: none; }\n.dataset-detail { display: grid; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line); }\n.dataset-detail :is(code, [data-workspace]) { font: 12px/1.55 var(--mono); user-select: all; }\n.dataset-detail [data-workspace] { color: var(--soft); }\n.dataset-actions { justify-content: flex-end; }\n.dataset-actions [data-remove] { margin-right: auto; }\n.dataset-actions .text-button { padding-inline: 0; }\n.dataset-actions .primary { order: 1; }\n#datasets .notice { margin: 0; }\n#datasets [data-pending] { color: var(--blue); }\n#datasets [data-error=true], #datasets [data-remove] { color: var(--red); }\n\n.studio-page .dataset-upload { padding: 0; overflow: hidden; }\n.dataset-upload[open] { display: flex; flex-direction: column; }\n.dataset-upload > * { padding: clamp(16px, 2cqi, 24px); }\n.dataset-upload .dataset-heading { border-bottom: 1px solid var(--line); }\n.dataset-upload .dataset-heading button { padding: 8px; }\n.dataset-upload section {\n  display: grid;\n  align-content: start;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 18px;\n  overflow: auto;\n  overscroll-behavior: contain;\n  flex: 1;\n}\n.dataset-upload p { margin: 0; }\n.dataset-upload footer { border-top: 1px solid var(--line); display: grid; gap: 14px; }\n.dataset-upload .studio-ops { justify-content: flex-end; }\n.dataset-picker {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  justify-items: center;\n  gap: 6px;\n  position: relative;\n  padding: 30px 16px;\n  border: 1px dashed var(--accent);\n  border-radius: 9px;\n  background: color-mix(in srgb, var(--accent-soft) 42%, var(--card));\n  color: var(--accent);\n  text-align: center;\n  font-size: 13px;\n}\n.dataset-picker .icon { width: 30px; height: 30px; }\n.dataset-picker [data-file-name] { font-weight: 600; unicode-bidi: isolate; }\n.dataset-picker input {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  opacity: 0;\n  cursor: pointer;\n}\n.dataset-picker:has(input:enabled:hover) { border-color: var(--accent); background: var(--accent-soft); }\n.dataset-picker:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }\n.dataset-picker:has(input:disabled) { opacity: .65; }\n.dataset-picker input:disabled { cursor: not-allowed; }\n#upload-limits { font-size: 12px; }\n#upload-privacy { font-size: 13px; }\n#datasets details { border: 1px solid var(--line); border-radius: 12px; background: var(--frost); padding: 14px; font-size: 13px; }\n#datasets summary { cursor: pointer; font-weight: 600; color: var(--accent); }\n#datasets details p { margin-top: 10px; }\n#datasets pre {\n  white-space: pre-wrap;\n  background: var(--canvas);\n  padding: 12px;\n  margin: 6px 0 0;\n  border-radius: 8px;\n  font: 12px/1.6 var(--mono);\n}\n@container paa (max-width: 800px) {\n  #datasets .studio-art { max-width: 570px; }\n  #datasets .studio-art text { font-size: 19px; }\n  #datasets .page-head button { padding-inline: 9px; }\n}\n@container paa (max-width: 380px) {\n  #datasets [data-pick] { grid-template-columns: auto minmax(0, 1fr); }\n  #datasets [data-state] { grid-column: 2; justify-self: start; max-width: none; }\n}\n";
 
 // src/messages.js
 var slots = /\{(\d+)\}/g;
@@ -1288,6 +934,10 @@ var bridge_default = {
   "api.deepseek.com \xB7 deepseek-flash \xB7 \u53D1\u9001\u56FA\u5B9A\u6D4B\u8BD5\u6D88\u606F\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002": "api.deepseek.com \xB7 deepseek-flash \xB7 A fixed test message will be sent. Charges may apply.",
   "\u81EA\u52A8\u590D\u6838\u4F1A\u5C06\u5B9E\u6D4B\u6458\u8981\u3001\u5019\u9009\u6750\u6599\u53D1\u7ED9 DeepSeek\uFF1B\u672C\u673A Linux \u5F00\u53D1\u8FD8\u53EF\u80FD\u53D1\u9001\u76F8\u5173\u4EE3\u7801\u3002": "Automatic reviews send measurement summaries and candidate materials to DeepSeek. Local Linux development may also send relevant code.",
   // Service and session errors
+  "\u51C6\u5907 AGH \u672C\u5730 Python \u8FD0\u884C\u65F6": "Prepare the local Python runtime on the AGH host",
+  "AGH \u4E3B\u673A \xB7 \u63D2\u4EF6\u8FD0\u884C\u65F6\u7F13\u5B58": "AGH host \xB7 Plugin runtime cache",
+  "\u4F18\u5148\u4F7F\u7528\u5185\u7F6E\u5305\uFF0C\u5426\u5219\u4ECE GitHub Releases \u4E0B\u8F7D\u5F53\u524D\u5E73\u53F0\u7684 Python \u8FD0\u884C\u65F6\uFF0C\u6821\u9A8C\u540E\u5B89\u88C5\u3002\u4E0D\u4FEE\u6539\u7CFB\u7EDF Python \u6216\u8FDC\u7A0B\u670D\u52A1\u5668\u3002": "Use the bundled archive if available, otherwise download the Python runtime for this host from GitHub Releases. Verify it before installation. No changes to system Python or the remote server.",
+  "\u65E0\u6CD5\u68C0\u6D4B\u672C\u5730 Python \u8FD0\u884C\u65F6\uFF0C\u8BF7\u68C0\u67E5\u63D2\u4EF6\u6587\u4EF6\u548C AGH \u6570\u636E\u76EE\u5F55\u7684\u8BBF\u95EE\u6743\u9650\u3002": "Could not check the local Python runtime. Check access to the plugin files and the AGH data directory.",
   "Python \u8FD0\u884C\u65F6\u6821\u9A8C\u5931\u8D25\uFF0C\u672A\u542F\u52A8\u5F15\u64CE\u3002\u8BF7\u91CD\u65B0\u4E0B\u8F7D\u6216\u4F7F\u7528\u53EF\u4FE1\u7684\u5B8C\u6574\u79BB\u7EBF\u5B89\u88C5\u5305\u3002": "Python runtime verification failed. The engine did not start. Download again or use a trusted full offline package.",
   "Python \u8FD0\u884C\u65F6\u4E0B\u8F7D\u5931\u8D25\u3002\u8BF7\u68C0\u67E5 AGH \u4E3B\u673A\u80FD\u5426\u8BBF\u95EE GitHub Releases\uFF0C\u5237\u65B0\u91CD\u8BD5\u6216\u5B89\u88C5\u5B8C\u6574\u79BB\u7EBF\u5305\u3002": "Python runtime download failed. Check access to GitHub Releases from the AGH host. Refresh to retry or install the full offline package.",
   "Python \u8FD0\u884C\u65F6\u5B89\u88C5\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5 AGH \u6570\u636E\u76EE\u5F55\u6743\u9650\u3001\u78C1\u76D8\u7A7A\u95F4\u548C\u89E3\u538B\u5DE5\u5177\u3002": "Python runtime installation failed. Check AGH data directory permissions, free disk space and the archive extraction tool.",
@@ -2607,8 +2257,36 @@ var research_default = {
 // src/locales/setup.js
 var setup_default = {
   // Server setup and SSH connection
+  "\u8FDE\u63A5\u8BBE\u7F6E": "Connection settings",
+  "\u670D\u52A1\u5668\u914D\u7F6E": "Server settings",
+  "\u914D\u7F6E SSH": "Set up SSH",
+  "SSH \u767B\u5F55": "SSH login",
+  "\u63A8\u7406\u8DEF\u5F84": "Inference paths",
+  "L3 \u9AD8\u7EA7": "Advanced L3",
+  "\u73AF\u5883\u914D\u7F6E": "Environment setup",
+  "\u73AF\u5883\u914D\u7F6E \xB7 \u7B2C {0} / 4 \u6B65": "Environment setup \xB7 Step {0} of 4",
+  "\u672C\u5730 Python": "Local Python",
+  "GPU \u670D\u52A1\u5668": "GPU server",
+  "\u672A\u68C0\u6D4B\u5230\u663E\u5361": "No GPUs detected",
+  "\u4E0B\u4E00\u6B65": "Next",
+  "\u8BF7\u7A0D\u5019\u2026": "Please wait\u2026",
+  "\u68C0\u67E5\u4F9D\u8D56": "Check dependencies",
+  "\u542F\u52A8\u5192\u70DF": "Start smoke test",
+  "\u5C01\u5B58 S0": "Seal S0",
   "\u9AD8\u7EA7\u624B\u52A8\u914D\u7F6E": "Advanced manual setup",
+  "\u672C\u5730 Python \u8FD0\u884C\u65F6": "Local Python runtime",
+  "\u4F9B AGH \u4E3B\u673A\u4E0A\u7684 PAA \u5F15\u64CE\u4F7F\u7528\uFF0C\u4E0D\u4FEE\u6539\u7CFB\u7EDF Python \u6216\u8FDC\u7A0B GPU \u670D\u52A1\u5668\u3002": "Used by PAA on the AGH host. Leaves system Python and the remote GPU server unchanged.",
+  "\u91CD\u65B0\u68C0\u6D4B": "Check again",
+  "\u4E0B\u8F7D\u5E76\u5B89\u88C5": "Download and install",
+  "\u5185\u7F6E\u5305\u5F85\u5B89\u88C5": "Bundled \xB7 Not installed",
+  "\u672A\u4E0B\u8F7D": "Not downloaded",
+  "\u4ECE\u5185\u7F6E\u5305\u5B89\u88C5": "Install from bundle",
+  "\u6B63\u5728\u51C6\u5907\u2026": "Preparing\u2026",
+  "\u5B89\u88C5\u672A\u5B8C\u6210": "Installation incomplete",
+  "\u6B63\u5728\u68C0\u6D4B\u672C\u5730 Python \u8FD0\u884C\u65F6\u2026": "Checking the local Python runtime\u2026",
   "SSH \u8FDE\u63A5\u7BA1\u7406": "Manage SSH connections",
+  "\u8FDE\u63A5\u7BA1\u7406": "Manage",
+  "SSH \u767B\u5F55\u8BF4\u660E": "SSH sign-in help",
   "\u91CD\u65B0\u8FDE\u63A5": "Reconnect",
   "\u65AD\u5F00\u8FDE\u63A5": "Disconnect",
   "\u5220\u9664\u914D\u7F6E": "Delete settings",
@@ -2616,7 +2294,6 @@ var setup_default = {
   "\u63D2\u4EF6\u7684\u8FDC\u7AEF\u7EC4\u4EF6\u5DF2\u66F4\u65B0\u3002\u539F\u8BB0\u5F55\u53EF\u5728\u6DF1\u5EA6\u4F18\u5316\u548C API \u4EFB\u52A1\u4E2D\u53EA\u8BFB\u67E5\u770B\u3002\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u540E\uFF0C\u4F1A\u6838\u5BF9\u80FD\u5426\u6CBF\u7528 S0\u3002": "The plugin\u2019s remote components have changed. Previous records are read-only in Deep optimization and API tasks. Check and initialize the server again to see if S0 can be reused.",
   "\u5347\u7EA7\u524D\u68C0\u67E5\u4EFB\u52A1": "Check tasks before upgrading",
   "\u914D\u7F6E\u8FDB\u5EA6": "Setup progress",
-  "\u670D\u52A1\u5668\u914D\u7F6E": "Server settings",
   "\u73AF\u5883\u68C0\u6D4B": "Environment check",
   "L3 \u73AF\u5883\u5411\u5BFC": "L3 setup wizard",
   "\u914D\u7F6E L3 \u667A\u80FD\u52A9\u624B": "Set up the L3 assistant",
@@ -2658,12 +2335,7 @@ var setup_default = {
   "\u8FD0\u884C\u4E2D\u7684 SGLang \u670D\u52A1": "Running SGLang services",
   "\u8FDC\u7AEF\u4EC5\u5199\u5165 ~/.agh/paa/\uFF0C\u521B\u5EFA\u9694\u79BB\u7684 venv\uFF0C\u90E8\u7F72\u968F\u63D2\u4EF6\u7248\u672C\u53D1\u5E03\u7684 PAA \u9A71\u52A8\u3001\u8FD0\u884C\u5668\u548C\u516C\u5F00\u7ECF\u9A8C\u76EE\u5F55\u3002\u4E0D\u4F1A\u4FEE\u6539\u5168\u5C40 pip \u73AF\u5883\u6216\u73B0\u6709\u670D\u52A1\uFF0C\u4E5F\u4E0D\u5B89\u88C5 GPU \u9A71\u52A8\u3001CUDA \u6216 SGLang\u3002": "Setup writes only to ~/.agh/paa/ on the server. It creates an isolated venv and installs the PAA drivers, runner and public knowledge directory bundled with this plugin version. It leaves global pip settings and existing services untouched and does not install GPU drivers, CUDA or SGLang.",
   "\u521D\u59CB\u5316\u5E76\u4F7F\u7528": "Initialize and use",
-  "\u8C03\u4F18\u80FD\u529B": "Tuning options",
-  "\u53C2\u6570\u8C03\u4F18\uFF08L1/L2\uFF09": "Parameter tuning (L1/L2)",
-  "L1 \u6BD4\u8F83\u8FD0\u884C\u53C2\u6570\uFF0CL2 \u6BD4\u8F83\u6267\u884C\u7B56\u7565\u3002\u9700\u8981\u672C\u5730\u6A21\u578B\u548C\u7A7A\u95F2 GPU\uFF0C\u4E0D\u81EA\u52A8\u6539\u5199\u5728\u7EBF\u914D\u7F6E\u3002": "L1 compares runtime parameters. L2 compares execution strategies. Both require a local model and idle GPUs. Live settings won\u2019t change automatically.",
   "\u8FDB\u5165\u53C2\u6570\u8C03\u4F18": "Open parameter tuning",
-  "L3 \u9700\u8981\u5DF2\u9A8C\u8BC1\u7684\u7AD9\u70B9\u3001\u5C01\u5B58\u7684 S0 \u548C\u53EF\u5199\u4EFB\u52A1\u76EE\u5F55\u3002\u53EF\u590D\u7528\u516C\u5F00\u7ECF\u9A8C\u548C\u5DF2\u6709\u5019\u9009\uFF0C\u6216\u6388\u6743 AGH \u5206\u6790\u70ED\u70B9\u3001\u7F16\u5199\u8865\u4E01\u3002\u5B9E\u6D4B\u524D\u9ED8\u8BA4\u9010\u7248\u4EBA\u5DE5\u5BA1\u6279\uFF0C\u4E5F\u53EF\u4EC5\u4E3A\u672C\u6B21\u5B9E\u9A8C\u5F00\u542F\u81EA\u52A8\u5BA1\u6279\u3002": "L3 requires a verified site, a sealed S0 and a writable task directory. Reuse public knowledge and existing candidates, or authorize AGH to analyze hotspots and write patches. By default, you approve each version before testing. You can also enable automatic approval for this experiment only.",
-  "\u9009\u62E9\u5B9E\u9A8C\u8D44\u6E90": "Select experiment resources",
   // Local key and remote path validation
   "\u8BF7\u8F93\u5165 Windows \u4E3B\u673A\u4E0A\u7684\u5B8C\u6574\u76D8\u7B26\u8DEF\u5F84\uFF0C\u4E0D\u652F\u6301\u76F8\u5BF9\u8DEF\u5F84\u3001\u7F51\u7EDC\u5171\u4EAB\u6216\u8BBE\u5907\u540D\u3002": "Enter a full path with a drive letter on the Windows host. Relative paths, network shares and device names are not supported.",
   "\u8BF7\u5728 Windows \u4E3B\u673A\u5B89\u88C5 OpenSSH \u5BA2\u6237\u7AEF\u3002\u7528\u8FD0\u884C AGH \u7684\u8D26\u6237\u6838\u5BF9 Linux \u670D\u52A1\u5668\u6307\u7EB9\uFF0C\u5199\u5165 %USERPROFILE%\\.ssh\\known_hosts\uFF0C\u786E\u4FDD\u53EF\u514D\u4EA4\u4E92\u767B\u5F55\u3002": "Install the OpenSSH client on the Windows host. As the account running AGH, verify the Linux server\u2019s fingerprint, add its host key to %USERPROFILE%\\.ssh\\known_hosts and make sure you can sign in without prompts.",
@@ -2714,16 +2386,6 @@ var setup_default = {
   "\u8BF7\u5148\u91CD\u65B0\u8FDE\u63A5\u670D\u52A1\u5668\u3002": "Reconnect to the server first.",
   "\u8BF7\u5148\u68C0\u6D4B\u73AF\u5883\u3002": "Check the environment first.",
   "\u8BF7\u5148\u521D\u59CB\u5316\u5E76\u4F7F\u7528\u6B64\u73AF\u5883\u3002": "Initialize and use this environment first.",
-  "\u6682\u4E0D\u6EE1\u8DB3\u542F\u52A8\u6761\u4EF6\u3002\u8BF7\u67E5\u770B\u68C0\u6D4B\u9879\uFF0C\u53EF\u8FDB\u5165\u8C03\u4F18\u9875\u91CD\u65B0\u68C0\u6D4B\u3002": "Not ready to start. Review the results and check again on the tuning page.",
-  "\u8FDB\u5165\u540E\u91CD\u65B0\u786E\u8BA4 GPU \u548C\u6A21\u578B\u3002": "Confirm the GPUs and model again on the tuning page.",
-  "\u53EF\u4F7F\u7528\u7B2C 4 \u6B65\u5411\u5BFC\uFF0C\u6216\u5728\u9AD8\u7EA7\u8DEF\u5F84\u4E2D\u586B\u5199\u5DF2\u6709\u7AD9\u70B9\u4E0E S0 \u5E76\u91CD\u65B0\u521D\u59CB\u5316\u3002": "Use the wizard in step 4, or enter an existing site and S0 under Advanced paths and initialize again.",
-  "\u7AD9\u70B9\u548C AGH \u6A21\u578B\u5DF2\u914D\u7F6E\u3002\u65B0\u5EFA\u5B9E\u9A8C\u65F6\u9700\u6388\u6743\u53D1\u9001\u76F8\u5173\u6E90\u7801\u3002": "The site and AGH model are set up. When creating an experiment, you\u2019ll need to authorize sharing the relevant source code.",
-  "\u7AD9\u70B9\u5DF2\u9A8C\u8BC1\u3002\u8BF7\u7531 AGH \u6240\u6709\u8005\u6D4B\u8BD5\u5E76\u4FDD\u5B58\u6A21\u578B\uFF0C\u518D\u4F7F\u7528 SSH \u81EA\u4E3B\u5F00\u53D1\u3002": "Site verified. The AGH owner must test and save a model before autonomous development over SSH.",
-  "OpenCode \u5728 SSH \u4E0A\u4EC5\u652F\u6301\u590D\u6838\u3002\u65B0\u5EFA\u6DF1\u5EA6\u4F18\u5316\u5B9E\u9A8C\u8BF7\u914D\u7F6E AGH \u6A21\u578B\u3002": "Over SSH, OpenCode supports review only. Set up an AGH model to create a deep optimization experiment.",
-  "\u7AD9\u70B9\u5DF2\u9A8C\u8BC1\uFF0C\u5DF2\u914D\u7F6E DeepSeek \u81EA\u52A8\u590D\u6838\u3002": "Site verified. Automatic review with DeepSeek is set up.",
-  "\u7AD9\u70B9\u5DF2\u9A8C\u8BC1\uFF0C\u8BF7\u6D4B\u8BD5\u8FDE\u63A5\u4EE5\u5B89\u88C5 OpenCode\u3002": "Site verified. Test the connection to install OpenCode.",
-  "\u7AD9\u70B9\u5DF2\u9A8C\u8BC1\uFF0C\u68C0\u6D4B\u5230\u5916\u90E8 OpenCode\uFF0C\u8BF7\u786E\u8BA4\u5176\u6A21\u578B\u548C\u51ED\u636E\u53EF\u7528\u3002": "Site verified. An external OpenCode installation was found. Make sure its model and credentials work.",
-  "\u7AD9\u70B9\u5DF2\u9A8C\u8BC1\uFF0C\u53EF\u624B\u52A8\u590D\u6838\u3002": "Site verified. Manual review is available.",
   "\u8BF7\u5148\u5904\u7406\u4E0A\u65B9\u7684\u6E90\u7801\u8F6F\u94FE\u63A5\u95EE\u9898\uFF0C\u518D\u91CD\u65B0\u68C0\u6D4B\u3002": "Resolve the source symlink issue above, then check again.",
   "\u65E0\u6CD5\u786E\u8BA4\u6307\u5B9A\u6E90\u7801\u6216 Python\uFF0C\u8BF7\u6838\u5BF9\u8DEF\u5F84\u540E\u91CD\u65B0\u68C0\u6D4B\u3002": "Could not verify the specified source or Python. Review the paths and check again.",
   "\u5DF2\u751F\u6548\uFF0C\u53EF\u91CD\u65B0\u521D\u59CB\u5316\u3002": "Active. You can initialize again.",
@@ -2825,8 +2487,6 @@ var setup_default = {
   "\u751F\u6548\u914D\u7F6E\u5DF2\u66F4\u6539\u3002\u8BF7\u5148\u8BB0\u5F55\u9700\u8981\u4FDD\u7559\u7684\u8349\u7A3F\u5185\u5BB9\uFF0C\u518D\u91CD\u65B0\u52A0\u8F7D\u914D\u7F6E\u3002": "Active settings changed. Copy any draft values you want to keep before reloading settings.",
   // L3 setup wizard and S0 run
   "L3 \u73AF\u5883\u521D\u59CB\u5316\u5411\u5BFC": "L3 setup wizard",
-  "\u6253\u5F00 L3 \u5411\u5BFC": "Open L3 wizard",
-  "\u6536\u8D77 L3 \u5411\u5BFC": "Close L3 wizard",
   "\u5237\u65B0\u72B6\u6001\u4E0E\u8D44\u6E90": "Refresh status and resources",
   "\u5728\u670D\u52A1\u5668\u51C6\u5907\u5E72\u51C0\u7684\u5B98\u65B9 SGLang v0.5.22 Git \u6E90\u7801\uFF08baa9befa3815\uFF09\u3001\u5BF9\u5E94\u865A\u62DF\u73AF\u5883\u548C Nsight Systems\uFF08nsys\uFF09\u3002\u82E5\u672A\u56FA\u5B9A\u6E90\u7801\u6216\u89E3\u91CA\u5668\uFF0C\u8BF7\u56DE\u5230\u7B2C 1 \u6B65\u586B\u5199\u6E90\u7801\u76EE\u5F55\u548C\u865A\u62DF\u73AF\u5883\u7684 bin/python\uFF0C\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u3002\u5411\u5BFC\u4E0D\u4F1A\u5B89\u88C5\u4F9D\u8D56\u3002": "On the server, prepare a clean Git checkout of official SGLang v0.5.22 (baa9befa3815), its virtual environment and Nsight Systems (nsys). If the source or interpreter is not pinned, return to step 1, enter the source directory and the virtual environment\u2019s bin/python, then check and initialize again. The wizard does not install dependencies.",
   "\u670D\u52A1\u5668\u6A21\u578B": "Server model",
@@ -3039,6 +2699,12 @@ var data_default = {
   "\u91CD\u65B0\u8BFB\u53D6": "Reload",
   "\u6765\u6E90\uFF1AInference Techniques (lxe) \xB7": "Source: Inference Techniques (lxe) \xB7",
   "\u7ECF\u9A8C\u5206\u7C7B": "Knowledge category",
+  "\u6BCF\u4E2A\u5149\u70B9\u4EE3\u8868\u4E00\u6761\u7ECF\u9A8C\uFF0C\u9009\u62E9\u661F\u7FA4\u7B5B\u9009\u5206\u7C7B\u3002": "Each dot is one entry. Select a cluster to filter by category.",
+  "\u6682\u505C\u52A8\u6548": "Pause motion",
+  "\u7EE7\u7EED\u52A8\u6548": "Resume motion",
+  "\u5339\u914D\u7ECF\u9A8C": "Matches",
+  "\u6E05\u9664\u7B5B\u9009": "Clear filters",
+  "\u7ECF\u9A8C\u6458\u8981": "Knowledge summary",
   "\u641C\u7D22\u516C\u5F00\u7ECF\u9A8C": "Search public knowledge",
   "\u641C\u7D22\u6807\u9898\u3001\u6458\u8981\u6216 ID": "Title, summary or ID",
   "\u4E0A\u4E00\u9875": "Previous",
@@ -3143,6 +2809,11 @@ var data_default = {
   "\u76EE\u5F55\u68C0\u67E5\u901A\u8FC7\uFF0C\u6A21\u578B\u7CBE\u5EA6 {0}\uFF0C\u5171 {1} \u4E2A\u6743\u91CD\u6587\u4EF6\u3002": "Directory verified. Precision: {0}. Weight files: {1}.",
   "\u53EF\u5206\u914D": "Available",
   "\u4E0D\u53EF\u5206\u914D": "Unavailable",
+  "\u4FDD\u7559\u5361": "Reserved",
+  "\u9009\u62E9\u677F\u5361\u67E5\u770B\u6700\u8FD1\u4E00\u6B21\u8BFB\u53D6\u7684\u5229\u7528\u7387\u548C\u663E\u5B58\u3002": "Select a GPU to inspect its last reported utilization and memory.",
+  "\u9A71\u52A8\u4E0E\u73AF\u5883": "Drivers and environment",
+  "\u6A21\u578B\u8BE6\u60C5": "Model details",
+  "\u5173\u95ED\u8BE6\u60C5": "Close details",
   "GPU \u5229\u7528\u7387": "GPU utilization",
   "\u5DF2\u7528 / \u603B\u663E\u5B58": "GPU memory used / total",
   "\u672A\u77E5 MiB": "Unknown MiB",
@@ -3176,7 +2847,7 @@ var data_default = {
   "{0} \u5F20": "{0}",
   "\u4EC5\u5C55\u793A": "View only",
   "\u4E0D\u7B26\u5408\u5B9E\u9A8C\u8981\u6C42\uFF1A{0}": "Does not meet experiment requirements: {t0}",
-  "\u5171 {0} \u4E2A\u6A21\u578B\u3002\u9009\u62E9\u540E\u5C06\u9884\u68C0\u6743\u91CD\u548C GPU\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u63D0\u4EA4\u3002\u4EC5\u5C55\u793A\u7684\u6A21\u578B\u53EF\u5728\u65B0\u5EFA\u4EFB\u52A1\u65F6\u624B\u52A8\u586B\u5199\u76EE\u5F55\u5E76\u9884\u68C0\u3002": "Models: {0}. Selecting a model checks weights and GPUs without submitting a task. For view-only models, enter the directory when creating a task to run preflight.",
+  "\u5171 {0} \u4E2A\u6A21\u578B\u3002\u6253\u5F00\u8BE6\u60C5\u540E\u53EF\u53D1\u8D77\u9884\u68C0\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u63D0\u4EA4\u3002\u4EC5\u5C55\u793A\u7684\u6A21\u578B\u53EF\u5728\u65B0\u5EFA\u4EFB\u52A1\u65F6\u624B\u52A8\u586B\u5199\u76EE\u5F55\u5E76\u9884\u68C0\u3002": "Models: {0}. Open details to run preflight without submitting a task. For view-only models, enter the directory when creating a task to run preflight.",
   "\u670D\u52A1\u5668\u8BBE\u7F6E": "Server settings",
   "SSH \u670D\u52A1\u5668\u5DF2\u914D\u7F6E\u3002\u542F\u7528 L3 \u540E\u53EF\u5728\u8FD9\u91CC\u9009\u62E9\u6DF1\u5EA6\u4F18\u5316\u7684 GPU \u548C\u6A21\u578B\u3002": "SSH server configured. Enable L3 to select GPUs and models for deep optimization here.",
   "\u8BF7\u5148\u5728\u670D\u52A1\u5668\u8BBE\u7F6E\u4E2D\u914D\u7F6E\u5B9E\u9A8C\u73AF\u5883\uFF0C\u518D\u67E5\u770B GPU \u548C\u6A21\u578B\u76EE\u5F55\u3002": "Configure the experiment environment in Server settings to view GPUs and models.",
@@ -4012,8 +3683,56 @@ var workbench_default = {
   "\u5DF2\u5F00\u59CB\u5B9E\u6D4B": "Test started"
 };
 
+// src/locales/sync.js
+var sync_default = {
+  "AGH \u672C\u5730": "Local AGH",
+  "SSH \u5DE5\u4F5C\u533A": "SSH workspace",
+  "\u79BB\u7EBF": "Offline",
+  "\u7B49\u5F85\u56DE\u6267": "Awaiting receipt",
+  "\u526F\u672C\u5DF2\u6821\u9A8C": "Copy verified",
+  "\u5171 {0} \u4EFD": "Total: {0}",
+  "\u90E8\u7F72\u5230\u5DE5\u4F5C\u533A": "Deploy to workspace",
+  "\u5185\u5BB9\u76F8\u540C\u7684\u526F\u672C\u53EF\u590D\u7528\uFF0C\u4E0D\u4F1A\u8986\u76D6\u5176\u4ED6\u7248\u672C\u3002": "Identical copies can be reused. Other versions are never overwritten.",
+  "\u7ECF AGH \u5BA1\u6279\u540E\uFF0C\u901A\u8FC7 SSH \u540C\u6B65\u5230\u6307\u5B9A\u5DE5\u4F5C\u533A\u3002": "After approval in AGH, the dataset syncs over SSH to the specified workspace.",
+  "\u53EF\u79BB\u7EBF\u7BA1\u7406\u672C\u5730\u6570\u636E\u96C6\u3002": "You can manage local datasets offline.",
+  "L3 \u59CB\u7EC8\u4F7F\u7528\u6807\u51C6 GSM8K\u3002": "L3 always uses standard GSM8K.",
+  "\u4E1A\u52A1\u8BF7\u6C42\u4EC5\u7528\u4E8E\u541E\u5410\u6D4B\u91CF\uFF0C\u4E0D\u8BC4\u4F30\u7B54\u6848\u8D28\u91CF\u3002": "Production requests measure throughput only, not answer quality.",
+  "\u6B63\u5728\u7B49\u5F85\u90E8\u7F72\u5BA1\u6279\u4E0E\u6821\u9A8C\u56DE\u6267\u2026": "Waiting for deployment approval and verification\u2026",
+  "\u5173\u95ED\u4E0A\u4F20\u9762\u677F": "Close upload panel"
+};
+
+// src/locales/dial.js
+var dial_default = {
+  "\u7B49\u5F85\u5BA1\u6279\u7684\u65F6\u95F4\u8BA1\u5165\u4EFB\u52A1\u9884\u7B97\u3002": "Time spent waiting for approval counts toward the task budget.",
+  "\u4EFB\u52A1\u9636\u6BB5": "Task stages",
+  "\u5386\u53F2\u4EFB\u52A1": "Archived tasks",
+  "\u590D\u6838\u4EFB\u52A1": "Review task",
+  "\u53D6\u6D88\u4EFB\u52A1\uFF1F": "Cancel task?",
+  "\u53D6\u6D88\u540E\u5C06\u505C\u6B62\u4EFB\u52A1\u7684\u540E\u7EED\u6B65\u9AA4\u3002": "No further steps will run after cancellation.",
+  "\u786E\u8BA4\u53D6\u6D88\u4EFB\u52A1": "Confirm cancellation"
+};
+
+// src/locales/wiring.js
+var wiring_default = {
+  "\u4EC5\u7528\u4E8E\u5DF2\u6709\u5B9E\u9A8C\u73AF\u5883\u3002\u52A9\u624B\u8D26\u6237\u5728\u300C\u670D\u52A1\u5668\u73AF\u5883\u300D\u4E2D\u5355\u72EC\u7BA1\u7406\u3002": "For existing experiment environments only. Manage assistant accounts separately in Server setup.",
+  "\u542F\u52A8\u73AF\u5883": "Startup environment",
+  "\u7EE7\u627F": "Inherited",
+  "\u5B9E\u9A8C\u73AF\u5883": "Environment",
+  "\u5F85\u6D4B\u8BD5": "Not tested",
+  "\u68C0\u67E5\u4E2D": "Checking",
+  "\u53EF\u9009\u9879\u672A\u901A\u8FC7": "Optional check failed",
+  "\u6D4B\u8BD5\u548C\u68C0\u67E5\u53EA\u9488\u5BF9\u8349\u7A3F\uFF0C\u4FDD\u5B58\u540E\u624D\u5207\u6362\u73AF\u5883\u3002": "Tests and checks use your draft. The environment switches only when you save.",
+  "\u8FD4\u56DE\u8FDE\u63A5\u65B9\u5F0F": "Back to connection method",
+  "\u8FDC\u7A0B\u5B9E\u9A8C\u73AF\u5883": "Remote environment",
+  "\u79C1\u94A5\u53EA\u586B\u5199 AGH \u4E3B\u673A\u4E0A\u7684\u8DEF\u5F84\u3002\u5B9E\u9A8C\u9A71\u52A8\u3001\u7AD9\u70B9\u914D\u7F6E\u3001S0 \u548C\u4EFB\u52A1\u6839\u76EE\u5F55\u4F7F\u7528\u670D\u52A1\u5668\u7EDD\u5BF9\u8DEF\u5F84\u3002": "Enter only the private key path on the AGH host. Use absolute server paths for the driver, site configuration, S0 and task root.",
+  "\u68C0\u67E5\u672A\u901A\u8FC7\u3002\u4FDD\u5B58\u914D\u7F6E\u4E0D\u4F1A\u89E3\u51B3\u68C0\u67E5\u4E2D\u53D1\u73B0\u7684\u95EE\u9898\u3002": "A check failed. Saving settings will not resolve the reported issues.",
+  "\u4F7F\u7528\u8FDC\u7A0B Linux \u670D\u52A1\u5668\u4E0A\u4EE5 / \u5F00\u5934\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4E0D\u652F\u6301 ~ \u6216\u73AF\u5883\u53D8\u91CF\u3002": "Use absolute paths starting with / on the remote Linux server. Do not use ~ or environment variables.",
+  "\u8FDC\u7A0B\u73AF\u5883\u8981\u6C42": "Remote environment requirements",
+  "\u4FDD\u7559\u8349\u7A3F": "Keep draft"
+};
+
 // src/i18n.js
-var english = catalog(bridge_default, environment_default, research_default, setup_default, data_default, tune_default, experiment_default, console_default3, workbench_default);
+var english = catalog(bridge_default, environment_default, research_default, setup_default, data_default, tune_default, experiment_default, console_default3, workbench_default, sync_default, dial_default, wiring_default);
 var attributes = ["aria-label", "aria-description", "aria-valuetext", "placeholder", "title", "alt", "label"];
 var dates = /* @__PURE__ */ new WeakMap();
 var errors = /* @__PURE__ */ new WeakMap();
@@ -4202,6 +3921,79 @@ function preflightPath(model, count) {
   return count == null ? path : `${path}&gpu_num=${count}`;
 }
 
+// src/canvas-ui.js
+var paths = {
+  adjust: "M3 7h3m5 0h10M3 17h10m5 0h3 M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0 -5 0 M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0 -5 0",
+  layers: "m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
+  cube: "m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5",
+  data: "M4 6a8 3.5 0 1 0 16 0 8 3.5 0 1 0-16 0v12c0 4.5 16 4.5 16 0V6M4 12c0 4.5 16 4.5 16 0",
+  gpu: "M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
+  flask: "M9 3h6m-5 0v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M7 14h10",
+  right: "m9 5 7 7-7 7",
+  arrow: "M4 12h16m-6-6 6 6-6 6",
+  down: "m6 9 6 6 6-6",
+  close: "M6 6l12 12M18 6 6 18",
+  refresh: "M20 4v6h-6M4 20v-6h6M4.5 9a8 8 0 0 1 15-1M4.5 16a8 8 0 0 0 15-1",
+  pause: "M6 4h4v16H6zM14 4h4v16h-4z",
+  history: "M3 4v5h5m-5 0a9 9 0 1 1 0 6M12 7v5l3 2",
+  play: "M6 3v18l14-9Z",
+  stop: "M5 5h14v14H5z",
+  chart: "M3 3v18h18M8 16V9m5 7V4m5 12v-5",
+  plus: "M4 12h16M12 4v16",
+  check: "m4 12 5 5L20 6",
+  file: "M5 3h9l5 5v13H5zM14 3v5h5M9 12h6m-6 4h4",
+  download: "M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5",
+  code: "m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
+  pulse: "M2 12h5l3-9 4 18 3-9h5",
+  minus: "M4 12h16",
+  fit: "M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6",
+  pointer: "m4 3 16 10-8 1-4 7Z",
+  hand: "M6 12V6a1.5 1.5 0 1 1 3 0v5-7a1.5 1.5 0 1 1 3 0v7-6a1.5 1.5 0 1 1 3 0v7-4a1.5 1.5 0 1 1 3 0v7c0 9-10 8-12 4l-4-7q-.5-3 2-2l2 2Z",
+  target: "M12 1v4m0 14v4M1 12h4m14 0h4M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"
+};
+function icon(key, size2 = 17) {
+  return `<svg aria-hidden="true" width="${size2}" height="${size2}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
+}
+function el(parent, tag, text2, cls) {
+  const node = document.createElement(tag);
+  if (text2 != null) node.textContent = text2;
+  if (cls) node.className = cls;
+  parent.append(node);
+  return node;
+}
+function action(root, label2, onClick, cls = "btn", glyph) {
+  const b = el(root, "button", label2, cls);
+  if (glyph) b.insertAdjacentHTML("afterbegin", icon(glyph));
+  b.type = "button";
+  b.onclick = onClick;
+  return b;
+}
+
+// src/studio-detail.js
+function detailDrawer(panel, title) {
+  const dialog = el(panel, "dialog", null, "studio-detail");
+  dialog.setAttribute("aria-label", title);
+  const header = el(dialog, "header", null, "studio-detail-head");
+  el(header, "h2", title);
+  const close = () => dialog.close();
+  action(header, "\u5173\u95ED\u8BE6\u60C5", close, "text-button", "close");
+  const body = el(dialog, "div");
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) close();
+  });
+  return {
+    close,
+    show(...nodes) {
+      body.replaceChildren(...nodes);
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    }
+  };
+}
+
+// src/resource-board.html
+var resource_board_default = '<button type="button" class="resource-board" aria-controls="gpu-details">\n  <svg aria-hidden="true" viewBox="0 0 560 188" fill="none">\n    <path d="M30 89 190 7 482 96 322 177Z" fill="currentColor" opacity=".3"/>\n    <path d="M40 80v16l282 86 160-81V86L322 166Z" fill="#0d1932" stroke="#52729c"/>\n    <path d="M42 92l280 85 159-81" stroke="currentColor" stroke-width="2"/>\n    <path d="M40 80 200 0 482 86 322 166Z" fill="#42658b" stroke="#98b8d7" stroke-width="1.5"/>\n    <g transform="matrix(1 .305 -1 .50 200 0)">\n      <rect x="7" y="7" width="268" height="146" rx="9" fill="#10203a" stroke="#a3c3db"/>\n      <path d="M18 25h41l13 14h120l14-14h55M18 42h41l13 14h120l14-14h55M18 60h47l13 10h120l14-10h49M18 80h245M18 100h47l13-10h120l14 10h49M18 118h41l13-14h120l14 14h55M18 135h41l13-14h120l14 14h55" stroke="currentColor" opacity=".65" stroke-width="2"/>\n      <path d="M45 18v125M236 18v125" stroke="currentColor" stroke-width="39" stroke-dasharray="19 7" opacity=".38"/>\n      <path d="M45 20v125M236 20v125" stroke="#091526" stroke-width="36" stroke-dasharray="15 11"/>\n      <rect x="80" y="18" width="122" height="124" rx="8" stroke="#7293b6" stroke-width="3" fill="#163454"/>\n      <rect x="89" y="27" width="104" height="106" rx="4" stroke="currentColor" stroke-width="2"/>\n      <path d="M95 40h93M95 88h93M95 120h93" stroke="currentColor" opacity=".52" stroke-width="13" stroke-dasharray="13 3"/>\n      <path d="M95 56h93M95 72h93M95 104h93" stroke="currentColor" opacity=".73" stroke-width="13" stroke-dasharray="13 3"/>\n      <path class="gpu-scan" d="M94 33h94" stroke="white" stroke-width="3"/>\n      <path d="M16 16h.1M16 144h.1M266 16h.1M266 144h.1" stroke="#aac2dd" stroke-width="7" stroke-linecap="round"/>\n    </g>\n    <path d="M90 103l116 36" stroke="#070d18" stroke-width="9"/>\n    <path d="M92 104l114 35" stroke="#8ca7c8" stroke-width="6" stroke-dasharray="3 5"/>\n    <path d="M261 156l32 10" stroke="currentColor" stroke-width="4"/>\n    <path d="M410 116h77l22-22h51" stroke="currentColor" stroke-width="1.5"/>\n    <circle cx="410" cy="116" r="4" fill="currentColor"/>\n  </svg>\n  <span><b></b><small></small></span>\n</button>\n';
+
 // src/resources.js
 function supportsRunModel(model) {
   return model.id === "Qwen/Qwen3.5-9B" && model.quant === "BF16" || model.id === "Qwen/Qwen3.8-27B-NVFP4-RadixArk";
@@ -4259,12 +4051,6 @@ function element(tag, className, text2, original = false) {
   if (text2 != null) node.textContent = text2;
   return node;
 }
-function button(label2, action2, className = "secondary") {
-  const node = element("button", className, label2);
-  node.type = "button";
-  node.onclick = action2;
-  return node;
-}
 function facts(entries) {
   const list = element("dl", "resource-facts");
   for (const [label2, value, localized] of entries) {
@@ -4286,10 +4072,16 @@ function usage(label2, value, max, description) {
   }
   return row;
 }
+function availability(gpu) {
+  if (gpu.available) return ["ready", "\u53EF\u5206\u914D"];
+  if (gpu.busy) return ["busy", "\u5360\u7528\u4E2D"];
+  if (gpu.reserved) return ["reserved", "\u4FDD\u7559\u5361"];
+  return ["blocked", "\u4E0D\u53EF\u5206\u914D"];
+}
 function gpuCard(gpu) {
   const card = element("article", "resource-item resource-gpu");
   const heading = element("div", "resource-heading");
-  const state2 = gpu.available ? "\u53EF\u5206\u914D" : gpu.busy ? "\u5360\u7528\u4E2D" : gpu.reserved ? "\u5DF2\u4FDD\u7559" : "\u4E0D\u53EF\u5206\u914D";
+  const [, state2] = availability(gpu);
   heading.append(
     element("span", "resource-index", `GPU ${gpu.index}`),
     element("h3", "", gpu.name, true),
@@ -4323,9 +4115,9 @@ function gpuCard(gpu) {
   if (reasons.length) card.append(element("p", "resource-warning", reasons.join(" \xB7 ")));
   return card;
 }
-function inventory(data) {
+function inventory(data, board, info, selection) {
   if (!Array.isArray(data?.gpus)) throw new Error("\u670D\u52A1\u5668\u672A\u8FD4\u56DE GPU \u6E05\u5355\u3002");
-  const content = document.createDocumentFragment();
+  const content = element("div", "resource-inventory");
   const counts = element("div", "resource-counts");
   for (const [label2, count, detail] of [
     ["\u53EF\u89C1 GPU", data.total_gpus, "\u5F53\u524D\u73AF\u5883\u53EF\u89C1\u7684\u6574\u5361"],
@@ -4333,86 +4125,139 @@ function inventory(data) {
     ["\u53EF\u5206\u914D GPU", data.available_gpus, "\u7A7A\u95F2\u4E14\u672A\u4FDD\u7559\uFF0C\u67B6\u6784\u4E0E\u663E\u5B58\u4FE1\u606F\u6709\u6548"]
   ]) {
     const item = element("div");
-    item.append(element("span", "", label2), element("strong", "", count ?? "\u672A\u77E5"), element("p", "muted", detail));
+    const labelNode = element("span", "", label2);
+    labelNode.title = detail;
+    item.append(labelNode, element("strong", "", count ?? "\u672A\u77E5"));
     counts.append(item);
   }
   content.append(counts);
+  if (!data.gpus.length) {
+    el(content, "p", "\u672A\u53D1\u73B0\u53EF\u89C1 GPU\uFF0C\u8BF7\u68C0\u67E5\u5B9E\u9A8C\u670D\u52A1\u5668\u7684\u8BBE\u5907\u5206\u914D\u548C CUDA \u53EF\u89C1\u8303\u56F4\u3002", "muted");
+    return content;
+  }
+  const stack = el(content, "div", null, "resource-stack");
+  const pager = el(content, "div", null, "resource-pager");
+  const pageSize2 = 4;
+  const prev = action(pager, "\u4E0A\u4E00\u9875", () => draw(start - pageSize2), "secondary");
+  const range = el(pager, "span", null, "muted");
+  const next = action(pager, "\u4E0B\u4E00\u9875", () => draw(start + pageSize2), "secondary");
+  pager.hidden = data.gpus.length <= pageSize2;
+  let start;
+  function inspect(gpu, selected) {
+    selection.id = gpu.uuid ?? gpu.index;
+    for (const button of stack.children) button.setAttribute("aria-pressed", String(button === selected));
+    info.replaceChildren(gpuCard(gpu));
+    info.parentElement.scrollTop = 0;
+  }
+  function draw(index) {
+    start = index - index % pageSize2;
+    const end = Math.min(data.gpus.length, start + pageSize2);
+    prev.disabled = start === 0;
+    next.disabled = end === data.gpus.length;
+    range.textContent = `${start + 1}\u2013${end} / ${data.gpus.length}`;
+    stack.replaceChildren();
+    for (let i = start; i < end; i++) {
+      const gpu = data.gpus[i];
+      const button = board.cloneNode(true);
+      const [tone, state2] = availability(gpu);
+      button.dataset.tone = tone;
+      button.querySelector("b").textContent = `GPU ${gpu.index}`;
+      button.querySelector("small").textContent = state2;
+      button.onclick = () => inspect(gpu, button);
+      stack.append(button);
+    }
+    inspect(data.gpus[index], stack.children[index - start]);
+  }
+  const previous = data.gpus.findIndex((gpu) => (gpu.uuid ?? gpu.index) === selection.id);
+  draw(Math.max(0, previous));
+  el(content, "p", "\u9009\u62E9\u677F\u5361\u67E5\u770B\u6700\u8FD1\u4E00\u6B21\u8BFB\u53D6\u7684\u5229\u7528\u7387\u548C\u663E\u5B58\u3002", "muted");
+  const drivers = el(content, "details");
+  el(drivers, "summary", "\u9A71\u52A8\u4E0E\u73AF\u5883");
   if (data.driver_version || data.cuda_driver_max || data.torch_version || data.torch_cuda) {
-    content.append(facts([
+    drivers.append(facts([
       ["NVIDIA \u9A71\u52A8", data.driver_version],
       ["\u9A71\u52A8\u6700\u9AD8\u652F\u6301 CUDA", data.cuda_driver_max],
       ["PyTorch", data.torch_version],
       ["PyTorch \u7F16\u8BD1\u7528 CUDA", data.torch_cuda]
     ]));
   }
-  if (!data.gpus.length) {
-    content.append(element("p", "muted", "\u672A\u53D1\u73B0\u53EF\u89C1 GPU\uFF0C\u8BF7\u68C0\u67E5\u5B9E\u9A8C\u670D\u52A1\u5668\u7684\u8BBE\u5907\u5206\u914D\u548C CUDA \u53EF\u89C1\u8303\u56F4\u3002"));
-    return content;
-  }
-  const grid = element("div", "resource-grid");
-  for (const gpu of data.gpus) grid.append(gpuCard(gpu));
-  content.append(grid, element("p", "muted", "\u591A\u5361\u4EFB\u52A1\u9700\u4F7F\u7528\u76F8\u540C\u578B\u53F7\u3001\u67B6\u6784\u548C\u663E\u5B58\u5BB9\u91CF\u7684 GPU\uFF0C\u5B9E\u9645\u5F20\u6570\u4EE5\u6A21\u578B\u9884\u68C0\u4E3A\u51C6\u3002"));
+  el(drivers, "p", "\u591A\u5361\u4EFB\u52A1\u9700\u4F7F\u7528\u76F8\u540C\u578B\u53F7\u3001\u67B6\u6784\u548C\u663E\u5B58\u5BB9\u91CF\u7684 GPU\uFF0C\u5B9E\u9645\u5F20\u6570\u4EE5\u6A21\u578B\u9884\u68C0\u4E3A\u51C6\u3002", "muted");
   return content;
 }
-function catalog2(data, newRun) {
+function catalog2(data, newRun, drawer) {
   if (!Array.isArray(data?.models)) throw new Error("\u670D\u52A1\u5668\u672A\u8FD4\u56DE\u6A21\u578B\u76EE\u5F55\u3002");
   if (!data.models.length) return element("p", "muted", "\u672A\u627E\u5230\u9884\u7F6E\u6A21\u578B\uFF0C\u53EF\u5728\u65B0\u5EFA\u4EFB\u52A1\u65F6\u624B\u52A8\u586B\u5199\u670D\u52A1\u5668\u6A21\u578B\u76EE\u5F55\u3002");
-  const content = document.createDocumentFragment();
-  const grid = element("div", "resource-models");
+  const content = element("div", "resource-models");
   for (const model of data.models) {
-    const card = element("article", "resource-item resource-model");
-    const heading = element("div");
-    heading.translate = false;
-    heading.append(element("h3", "", model.display_name || model.id));
-    if (model.display_name && model.display_name !== model.id) heading.append(element("p", "resource-id", model.id));
-    card.append(heading, facts([
-      ["\u67B6\u6784", model.architecture],
-      ["\u7CBE\u5EA6 / \u91CF\u5316", model.quant],
-      ["\u53C2\u6570\u91CF", model.params_b == null ? null : `${model.params_b}B`],
-      ["\u9884\u8BA1 GPU", model.estimated_gpus == null ? "\u5F85\u9884\u68C0" : `${model.estimated_gpus} \u5F20`, true]
-    ]));
-    const supported = supportsRunModel(model);
-    if (supported) {
-      card.append(button(model.reason ? "\u91CD\u65B0\u9884\u68C0" : "\u65B0\u5EFA\u4EFB\u52A1", () => newRun(model.id), "secondary"));
-    } else {
-      card.append(element("span", "resource-neutral", "\u4EC5\u5C55\u793A"));
-    }
-    if (model.reason) card.append(element("p", "resource-warning", `\u4E0D\u7B26\u5408\u5B9E\u9A8C\u8981\u6C42\uFF1A${model.reason}`));
-    grid.append(card);
+    const card = el(content, "article", null, "resource-item resource-model");
+    const open = action(card, "", () => {
+      const detail = element("div", "resource-detail");
+      detail.append(element("h3", "", model.display_name || model.id, true));
+      if (model.display_name && model.display_name !== model.id) detail.append(element("code", "", model.id, true));
+      detail.append(facts([
+        ["\u67B6\u6784", model.architecture],
+        ["\u7CBE\u5EA6 / \u91CF\u5316", model.quant],
+        ["\u53C2\u6570\u91CF", model.params_b == null ? null : `${model.params_b}B`],
+        ["\u9884\u8BA1 GPU", model.estimated_gpus == null ? "\u5F85\u9884\u68C0" : `${model.estimated_gpus} \u5F20`, true]
+      ]));
+      if (model.reason) el(detail, "p", `\u4E0D\u7B26\u5408\u5B9E\u9A8C\u8981\u6C42\uFF1A${model.reason}`, "resource-warning");
+      if (supportsRunModel(model)) {
+        action(detail, model.reason ? "\u91CD\u65B0\u9884\u68C0" : "\u65B0\u5EFA\u4EFB\u52A1", () => {
+          drawer.close();
+          newRun(model.id);
+        }, "primary", "plus");
+      } else el(detail, "span", "\u4EC5\u5C55\u793A", "muted");
+      drawer.show(detail);
+    }, "resource-open", "flask");
+    open.append(element("strong", "", model.display_name || model.id, true));
+    if (model.quant) open.append(element("small", "", model.quant, true));
+    open.insertAdjacentHTML("beforeend", icon("right"));
   }
-  content.append(element("p", "muted", `\u5171 ${data.models.length} \u4E2A\u6A21\u578B\u3002\u9009\u62E9\u540E\u5C06\u9884\u68C0\u6743\u91CD\u548C GPU\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u63D0\u4EA4\u3002\u4EC5\u5C55\u793A\u7684\u6A21\u578B\u53EF\u5728\u65B0\u5EFA\u4EFB\u52A1\u65F6\u624B\u52A8\u586B\u5199\u76EE\u5F55\u5E76\u9884\u68C0\u3002`), grid);
+  el(content, "p", `\u5171 ${data.models.length} \u4E2A\u6A21\u578B\u3002\u6253\u5F00\u8BE6\u60C5\u540E\u53EF\u53D1\u8D77\u9884\u68C0\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u63D0\u4EA4\u3002\u4EC5\u5C55\u793A\u7684\u6A21\u578B\u53EF\u5728\u65B0\u5EFA\u4EFB\u52A1\u65F6\u624B\u52A8\u586B\u5199\u76EE\u5F55\u5E76\u9884\u68C0\u3002`, "muted");
   return content;
 }
 function mountResources(panel, { request, signal, settings, openServer, openRun, newRun }) {
   const header = element("div", "page-head");
   const needsL3 = settings().host && !settings().configured;
-  header.append(element("h1", "", "GPU \u4E0E\u6A21\u578B"), needsL3 ? button("\u67E5\u770B\u6DF1\u5EA6\u4F18\u5316\u72B6\u6001", () => openRun()) : button("\u670D\u52A1\u5668\u8BBE\u7F6E", () => openServer()));
+  const title = el(header, "div");
+  el(title, "h1", "GPU \u4E0E\u6A21\u578B");
+  const tools = el(header, "div", null, "resource-heading");
+  action(tools, needsL3 ? "\u67E5\u770B\u6DF1\u5EA6\u4F18\u5316\u72B6\u6001" : "\u670D\u52A1\u5668\u8BBE\u7F6E", needsL3 ? () => openRun() : openServer, "secondary", "adjust");
   const setup = element("p", "panel-card muted", needsL3 ? "SSH \u670D\u52A1\u5668\u5DF2\u914D\u7F6E\u3002\u542F\u7528 L3 \u540E\u53EF\u5728\u8FD9\u91CC\u9009\u62E9\u6DF1\u5EA6\u4F18\u5316\u7684 GPU \u548C\u6A21\u578B\u3002" : "\u8BF7\u5148\u5728\u670D\u52A1\u5668\u8BBE\u7F6E\u4E2D\u914D\u7F6E\u5B9E\u9A8C\u73AF\u5883\uFF0C\u518D\u67E5\u770B GPU \u548C\u6A21\u578B\u76EE\u5F55\u3002");
-  const sections = element("div", "resource-sections");
+  const sections = element("div", "studio-split");
+  const scene = el(sections, "section", null, "studio-scene");
+  const pane = el(sections, "aside", null, "studio-pane");
+  const info = el(pane, "div");
+  info.id = "gpu-details";
+  info.setAttribute("aria-live", "polite");
+  const modelHead = el(pane, "div", null, "resource-heading");
+  el(modelHead, "h2", "\u6A21\u578B\u76EE\u5F55");
+  const models = el(pane, "div");
   panel.replaceChildren(header, setup, sections);
-  function section(title, path, render) {
-    const block = element("section", "panel-card resource-section");
-    const head = element("div", "resource-heading");
-    const status = element("span", "muted");
+  const drawer = detailDrawer(panel, "\u6A21\u578B\u8BE6\u60C5");
+  const template2 = document.createElement("template");
+  template2.innerHTML = resource_board_default;
+  const selection = {};
+  function section(heading, controls, body, label2, path, render) {
+    const status = el(heading, "p", null, "muted");
     status.setAttribute("role", "status");
-    const refresh = button(`\u5237\u65B0${title}`, load, "text-button");
-    const body = element("div", "resource-content");
-    head.append(element("h2", "", title), status, refresh);
-    block.append(head, body);
-    sections.append(block);
+    const refresh = action(controls, label2, load, controls === tools ? "secondary" : "text-button", "refresh");
     let pending2;
     async function load() {
       const config = settings();
       if (!config?.configured) {
         pending2 = null;
+        refresh.hidden = true;
         status.textContent = "";
         body.replaceChildren();
         return;
       }
       if (signal.aborted || pending2 && pending2.revision === config.revision) return;
+      refresh.hidden = false;
       const query = pending2 = { revision: config.revision };
       const current = () => !signal.aborted && pending2 === query && settings()?.revision === query.revision;
       refresh.disabled = true;
+      if (body === scene) info.replaceChildren();
       status.textContent = "\u6B63\u5728\u8BFB\u53D6\u2026";
       body.replaceChildren();
       try {
@@ -4435,8 +4280,22 @@ function mountResources(panel, { request, signal, settings, openServer, openRun,
     }
     return load;
   }
-  const loadGpus = section("GPU \u6E05\u5355", "/v1/gpus", inventory);
-  const loadModels = section("\u6A21\u578B\u76EE\u5F55", "/v1/models", (data) => catalog2(data, newRun));
+  const loadGpus = section(
+    title,
+    tools,
+    scene,
+    "\u5237\u65B0GPU \u6E05\u5355",
+    "/v1/gpus",
+    (data) => inventory(data, template2.content.firstElementChild, info, selection)
+  );
+  const loadModels = section(
+    modelHead,
+    modelHead,
+    models,
+    "\u5237\u65B0\u6A21\u578B\u76EE\u5F55",
+    "/v1/models",
+    (data) => catalog2(data, newRun, drawer)
+  );
   return () => {
     setup.hidden = Boolean(settings()?.configured);
     sections.hidden = !setup.hidden;
@@ -4474,15 +4333,15 @@ function describeS0(job, config) {
 function mountExperimentEntry(root, { request, signal, settings, isVisible, openSetup, openWorkspace, openL3, openAgent, reloadExperiments }, create, onEntry) {
   const title = root.querySelector("#placeholder h2");
   const guide = root.querySelector("#placeholder p");
-  const button2 = root.querySelector("#new-run");
+  const button = root.querySelector("#new-run");
   const config = settings();
   let timer, version = 0, running = false;
   function render(heading, description, label2, action2, badge = "\u5F85\u914D\u7F6E", tone = "warn") {
     title.textContent = heading;
     guide.textContent = description;
-    button2.textContent = label2;
-    button2.disabled = !action2;
-    button2.onclick = action2 || null;
+    button.textContent = label2;
+    button.disabled = !action2;
+    button.onclick = action2 || null;
     onEntry?.({ label: label2, action: action2, badge, tone, glyph: action2 === create ? "plus" : "arrow" });
   }
   function showJob(job) {
@@ -4544,63 +4403,15 @@ function mountExperimentEntry(root, { request, signal, settings, isVisible, open
   };
 }
 
-// src/canvas-ui.js
-var paths = {
-  adjust: "M3 7h3m5 0h10M3 17h10m5 0h3 M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0 -5 0 M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0 -5 0",
-  layers: "m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
-  cube: "m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5",
-  data: "M4 6a8 3.5 0 1 0 16 0 8 3.5 0 1 0-16 0v12c0 4.5 16 4.5 16 0V6M4 12c0 4.5 16 4.5 16 0",
-  gpu: "M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
-  flask: "M9 3h6m-5 0v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M7 14h10",
-  right: "m9 5 7 7-7 7",
-  arrow: "M4 12h16m-6-6 6 6-6 6",
-  down: "m6 9 6 6 6-6",
-  close: "M6 6l12 12M18 6 6 18",
-  refresh: "M20 4v6h-6M4 20v-6h6M4.5 9a8 8 0 0 1 15-1M4.5 16a8 8 0 0 0 15-1",
-  pause: "M6 4h4v16H6zM14 4h4v16h-4z",
-  history: "M3 4v5h5m-5 0a9 9 0 1 1 0 6M12 7v5l3 2",
-  play: "M6 3v18l14-9Z",
-  stop: "M5 5h14v14H5z",
-  chart: "M3 3v18h18M8 16V9m5 7V4m5 12v-5",
-  plus: "M4 12h16M12 4v16",
-  check: "m4 12 5 5L20 6",
-  file: "M5 3h9l5 5v13H5zM14 3v5h5M9 12h6m-6 4h4",
-  download: "M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5",
-  code: "m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
-  pulse: "M2 12h5l3-9 4 18 3-9h5",
-  minus: "M4 12h16",
-  fit: "M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6",
-  pointer: "m4 3 16 10-8 1-4 7Z",
-  hand: "M6 12V6a1.5 1.5 0 1 1 3 0v5-7a1.5 1.5 0 1 1 3 0v7-6a1.5 1.5 0 1 1 3 0v7-4a1.5 1.5 0 1 1 3 0v7c0 9-10 8-12 4l-4-7q-.5-3 2-2l2 2Z",
-  target: "M12 1v4m0 14v4M1 12h4m14 0h4M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"
-};
-function icon(key, size2 = 17) {
-  return `<svg aria-hidden="true" width="${size2}" height="${size2}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
-}
-function el(parent, tag, text2, cls) {
-  const node = document.createElement(tag);
-  if (text2 != null) node.textContent = text2;
-  if (cls) node.className = cls;
-  parent.append(node);
-  return node;
-}
-function action(root, label2, onClick, cls = "btn", glyph) {
-  const b = el(root, "button", label2, cls);
-  if (glyph) b.insertAdjacentHTML("afterbegin", icon(glyph));
-  b.type = "button";
-  b.onclick = onClick;
-  return b;
-}
-
 // src/canvas.js
 var worldWidth = 1340;
 var worldHeight = 540;
 var clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 function tool(parent, glyph, title, run) {
-  const button2 = action(parent, "", run, "studio-tool", glyph);
-  button2.title = title;
-  button2.setAttribute("aria-label", title);
-  return button2;
+  const button = action(parent, "", run, "studio-tool", glyph);
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  return button;
 }
 function mountCanvas(root, { signal, isVisible }, title) {
   const studio = document.createElement("section");
@@ -4696,8 +4507,8 @@ function viewport({ main, surface, scene, footer, signal }) {
   const pan = tool(tools, "hand", "\u5E73\u79FB", () => hand(true));
   el(tools, "i");
   tool(tools, "minus", "\u7F29\u5C0F", () => zoom(scale2 / 1.15));
-  const percent2 = action(tools, "100%", () => zoom(1), "studio-tool studio-zoom");
-  percent2.title = "\u6062\u590D\u539F\u59CB\u5927\u5C0F";
+  const percent = action(tools, "100%", () => zoom(1), "studio-tool studio-zoom");
+  percent.title = "\u6062\u590D\u539F\u59CB\u5927\u5C0F";
   tool(tools, "plus", "\u653E\u5927", () => zoom(scale2 * 1.15));
   el(tools, "i");
   tool(tools, "fit", "\u9002\u5E94\u753B\u5E03", fit);
@@ -4745,7 +4556,7 @@ function viewport({ main, surface, scene, footer, signal }) {
     y = clamp(y, -worldHeight * scale2 * 0.8, height - worldHeight * scale2 * 0.2);
     scene.style.transform = `translate(${x}px,${y}px) scale(${scale2})`;
     main.style.setProperty("--origin", `${x}px ${y}px`);
-    percent2.textContent = `${Math.round(scale2 * 100)}%`;
+    percent.textContent = `${Math.round(scale2 * 100)}%`;
     refresh();
   }
   function resize() {
@@ -5486,9 +5297,9 @@ function mountExperimentCanvas(root, context, $, { inspectStage, startStage, del
   tabBar.setAttribute("aria-label", "\u5B9E\u9A8C\u8BE6\u60C5");
   const buttons = {};
   for (const [key, [label3]] of Object.entries(tabs)) {
-    const button2 = action(tabBar, label3, () => inspect(key), "experiment-tab");
-    button2.dataset.experimentTab = key;
-    buttons[key] = button2;
+    const button = action(tabBar, label3, () => inspect(key), "experiment-tab");
+    button.dataset.experimentTab = key;
+    buttons[key] = button;
   }
   drawer.append(layout);
   let entry, view, tab = "runs";
@@ -5496,7 +5307,7 @@ function mountExperimentCanvas(root, context, $, { inspectStage, startStage, del
     if (buttons[key].hidden) return;
     if (key === "stage") inspectStage(code);
     tab = layout.dataset.tab = key;
-    for (const [id, button2] of Object.entries(buttons)) button2.setAttribute("aria-pressed", String(id === key));
+    for (const [id, button] of Object.entries(buttons)) button.setAttribute("aria-pressed", String(id === key));
     const title2 = key === "automation" ? view.automation : tabs[key][1];
     canvas.open(title2);
   }
@@ -5658,17 +5469,17 @@ function mountExperimentCanvas(root, context, $, { inspectStage, startStage, del
     }
   };
 }
-function caption(button2, label2, glyph) {
-  button2.textContent = label2;
-  button2.insertAdjacentHTML("afterbegin", icon(glyph));
+function caption(button, label2, glyph) {
+  button.textContent = label2;
+  button.insertAdjacentHTML("afterbegin", icon(glyph));
 }
 function renderMeasurements(proof, evidence, hasEvidence, inspect) {
   proof.replaceChildren();
   function row(name, value, tab, code, tone2) {
-    const button2 = action(proof, "", () => inspect(tab, code), "proof-row");
-    el(button2, "span", name);
-    const reading = el(button2, "b", value, tone2);
-    button2.insertAdjacentHTML("beforeend", icon("right", 14));
+    const button = action(proof, "", () => inspect(tab, code), "proof-row");
+    el(button, "span", name);
+    const reading = el(button, "b", value, tone2);
+    button.insertAdjacentHTML("beforeend", icon("right", 14));
     return reading;
   }
   const perf = evidence.s5_performance, stress = evidence.s5_stress?.arms, quality = evidence.s6_quality;
@@ -5762,15 +5573,15 @@ function mountDial(body, inspect) {
       legend.style.setProperty("--count", parts.length || 1);
       leaders.innerHTML = leadersFor(parts);
       for (const part of parts) {
-        const button2 = part.button = action(legend, "", () => choose(part.index), "dial-callout");
-        button2.dataset.hotspot = part.index;
-        button2.translate = !part.measured;
-        button2.title = part.name;
-        button2.style.setProperty("--tint", `var(--sector-${part.index})`);
-        button2.style.setProperty("--label-y", part.y + "px");
-        button2.classList.toggle("right", part.mid > 50);
-        el(button2, "span", part.name);
-        el(button2, "b", part.pct.toFixed(2) + "%");
+        const button = part.button = action(legend, "", () => choose(part.index), "dial-callout");
+        button.dataset.hotspot = part.index;
+        button.translate = !part.measured;
+        button.title = part.name;
+        button.style.setProperty("--tint", `var(--sector-${part.index})`);
+        button.style.setProperty("--label-y", part.y + "px");
+        button.classList.toggle("right", part.mid > 50);
+        el(button, "span", part.name);
+        el(button, "b", part.pct.toFixed(2) + "%");
       }
     }
     live2 = (run ? tone : entry.tone) === "live" && !problem;
@@ -6068,15 +5879,15 @@ function mountConsole(root, context) {
   }
   function renderRuns() {
     $("runs").replaceChildren(...state2.runs.map((run) => {
-      const button2 = document.createElement("button");
-      button2.type = "button";
-      button2.className = "run-button";
-      button2.dataset.runId = run.run_id;
-      button2.setAttribute("aria-current", String(state2.id === run.run_id));
-      button2.append(rawElement("strong", run.model), element5("span", labelFor(run)), rawElement("small", run.run_id));
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "run-button";
+      button.dataset.runId = run.run_id;
+      button.setAttribute("aria-current", String(state2.id === run.run_id));
+      button.append(rawElement("strong", run.model), element5("span", labelFor(run)), rawElement("small", run.run_id));
       const policy = runPolicy(run);
-      if (policy) button2.append(element5("small", policy));
-      return button2;
+      if (policy) button.append(element5("small", policy));
+      return button;
     }));
     $("runs-empty").hidden = state2.runs.length > 0;
     $("runs-empty").textContent = archive ? "\u6B64\u7248\u672C\u6CA1\u6709\u53EF\u67E5\u770B\u7684\u5B9E\u9A8C\u3002" : "\u8FD8\u6CA1\u6709\u5B9E\u9A8C\u4EFB\u52A1\u3002";
@@ -6303,7 +6114,7 @@ function mountConsole(root, context) {
         heading.after(note);
       }
     }
-    $("stages").querySelectorAll("button").forEach((button2) => button2.setAttribute("aria-pressed", String(button2.dataset.code === code)));
+    $("stages").querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.code === code)));
   }
   function renderStages(run) {
     const context2 = archive + "/" + run.run_id + "/" + run.next_stage;
@@ -6319,21 +6130,21 @@ function mountConsole(root, context) {
     $("stages").replaceChildren(...stages2.map(({ code, name, complete, current }) => {
       const item = element5("li", "");
       item.className = "stage";
-      const button2 = element5("button", "");
-      button2.type = "button";
-      button2.dataset.code = code;
-      button2.setAttribute("aria-controls", "stage-detail");
+      const button = element5("button", "");
+      button.type = "button";
+      button.dataset.code = code;
+      button.setAttribute("aria-controls", "stage-detail");
       if (complete) {
         item.classList.add("done");
-        button2.setAttribute("aria-label", code + " " + name + "\uFF0C\u5DF2\u5B8C\u6210");
+        button.setAttribute("aria-label", code + " " + name + "\uFF0C\u5DF2\u5B8C\u6210");
       } else if (current) {
         item.classList.add("current");
         if (run.status === "running" || code === "S3" && (automating(run) || developmentInfo(run)?.status === "running")) item.classList.add("running");
-        button2.setAttribute("aria-current", "step");
+        button.setAttribute("aria-current", "step");
       }
-      button2.append(element5("strong", code), element5("span", name));
-      button2.addEventListener("click", () => inspectStage(code));
-      item.append(button2);
+      button.append(element5("strong", code), element5("span", name));
+      button.addEventListener("click", () => inspectStage(code));
+      item.append(button);
       return item;
     }));
   }
@@ -6858,10 +6669,10 @@ function mountConsole(root, context) {
     }
   };
   $("runs").addEventListener("click", (event) => {
-    const button2 = event.target.closest("button[data-run-id]");
-    if (!button2) return;
-    if (button2.dataset.runId !== state2.id) {
-      selectRun(state2.runs.find((row) => row.run_id === button2.dataset.runId));
+    const button = event.target.closest("button[data-run-id]");
+    if (!button) return;
+    if (button.dataset.runId !== state2.id) {
+      selectRun(state2.runs.find((row) => row.run_id === button.dataset.runId));
       void sync();
     }
     canvas?.inspect("stage");
@@ -6874,9 +6685,9 @@ function mountConsole(root, context) {
     const run = state2.run;
     if (readOnlyReason() || !run?.managed || run.task_managed || $("delete-run").disabled || automating(run) || ["queued", "running", "pausing"].includes(run.status)) return;
     if (!window.confirm(translate(event.currentTarget, "\u5220\u9664\u4EFB\u52A1 " + run.run_id + "\uFF1F\u4EFB\u52A1\u5C06\u4ECE\u63A7\u5236\u53F0\u79FB\u9664\uFF0C\u5B9E\u9A8C\u6570\u636E\u4F1A\u4FDD\u7559\u3002"))) return;
-    const button2 = event.currentTarget;
+    const button = event.currentTarget;
     deleting = true;
-    button2.disabled = true;
+    button.disabled = true;
     try {
       await request(endpoint(run.run_id), { method: "DELETE" });
       await refresh();
@@ -7019,15 +6830,15 @@ function mountConsole(root, context) {
   });
   $("start-stage").addEventListener("click", startStage);
   async function startStage() {
-    const button2 = $("start-stage");
-    if (signal.aborted || !isVisible() || !state2.run || button2.disabled) return;
+    const button = $("start-stage");
+    if (signal.aborted || !isVisible() || !state2.run || button.disabled) return;
     const id = state2.id;
     const start = nextStart(state2.run);
     if (!start) return;
     if (start.setup) return context.openAgent();
     let body = start.body;
     if (start.mechanismReview) {
-      const finding = window.prompt(translate(button2, "\u8BF7\u586B\u5199\u4F60\u5728\u4E24\u4EFD\u8FFD\u8E2A\u4E2D\u6838\u5BF9\u7684\u76EE\u6807\u7B97\u5B50\u3001\u8017\u65F6\u53D8\u5316\u548C\u7ED3\u8BBA\u3002"));
+      const finding = window.prompt(translate(button, "\u8BF7\u586B\u5199\u4F60\u5728\u4E24\u4EFD\u8FFD\u8E2A\u4E2D\u6838\u5BF9\u7684\u76EE\u6807\u7B97\u5B50\u3001\u8017\u65F6\u53D8\u5316\u548C\u7ED3\u8BBA\u3002"));
       if (finding === null) return;
       if (finding.trim().length < 10) {
         notice("\u8BF7\u586B\u5199\u81F3\u5C11 10 \u4E2A\u5B57\u7B26\u7684\u673A\u5236\u6838\u5BF9\u7ED3\u8BBA\u3002", true);
@@ -7035,7 +6846,7 @@ function mountConsole(root, context) {
       }
       body = { ...body, finding: finding.trim() };
     }
-    button2.disabled = true;
+    button.disabled = true;
     if (canvas) canvas.start.disabled = true;
     try {
       const result = await post(endpoint(id, start.url), body);
@@ -7045,7 +6856,7 @@ function mountConsole(root, context) {
     } catch (error) {
       notice(error.message, true);
     } finally {
-      button2.disabled = false;
+      button.disabled = false;
       if (canvas) canvas.start.disabled = false;
     }
   }
@@ -7064,8 +6875,8 @@ function mountConsole(root, context) {
       notice("\u8BF7\u9009\u62E9\u51B3\u5B9A\u5E76\u586B\u5199\u9A8C\u6536\u53E3\u5F84\u3002", true);
       return;
     }
-    const button2 = event.submitter;
-    button2.disabled = true;
+    const button = event.submitter;
+    button.disabled = true;
     try {
       await post(endpoint(id, "/s1/review"), {
         decision,
@@ -7083,7 +6894,7 @@ function mountConsole(root, context) {
     } catch (error) {
       notice(isCurrent() ? error.message : `\u4EFB\u52A1 ${id}\uFF1A${error.message}`, true);
     } finally {
-      button2.disabled = false;
+      button.disabled = false;
     }
   });
   function leave() {
@@ -7126,7 +6937,7 @@ function mountConsole(root, context) {
 }
 
 // src/server-view.html
-var server_view_default2 = '<section class="server-view">\n  <header class="page-head">\n    <div>\n      <h1>\u670D\u52A1\u5668\u914D\u7F6E</h1>\n      <p class="muted">\u5148\u6D4B\u8BD5 SSH \u8FDE\u63A5\uFF0C\u518D\u68C0\u67E5\u5B9E\u9A8C\u73AF\u5883\u3002\u4FDD\u5B58\u540E\uFF0C\u5DE5\u4F5C\u53F0\u624D\u4F1A\u5207\u6362\u670D\u52A1\u5668\u3002</p>\n    </div>\n    <button class="secondary" data-action="reload">\u91CD\u65B0\u52A0\u8F7D\u914D\u7F6E</button>\n  </header>\n  <section class="server-current panel-card">\n    <div>\n      <h2>\u5F53\u524D\u751F\u6548</h2>\n      <p data-active></p>\n      <p class="muted" data-root></p>\n    </div>\n    <div>\n      <strong data-opencode></strong>\n      <p class="muted">\u5728\u300C\u670D\u52A1\u5668\u73AF\u5883 \u2192 L3 \u667A\u80FD\u52A9\u624B\u300D\u53EF\u590D\u7528 AGH \u5DF2\u6709\u6A21\u578B\u8D26\u6237\uFF0C\u6216\u660E\u786E\u9009\u62E9 OpenCode \u517C\u5BB9\u6A21\u5F0F\u3002\u52A9\u624B\u914D\u7F6E\u4E0E SSH \u8FDE\u63A5\u5206\u5F00\u4FDD\u5B58\u3002</p>\n    </div>\n  </section>\n  <fieldset class="server-editor panel-card">\n    <div class="server-row">\n      <h2>\u8FDE\u63A5\u65B9\u5F0F</h2>\n      <span data-draft></span>\n      <button class="text-button" data-action="discard">\u653E\u5F03\u4FEE\u6539</button>\n    </div>\n    <div class="server-modes">\n      <label><input type="radio" name="server-mode" value="ssh"> \u8FDC\u7A0B SSH</label>\n      <label><input type="radio" name="server-mode" value="inherit"> \u7EE7\u627F\u542F\u52A8\u73AF\u5883</label>\n    </div>\n    <p class="muted" data-inherit hidden>\u4FDD\u5B58\u5C06\u79FB\u9664\u5DE5\u4F5C\u53F0\u7684 SSH \u914D\u7F6E\uFF0C\u6062\u590D AGH \u542F\u52A8\u65F6\u7684 PAA \u73AF\u5883\u53D8\u91CF\u3002\u82E5\u542F\u52A8\u73AF\u5883\u672A\u6307\u5B9A SSH\uFF0C\u5C06\u4F7F\u7528\u672C\u673A\u73AF\u5883\u3002\u6B64\u5904\u4E0D\u80FD\u6307\u5B9A\u672C\u5730\u6267\u884C\u547D\u4EE4\u3002</p>\n    <div data-ssh>\n      <h2>1 \xB7 \u8FDE\u63A5 GPU \u670D\u52A1\u5668</h2>\n      <p class="muted" data-ssh-help></p>\n      <div class="server-fields server-login">\n        <label class="field">\u4E3B\u673A\u5730\u5740\u6216 SSH \u522B\u540D<input name="host" placeholder="gpu-prod" required pattern="\\S+" autocomplete="off" spellcheck="false"></label>\n        <label class="field">\u7528\u6237\u540D\uFF08\u9009\u586B\uFF09<input name="user" placeholder="\u4F7F\u7528 SSH \u9ED8\u8BA4\u7528\u6237" autocomplete="off" spellcheck="false"></label>\n        <label class="field">\u7AEF\u53E3<input name="port" type="number" min="1" max="65535" required></label>\n        <label class="field server-wide">\u79C1\u94A5\u8DEF\u5F84\uFF08\u9009\u586B\uFF09<input name="key" autocomplete="off" autocapitalize="off" spellcheck="false"></label>\n      </div>\n      <p class="muted">\u53EA\u586B\u5199 AGH \u4E3B\u673A\u4E0A\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4E0D\u4E0A\u4F20\u79C1\u94A5\u3002\u4E0D\u8981\u7C98\u8D34\u5BC6\u7801\u6216\u5BC6\u94A5\u5185\u5BB9\u3002\u7559\u7A7A\u65F6\u4F7F\u7528\u9ED8\u8BA4 SSH \u914D\u7F6E\u6216 SSH Agent\u3002</p>\n      <button class="secondary" data-action="connect">\u6D4B\u8BD5\u8FDE\u63A5</button>\n      <div data-connect role="status"></div>\n      <h2>2 \xB7 \u914D\u7F6E\u8FDC\u7A0B\u5B9E\u9A8C\u73AF\u5883</h2>\n      <p class="muted">\u4EE5\u4E0B\u5747\u4E3A\u8FDC\u7A0B Linux \u670D\u52A1\u5668\u4E0A\u4EE5 / \u5F00\u5934\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4E0D\u652F\u6301 ~ \u6216\u73AF\u5883\u53D8\u91CF\u3002\u76EE\u5F55\u793A\u4F8B\u4EC5\u4F9B\u53C2\u8003\u3002</p>\n      <div class="server-fields">\n        <label class="field">\u5B9E\u9A8C\u9A71\u52A8\u5165\u53E3<input name="driver" required pattern="/.*/source-override-code/bin/run\\.py|/source-override-code/bin/run\\.py" title="\u8BF7\u8F93\u5165\u4EE5 /source-override-code/bin/run.py \u7ED3\u5C3E\u7684\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/srv/paa/drivers/source-override-code/bin/run.py" spellcheck="false"></label>\n        <label class="field">\u7AD9\u70B9\u914D\u7F6E\u6587\u4EF6<input name="site" required pattern="/.+" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/srv/paa/config/site.json" spellcheck="false"></label>\n        <label class="field">\u53C2\u8003\u5B9E\u9A8C\u76EE\u5F55\uFF08\u5DF2\u5C01\u5B58 S0\uFF09<input name="reference" required pattern="/.+" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/srv/paa/reference" spellcheck="false"></label>\n        <label class="field">\u4EFB\u52A1\u6839\u76EE\u5F55\uFF08\u53EF\u5199\uFF09<input name="runs" required pattern="/.+" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/srv/paa/runs" spellcheck="false"></label>\n      </div>\n      <p class="muted">\u8FDC\u7AEF\u9700\u9884\u88C5 Linux\u3001Python 3.12\u3001Git\u3001NVIDIA \u9A71\u52A8\u3001CUDA\u3001PyTorch\u3001SGLang \u6E90\u7801\u548C Nsight Systems\uFF0C\u5E76\u51C6\u5907\u4E24\u5957\u5B9E\u9A8C\u9A71\u52A8\u3001\u6A21\u578B\u6743\u91CD\u3001\u5206\u8BCD\u5668\u4E0E\u8BC4\u6D4B\u6570\u636E\u3002\u8BF7\u4FDD\u7559 PAA \u968F\u9644\u7684\u516C\u5F00\u7ECF\u9A8C\u76EE\u5F55\uFF0CL3 \u4F1A\u79BB\u7EBF\u68C0\u7D22\u5176\u4E2D\u7684\u7ECF\u9A8C\u4EE5\u751F\u6210\u5019\u9009\u65B9\u6848\u3002</p>\n      <p class="server-limit">OpenCode \u5728 SSH \u4E0A\u4EC5\u652F\u6301\u590D\u6838\u3002\u65B0\u5EFA\u6DF1\u5EA6\u4F18\u5316\u5B9E\u9A8C\u8BF7\u5728\u300C\u670D\u52A1\u5668\u73AF\u5883\u300D\u521D\u59CB\u5316\u6258\u7BA1 SSH \u5DE5\u4F5C\u533A\u3001\u542F\u7528 L3 \u5E76\u914D\u7F6E AGH \u6A21\u578B\u3002</p>\n      <button class="secondary" data-action="check">\u68C0\u67E5\u73AF\u5883</button>\n      <div data-check role="status"></div>\n    </div>\n    <footer class="server-row">\n      <button class="primary" data-action="save">\u4FDD\u5B58\u914D\u7F6E</button>\n      <span class="muted">\u5207\u6362\u524D\u8BF7\u5148\u7ED3\u675F\u6B63\u5728\u8FD0\u884C\u7684\u4EFB\u52A1\u3002\u6D4B\u8BD5\u548C\u68C0\u67E5\u4E0D\u4F1A\u4FDD\u5B58\u4FEE\u6539\u3002</span>\n    </footer>\n  </fieldset>\n  <div class="server-row" data-feedback hidden>\n    <p role="status"></p>\n    <button class="secondary" data-action="gpu" hidden>\u67E5\u770B GPU \u8D44\u6E90</button>\n  </div>\n</section>\n';
+var server_view_default2 = '<section class="server-view">\n  <header class="page-head">\n    <div>\n      <h1>\u624B\u52A8\u914D\u7F6E</h1>\n      <p class="muted">\u4EC5\u7528\u4E8E\u5DF2\u6709\u5B9E\u9A8C\u73AF\u5883\u3002\u52A9\u624B\u8D26\u6237\u5728\u300C\u670D\u52A1\u5668\u73AF\u5883\u300D\u4E2D\u5355\u72EC\u7BA1\u7406\u3002</p>\n    </div>\n    <button class="secondary" data-action="reload">\n      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 9a8 8 0 1 0-.3 7M20 4v5h-5"/></svg>\n      <span>\u91CD\u65B0\u52A0\u8F7D\u914D\u7F6E</span>\n    </button>\n  </header>\n  <div class="studio-split">\n    <section class="studio-scene">\n      <div class="server-current">\n        <span>\u5F53\u524D\u751F\u6548</span>\n        <h2 data-active></h2>\n        <p class="muted" data-root></p>\n      </div>\n      <svg class="studio-art server-wiring" viewBox="0 0 680 510" aria-hidden="true" text-anchor="middle">\n        <defs>\n          <pattern id="wire-grid" width="64" height="32" patternUnits="userSpaceOnUse">\n            <path d="M0 0L64 32M0 32L64 0" stroke="var(--grid-line)"/>\n          </pattern>\n          <radialGradient id="wire-fall"><stop stop-color="white"/><stop offset="1"/></radialGradient>\n          <mask id="wire-fade"><ellipse cx="340" cy="370" rx="390" ry="164" fill="url(#wire-fall)"/></mask>\n          <linearGradient id="wire-case" x2="1" y2="1"><stop stop-color="#4067a0"/><stop offset="1" stop-color="#10203d"/></linearGradient>\n          <g id="wire-layer">\n            <path d="M-68 0v17l68 30 68-30V0" fill="#192f54" stroke="#81a9d9"/>\n            <path d="M0 -30 68 0 0 30 -68 0Z" fill="url(#wire-case)" stroke="#99bbdf"/>\n            <path d="M-59 11l31 14m49 2 38-17" stroke="currentColor" stroke-width="3"/>\n          </g>\n          <g id="wire-stack">\n            <ellipse cy="48" rx="89" ry="34" stroke="currentColor" fill="var(--glow)"/>\n            <ellipse cy="48" rx="76" ry="27" stroke="currentColor" fill="none" opacity=".45"/>\n            <use href="#wire-layer" y="14"/>\n            <use href="#wire-layer" y="-10"/>\n          </g>\n          <path id="wire-line" d="M0 0h34l32 98h34" fill="none"/>\n        </defs>\n        <g transform="translate(120 279)" data-state="passed">\n          <use href="#wire-stack"/>\n          <path class="wire-icon" transform="translate(-18 -84) scale(1.5)" d="M2 4h20v16H2zM6 9l3 3-3 3m6 0h5"/>\n          <text y="110">AGH \u4E3B\u673A</text>\n          <text y="137">\u672C\u673A</text>\n        </g>\n        <g transform="translate(340 181)" data-node="connect">\n          <g transform="translate(-159 106) scale(1 -1)">\n            <use class="wire-base" href="#wire-line"/>\n            <use class="wire-stream" href="#wire-line"/>\n          </g>\n          <use href="#wire-stack"/>\n          <path class="wire-icon" transform="translate(-18 -84) scale(1.5)" d="M4 4h16v16H4zM8 9h8M8 13h5M8 17h3"/>\n          <text y="110" data-route></text>\n          <text y="137" data-state-label></text>\n        </g>\n        <g transform="translate(560 279)" data-node="check">\n          <g transform="translate(-159 -90)">\n            <use class="wire-base" href="#wire-line"/>\n            <use class="wire-stream" href="#wire-line"/>\n          </g>\n          <use href="#wire-stack"/>\n          <use href="#wire-layer" y="-34"/>\n          <path class="wire-icon" transform="translate(-18 -106) scale(1.5)" d="M3 3h18v7H3zM3 14h18v7H3zM6 7h1m-1 10h1"/>\n          <text y="110">\u5B9E\u9A8C\u73AF\u5883</text>\n          <text y="137" data-state-label></text>\n        </g>\n      </svg>\n      <p class="muted">\u6D4B\u8BD5\u548C\u68C0\u67E5\u53EA\u9488\u5BF9\u8349\u7A3F\uFF0C\u4FDD\u5B58\u540E\u624D\u5207\u6362\u73AF\u5883\u3002</p>\n    </section>\n    <aside class="studio-pane">\n      <div class="server-row" data-feedback hidden>\n        <p role="status"></p>\n        <button class="secondary" data-action="gpu" hidden>\u67E5\u770B GPU \u8D44\u6E90</button>\n      </div>\n      <fieldset class="server-editor">\n        <div class="server-row">\n          <button class="text-button" data-action="back" aria-label="\u8FD4\u56DE\u8FDE\u63A5\u65B9\u5F0F" hidden>\n            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>\n          </button>\n          <h2 tabindex="-1">\u8FDE\u63A5\u65B9\u5F0F</h2>\n          <span class="studio-badge" data-draft></span>\n        </div>\n        <div class="server-step" data-summary>\n          <fieldset class="server-modes" aria-label="\u8FDE\u63A5\u65B9\u5F0F">\n            <label><input type="radio" name="server-mode" value="ssh"> \u8FDC\u7A0B SSH</label>\n            <label><input type="radio" name="server-mode" value="inherit"> \u7EE7\u627F\u542F\u52A8\u73AF\u5883</label>\n          </fieldset>\n          <p class="muted" data-inherit hidden>\u4FDD\u5B58\u5C06\u79FB\u9664\u5DE5\u4F5C\u53F0\u7684 SSH \u914D\u7F6E\uFF0C\u6062\u590D AGH \u542F\u52A8\u65F6\u7684 PAA \u73AF\u5883\u53D8\u91CF\u3002\u82E5\u542F\u52A8\u73AF\u5883\u672A\u6307\u5B9A SSH\uFF0C\u5C06\u4F7F\u7528\u672C\u673A\u73AF\u5883\u3002\u6B64\u5904\u4E0D\u80FD\u6307\u5B9A\u672C\u5730\u6267\u884C\u547D\u4EE4\u3002</p>\n          <div data-ssh>\n            <button class="server-link" data-action="login">\n              <span class="server-tile" aria-hidden="true">01</span>\n              <span><strong>SSH \u767B\u5F55</strong><span data-target></span></span>\n              <small data-state-label></small>\n              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>\n            </button>\n            <button class="server-link" data-action="remote">\n              <span class="server-tile" aria-hidden="true">02</span>\n              <span><strong>\u8FDC\u7A0B\u5B9E\u9A8C\u73AF\u5883</strong><span data-target></span></span>\n              <small data-state-label></small>\n              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>\n            </button>\n            <p class="muted">\u79C1\u94A5\u53EA\u586B\u5199 AGH \u4E3B\u673A\u4E0A\u7684\u8DEF\u5F84\u3002\u5B9E\u9A8C\u9A71\u52A8\u3001\u7AD9\u70B9\u914D\u7F6E\u3001S0 \u548C\u4EFB\u52A1\u6839\u76EE\u5F55\u4F7F\u7528\u670D\u52A1\u5668\u7EDD\u5BF9\u8DEF\u5F84\u3002</p>\n            <button class="secondary" data-action="continue">\n              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>\n              <span></span>\n            </button>\n          </div>\n          <p class="muted" data-opencode></p>\n          <footer>\n            <p class="muted">\u5207\u6362\u524D\u8BF7\u5148\u7ED3\u675F\u6B63\u5728\u8FD0\u884C\u7684\u4EFB\u52A1\u3002\u6D4B\u8BD5\u548C\u68C0\u67E5\u4E0D\u4F1A\u4FDD\u5B58\u4FEE\u6539\u3002</p>\n            <p class="server-limit" data-warning hidden>\u68C0\u67E5\u672A\u901A\u8FC7\u3002\u4FDD\u5B58\u914D\u7F6E\u4E0D\u4F1A\u89E3\u51B3\u68C0\u67E5\u4E2D\u53D1\u73B0\u7684\u95EE\u9898\u3002</p>\n            <div class="server-row">\n              <button class="text-button" data-action="discard">\u653E\u5F03\u4FEE\u6539</button>\n              <button class="primary" data-action="save">\n                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>\n                <span>\u4FDD\u5B58\u914D\u7F6E</span>\n              </button>\n            </div>\n          </footer>\n        </div>\n        <div class="server-step" data-step="login" hidden>\n          <p class="muted" data-ssh-help></p>\n          <fieldset class="server-fields server-login">\n            <label class="field server-wide">\u4E3B\u673A\u5730\u5740\u6216 SSH \u522B\u540D<input name="host" required pattern="\\S+" autocomplete="off" autocapitalize="off" spellcheck="false"></label>\n            <label class="field">\u7528\u6237\u540D\uFF08\u9009\u586B\uFF09<input name="user" placeholder="\u4F7F\u7528 SSH \u9ED8\u8BA4\u7528\u6237" autocomplete="off" autocapitalize="off" spellcheck="false"></label>\n            <label class="field">\u7AEF\u53E3<input name="port" type="number" min="1" max="65535" required></label>\n            <label class="field server-wide">\u79C1\u94A5\u8DEF\u5F84\uFF08\u9009\u586B\uFF09<input name="key" autocomplete="off" autocapitalize="off" spellcheck="false"></label>\n          </fieldset>\n          <p class="muted">\u53EA\u586B\u5199 AGH \u4E3B\u673A\u4E0A\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4E0D\u4E0A\u4F20\u79C1\u94A5\u3002\u4E0D\u8981\u7C98\u8D34\u5BC6\u7801\u6216\u5BC6\u94A5\u5185\u5BB9\u3002\u7559\u7A7A\u65F6\u4F7F\u7528\u9ED8\u8BA4 SSH \u914D\u7F6E\u6216 SSH Agent\u3002</p>\n          <div data-connect role="status"></div>\n        </div>\n        <div class="server-step" data-step="remote" hidden>\n          <p class="muted">\u4F7F\u7528\u8FDC\u7A0B Linux \u670D\u52A1\u5668\u4E0A\u4EE5 / \u5F00\u5934\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4E0D\u652F\u6301 ~ \u6216\u73AF\u5883\u53D8\u91CF\u3002</p>\n          <fieldset class="server-fields">\n            <label class="field">\u5B9E\u9A8C\u9A71\u52A8\u5165\u53E3<input name="driver" required pattern="/.*/source-override-code/bin/run\\.py|/source-override-code/bin/run\\.py" title="\u8BF7\u8F93\u5165\u4EE5 /source-override-code/bin/run.py \u7ED3\u5C3E\u7684\u7EDD\u5BF9\u8DEF\u5F84" autocomplete="off" autocapitalize="off" spellcheck="false"></label>\n            <label class="field">\u7AD9\u70B9\u914D\u7F6E\u6587\u4EF6<input name="site" required pattern="/.+" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" autocomplete="off" autocapitalize="off" spellcheck="false"></label>\n            <label class="field">\u53C2\u8003\u5B9E\u9A8C\u76EE\u5F55\uFF08\u5DF2\u5C01\u5B58 S0\uFF09<input name="reference" required pattern="/.+" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" autocomplete="off" autocapitalize="off" spellcheck="false"></label>\n            <label class="field">\u4EFB\u52A1\u6839\u76EE\u5F55\uFF08\u53EF\u5199\uFF09<input name="runs" required pattern="/.+" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" autocomplete="off" autocapitalize="off" spellcheck="false"></label>\n          </fieldset>\n          <details>\n            <summary>\u8FDC\u7A0B\u73AF\u5883\u8981\u6C42</summary>\n            <p class="muted">\u8FDC\u7AEF\u9700\u9884\u88C5 Linux\u3001Python 3.12\u3001Git\u3001NVIDIA \u9A71\u52A8\u3001CUDA\u3001PyTorch\u3001SGLang \u6E90\u7801\u548C Nsight Systems\uFF0C\u5E76\u51C6\u5907\u4E24\u5957\u5B9E\u9A8C\u9A71\u52A8\u3001\u6A21\u578B\u6743\u91CD\u3001\u5206\u8BCD\u5668\u4E0E\u8BC4\u6D4B\u6570\u636E\u3002\u8BF7\u4FDD\u7559 PAA \u968F\u9644\u7684\u516C\u5F00\u7ECF\u9A8C\u76EE\u5F55\uFF0CL3 \u4F1A\u79BB\u7EBF\u68C0\u7D22\u5176\u4E2D\u7684\u7ECF\u9A8C\u4EE5\u751F\u6210\u5019\u9009\u65B9\u6848\u3002</p>\n            <p class="server-limit">OpenCode \u5728 SSH \u4E0A\u4EC5\u652F\u6301\u590D\u6838\u3002\u65B0\u5EFA\u6DF1\u5EA6\u4F18\u5316\u5B9E\u9A8C\u8BF7\u5728\u300C\u670D\u52A1\u5668\u73AF\u5883\u300D\u521D\u59CB\u5316\u6258\u7BA1 SSH \u5DE5\u4F5C\u533A\u3001\u542F\u7528 L3 \u5E76\u914D\u7F6E AGH \u6A21\u578B\u3002</p>\n          </details>\n          <div data-check role="status"></div>\n        </div>\n        <footer class="server-row server-actions" hidden>\n          <button class="text-button" data-action="draft">\u4FDD\u7559\u8349\u7A3F</button>\n          <button class="primary" data-action="connect">\u6D4B\u8BD5\u8FDE\u63A5</button>\n          <button class="primary" data-action="check">\u68C0\u67E5\u73AF\u5883</button>\n          <button class="secondary" data-action="next" hidden>\u4E0B\u4E00\u6B65</button>\n        </footer>\n      </fieldset>\n    </aside>\n  </div>\n</section>\n';
 
 // src/local-path.js
 function validPosixPath(value) {
@@ -7290,7 +7101,7 @@ function mountAI(panel, ctx, { refresh, saved }) {
     picker.disabled = managed.disabled = compatibility || config.agent?.owner !== true;
     if (managed.disabled) {
       if (catalog3) clearModels();
-    } else if (ctx.isVisible() && catalog3?.revision !== config.revision) void loadModels();
+    } else if (ctx.isVisible() && !controls.closest("[hidden]") && catalog3?.revision !== config.revision) void loadModels();
     find("[data-owner-note]").hidden = config.agent?.owner === true;
     find("[data-legacy-default]").hidden = !config.agent?.owner || !config.agent.legacyDefault;
     find("[data-compatibility]").hidden = !compatibility;
@@ -7433,14 +7244,23 @@ var pending = {
   check: "\u6B63\u5728\u7B49\u5F85\u6388\u6743\u6216\u68C0\u67E5\u8FDC\u7A0B\u73AF\u5883\u2026",
   save: "\u6B63\u5728\u7B49\u5F85\u6388\u6743\u6216\u4FDD\u5B58\u914D\u7F6E\u2026"
 };
+var states = {
+  passed: "\u901A\u8FC7",
+  failed: "\u672A\u901A\u8FC7",
+  warning: "\u53EF\u9009\u9879\u672A\u901A\u8FC7",
+  pending: "\u68C0\u67E5\u4E2D",
+  inherit: "\u7EE7\u627F"
+};
 function showChecks(container, checks) {
-  if (!checks?.length) throw Error("\u672A\u6536\u5230\u68C0\u67E5\u7ED3\u679C\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+  if (!Array.isArray(checks) || !checks.length || !checks.every((item) => typeof item?.ok === "boolean")) {
+    throw Error("\u672A\u6536\u5230\u68C0\u67E5\u7ED3\u679C\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+  }
   const list = document.createElement("ul");
-  for (const { label: label2, ok, detail } of checks) {
+  for (const { label: label2, ok, detail, optional } of checks) {
     const item = document.createElement("li");
     const status = document.createElement("strong");
-    status.textContent = ok ? "\u901A\u8FC7" : "\u672A\u901A\u8FC7";
-    status.dataset.error = String(!ok);
+    status.textContent = ok ? "\u901A\u8FC7" : optional ? "\u53EF\u9009\u9879\u672A\u901A\u8FC7" : "\u672A\u901A\u8FC7";
+    status.dataset.state = ok ? "passed" : optional ? "warning" : "failed";
     const title = document.createElement("span");
     title.textContent = label2;
     const note = document.createElement("span");
@@ -7455,22 +7275,32 @@ function mountServer(panel, { request, signal, settings, onSaved, openResources 
   panel.innerHTML = server_view_default2;
   const find = (selector) => panel.querySelector(selector);
   const editor = find(".server-editor");
+  const pane = find(".studio-pane");
+  const title = editor.querySelector("h2");
+  const summary = find("[data-summary]");
+  const login = find('[data-step="login"]');
+  const remote = find('[data-step="remote"]');
   const fields2 = editor.elements;
   const sshMode = find('input[value="ssh"]');
   const inheritedMode = find('input[value="inherit"]');
-  const button2 = (action2) => find(`[data-action="${action2}"]`);
+  const button = (action2) => find(`[data-action="${action2}"]`);
   const feedback = find("[data-feedback]");
   const message = feedback.querySelector("p");
   const connect = find("[data-connect]");
   const check = find("[data-check]");
   let current = null;
+  const results3 = { connect: "", check: "" };
   let busy = false;
   let stale = false;
   function inform(text2, error = false, next = false) {
     feedback.hidden = !text2;
     message.textContent = text2;
     message.dataset.error = String(error);
-    button2("gpu").hidden = !next;
+    button("gpu").hidden = !next;
+    if (text2) {
+      pane.scrollTop = 0;
+      feedback.scrollIntoView({ block: "nearest" });
+    }
   }
   function showActive(value) {
     const target = value?.remote ? `${value.user ? `${value.user}@` : ""}${value.host} \xB7 \u7AEF\u53E3 ${value.port}` : "\u672C\u673A";
@@ -7486,21 +7316,67 @@ function mountServer(panel, { request, signal, settings, onSaved, openResources 
     if (!sshMode.checked) return current.mode !== "inherit";
     return current.mode === "inherit" || sshFields.some((name) => fields2[name].value !== String(current[name] || (name === "port" ? 22 : "")));
   }
+  function showStep(step, focus = true) {
+    summary.hidden = Boolean(step);
+    login.hidden = step !== "login";
+    remote.hidden = step !== "remote";
+    if (!step) showDraft();
+    title.textContent = !step ? "\u8FDE\u63A5\u65B9\u5F0F" : step === "login" ? "SSH \u767B\u5F55" : "\u8FDC\u7A0B\u5B9E\u9A8C\u73AF\u5883";
+    find(".server-actions").hidden = button("back").hidden = !step;
+    button("connect").hidden = login.hidden;
+    button("check").hidden = remote.hidden;
+    button("next").hidden = login.hidden || results3.connect !== "passed";
+    pane.scrollTop = 0;
+    if (focus) title.focus();
+  }
+  function showState(action2, link, idle) {
+    const state2 = sshMode.checked ? results3[action2] : "inherit";
+    for (const item of [find(`[data-node="${action2}"]`), button(link)]) {
+      if (item.dataset.state === state2) continue;
+      item.dataset.state = state2;
+      item.querySelector("[data-state-label]").textContent = states[state2] || idle;
+    }
+  }
+  function showDraft() {
+    const host = fields2.host.value;
+    const user = fields2.user.value;
+    const port = fields2.port.value;
+    const target = host.includes(":") ? `[${host}]` : host;
+    const address = host && `${user ? `${user}@` : ""}${target}${port ? `:${port}` : ""}`;
+    const runs = fields2.runs.value;
+    button("login").querySelector("[data-target]").replaceChildren(address ? raw(address) : "\u5C1A\u672A\u914D\u7F6E");
+    button("remote").querySelector("[data-target]").replaceChildren(runs ? raw(runs) : "\u5C1A\u672A\u914D\u7F6E");
+  }
   function refresh() {
     const ssh = sshMode.checked;
     find("[data-ssh]").hidden = !ssh;
     find("[data-inherit]").hidden = ssh;
+    find("[data-route]").textContent = ssh ? "SSH \u8FDE\u63A5" : "\u542F\u52A8\u73AF\u5883";
+    showState("connect", "login", "\u5F85\u6D4B\u8BD5");
+    showState("check", "remote", "\u5F85\u68C0\u67E5");
+    const connected = results3.connect === "passed";
+    button("continue").querySelector("span").textContent = connected ? "\u68C0\u67E5\u73AF\u5883" : "\u6D4B\u8BD5\u8FDE\u63A5";
+    button("next").hidden = login.hidden || !connected;
+    find("[data-warning]").hidden = !ssh || results3.connect !== "failed" && results3.check !== "failed";
     const dirty = changed();
-    find("[data-draft]").textContent = stale ? "\u914D\u7F6E\u5DF2\u53D8\u5316" : !current ? "" : dirty ? "\u8349\u7A3F \xB7 \u672A\u4FDD\u5B58" : current.mode === "none" ? "\u5C1A\u672A\u914D\u7F6E" : "\u4E0E\u751F\u6548\u914D\u7F6E\u4E00\u81F4";
-    button2("discard").disabled = !dirty;
-    button2("reload").disabled = busy;
-    button2("reload").textContent = dirty ? "\u653E\u5F03\u8349\u7A3F\u5E76\u91CD\u65B0\u52A0\u8F7D" : "\u91CD\u65B0\u52A0\u8F7D\u914D\u7F6E";
-    button2("save").disabled = !dirty;
-    button2("save").textContent = ssh ? "\u4FDD\u5B58\u914D\u7F6E" : "\u6062\u590D\u542F\u52A8\u73AF\u5883";
-    editor.disabled = busy || stale || !current || current.paused;
+    const badge = find("[data-draft]");
+    badge.textContent = stale ? "\u914D\u7F6E\u5DF2\u53D8\u5316" : !current ? "" : dirty ? "\u8349\u7A3F \xB7 \u672A\u4FDD\u5B58" : current.mode === "none" ? "\u5C1A\u672A\u914D\u7F6E" : "\u4E0E\u751F\u6548\u914D\u7F6E\u4E00\u81F4";
+    badge.dataset.tone = stale || dirty ? "warn" : current?.configured ? "ready" : "";
+    button("discard").disabled = stale || !dirty;
+    button("reload").disabled = busy;
+    button("reload").querySelector("span").textContent = dirty ? "\u653E\u5F03\u8349\u7A3F\u5E76\u91CD\u65B0\u52A0\u8F7D" : "\u91CD\u65B0\u52A0\u8F7D\u914D\u7F6E";
+    button("save").disabled = stale || !dirty;
+    button("save").querySelector("span").textContent = ssh ? "\u4FDD\u5B58\u914D\u7F6E" : "\u6062\u590D\u542F\u52A8\u73AF\u5883";
+    editor.disabled = busy || !current || current.paused;
+    for (const group of editor.querySelectorAll("fieldset")) group.disabled = stale;
+    button("check").disabled = button("connect").disabled = stale;
   }
-  function clearResults() {
-    connect.replaceChildren();
+  function clearResults(clearLogin = true) {
+    if (clearLogin) {
+      results3.connect = "";
+      connect.replaceChildren();
+    }
+    results3.check = "";
     check.replaceChildren();
     inform("");
   }
@@ -7520,13 +7396,14 @@ function mountServer(panel, { request, signal, settings, onSaved, openResources 
     find("[data-ssh-help]").textContent = hint.help;
     validity(fields2.key, keyError(fields2.key.value, value?.hostPlatform));
     clearResults();
+    showStep(null, false);
     refresh();
   }
   function draft(action2) {
     if (inheritedMode.checked) return { mode: "inherit" };
-    const login = action2 === "connect";
-    const body = login ? {} : { mode: "ssh" };
-    for (const name of login ? connectionFields : sshFields) {
+    const login2 = action2 === "connect";
+    const body = login2 ? {} : { mode: "ssh" };
+    for (const name of login2 ? connectionFields : sshFields) {
       const input = fields2[name];
       validity(input, "");
       if (name === "host" && !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,252}$/.test(input.value)) {
@@ -7546,7 +7423,12 @@ function mountServer(panel, { request, signal, settings, onSaved, openResources 
       if (name === "runs" && input.value.replace(/\/$/, "") === body.reference.replace(/\/$/, "")) {
         validity(input, "\u4EFB\u52A1\u6839\u76EE\u5F55\u4E0E\u53C2\u8003\u5B9E\u9A8C\u76EE\u5F55\u5FC5\u987B\u4E0D\u540C\u3002");
       }
-      if (!input.reportValidity()) return null;
+      if (!input.validity.valid) {
+        const step = connectionFields.includes(name) ? "login" : "remote";
+        if (input.closest("[data-step]").hidden) showStep(step);
+        input.reportValidity();
+        return null;
+      }
       body[name] = name === "port" ? input.valueAsNumber : input.value;
     }
     return body;
@@ -7554,21 +7436,19 @@ function mountServer(panel, { request, signal, settings, onSaved, openResources 
   async function perform(action2) {
     if (busy || signal.aborted) return;
     const reload = action2 === "reload";
-    if (!reload && settings()?.paused) return;
+    if (!reload && (stale || settings()?.paused)) return;
     const body = reload ? null : draft(action2);
     if (!reload && !body) return;
     const output = action2 === "connect" ? connect : action2 === "check" ? check : null;
     busy = true;
-    refresh();
     if (output) {
-      inform("");
+      clearResults(action2 === "connect");
+      results3[action2] = "pending";
       output.dataset.error = "false";
       output.textContent = pending[action2];
-    } else {
-      if (reload) editor.before(feedback);
-      else editor.after(feedback);
-      inform(pending[action2]);
-    }
+      output.scrollIntoView({ block: "nearest" });
+    } else inform(pending[action2]);
+    refresh();
     try {
       const result = reload ? await request("/settings") : await request(`/settings/${action2}`, {
         method: "POST",
@@ -7577,6 +7457,12 @@ function mountServer(panel, { request, signal, settings, onSaved, openResources 
       if (signal.aborted) return;
       if (output) {
         showChecks(output, result.checks);
+        const { checks } = result;
+        results3[action2] = checks.some((item) => !item.ok && !item.optional) ? "failed" : checks.some((item) => !item.ok) ? "warning" : "passed";
+        if (action2 === "check") {
+          results3.connect = checks[0].ok ? "passed" : "failed";
+          showChecks(connect, [checks[0]]);
+        }
       } else {
         reset(result);
         onSaved(result);
@@ -7588,24 +7474,43 @@ function mountServer(panel, { request, signal, settings, onSaved, openResources 
       const timeout = /timeout|timed?[_ ]?out|超时/i.test(reason);
       const text2 = timeout ? `\u8BF7\u6C42\u8D85\u65F6\u3002${action2 === "save" ? "\u8BF7\u91CD\u65B0\u52A0\u8F7D\u914D\u7F6E\uFF0C\u786E\u8BA4\u4FDD\u5B58\u662F\u5426\u751F\u6548\u3002" : "\u8BF7\u68C0\u67E5\u8FDE\u63A5\u6216\u6388\u6743\u540E\u91CD\u8BD5\u3002"}` : reason;
       if (output) {
+        results3[action2] = "failed";
         output.dataset.error = "true";
         output.textContent = text2;
       } else inform(text2, true);
     } finally {
       busy = false;
-      if (!signal.aborted) refresh();
+      if (!signal.aborted) {
+        refresh();
+        if (output) output.scrollIntoView({ block: "nearest" });
+      }
     }
   }
   editor.addEventListener("input", (event) => {
     if (event.target === fields2.key) validity(fields2.key, keyError(fields2.key.value, current.hostPlatform));
-    clearResults();
+    clearResults(!remote.contains(event.target));
     refresh();
   }, { signal });
-  for (const action2 of Object.keys(pending)) {
-    button2(action2).addEventListener("click", () => perform(action2), { signal });
+  function overview() {
+    showStep(null);
   }
-  button2("discard").addEventListener("click", () => reset(current), { signal });
-  button2("gpu").addEventListener("click", () => openResources(), { signal });
+  button("login").addEventListener("click", () => showStep("login"), { signal });
+  button("remote").addEventListener("click", () => showStep("remote"), { signal });
+  button("continue").addEventListener("click", () => showStep(results3.connect === "passed" ? "remote" : "login"), { signal });
+  button("next").addEventListener("click", () => showStep("remote"), { signal });
+  button("draft").addEventListener("click", overview, { signal });
+  button("back").addEventListener("click", overview, { signal });
+  editor.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !busy && summary.hidden) {
+      event.preventDefault();
+      overview();
+    }
+  }, { signal });
+  for (const action2 of Object.keys(pending)) {
+    button(action2).addEventListener("click", () => perform(action2), { signal });
+  }
+  button("discard").addEventListener("click", () => reset(current), { signal });
+  button("gpu").addEventListener("click", () => openResources(), { signal });
   function show() {
     if (busy || signal.aborted) return;
     const value = settings();
@@ -7626,7 +7531,6 @@ function mountServer(panel, { request, signal, settings, onSaved, openResources 
     stale = true;
     clearResults();
     showActive(value);
-    editor.before(feedback);
     inform("\u751F\u6548\u914D\u7F6E\u5DF2\u66F4\u6539\u3002\u8BF7\u5148\u8BB0\u5F55\u9700\u8981\u4FDD\u7559\u7684\u8349\u7A3F\u5185\u5BB9\uFF0C\u518D\u91CD\u65B0\u52A0\u8F7D\u914D\u7F6E\u3002", true);
     refresh();
   }
@@ -7635,7 +7539,7 @@ function mountServer(panel, { request, signal, settings, onSaved, openResources 
 }
 
 // src/task-view.html
-var task_view_default2 = '<div class="task-view">\n  <header class="page-head">\n    <div>\n      <h1>API \u4EFB\u52A1</h1>\n      <p class="muted">\u7B80\u5316\u4EFB\u52A1\u6309\u65F6\u95F4\u9884\u7B97\u63A8\u8FDB\uFF0C\u9047\u5230\u590D\u6838\u6B65\u9AA4\u65F6\u7B49\u5F85\u5BA1\u6279\u3002AGH \u81EA\u4E3B\u5F00\u53D1\u3001\u8865\u4E01\u5BA1\u6279\u4E0E\u4E0B\u8F7D\u8BF7\u4F7F\u7528\u300C\u6DF1\u5EA6\u4F18\u5316\uFF08L3\uFF09\u300D\u3002</p>\n    </div>\n    <div class="task-actions">\n      <button type="button" class="secondary" id="task-history" aria-controls="task-versions" hidden>\u67E5\u770B\u5386\u53F2\u7248\u672C</button>\n      <button type="button" class="secondary" id="task-refresh">\u5237\u65B0\u4EFB\u52A1</button>\n      <button type="button" class="primary" id="task-new" aria-controls="task-create" aria-expanded="false">\u65B0\u5EFA\u4EFB\u52A1</button>\n    </div>\n  </header>\n  <div class="task-line" id="task-versions" hidden>\n    <label for="task-release"><span class="field">\u4EFB\u52A1\u6240\u5C5E\u5DE5\u4F5C\u533A</span></label>\n    <select id="task-release" autocomplete="off"></select>\n    <span class="muted" id="task-history-info" role="status"></span>\n  </div>\n  <p class="notice" id="task-readonly" role="status" hidden></p>\n  <p class="notice" id="task-busy" role="status" hidden>\u4EFB\u52A1\u8FD0\u884C\u4E2D\uFF0C\u8BF7\u6682\u7F13\u5347\u7EA7\u63D2\u4EF6\u3002</p>\n  <div class="panel-card task-line" id="task-offline" hidden>\n    <p class="muted">\u53EF\u67E5\u770B\u5DF2\u6709\u4EFB\u52A1\u3002\u65B0\u5EFA\u4EFB\u52A1\u524D\uFF0C\u8BF7\u5148\u914D\u7F6E GPU \u670D\u52A1\u5668\u548C\u5B9E\u9A8C\u76EE\u5F55\u3002</p>\n    <button type="button" class="secondary" id="task-server">\u914D\u7F6E\u670D\u52A1\u5668</button>\n  </div>\n  <form class="panel-card" id="task-create" hidden>\n    <div class="task-line">\n      <h2>\u65B0\u5EFA\u7B80\u5316\u4EFB\u52A1</h2>\n      <button class="text-button" type="button" id="task-close">\u6536\u8D77</button>\n    </div>\n    <p class="muted">\u4EE5 <code>sglang:baseline</code> \u4E3A\u57FA\u7EBF\uFF0C\u964D\u4F4E\u6BCF\u4E2A\u8F93\u51FA\u8BCD\u5143\u7684\u8017\u65F6\uFF08TPOT\uFF09\u3002\u9884\u7B97\u4E3A 10 \u81F3 4320 \u5206\u949F\uFF0C\u4ECE\u542F\u52A8\u65F6\u7B97\u8D77\uFF0C\u5305\u542B\u7B49\u5F85\u5BA1\u6279\u7684\u65F6\u95F4\u3002</p>\n    <p class="muted" id="task-development">\u672C\u5165\u53E3\u4EC5\u540C\u673A Linux \u4E0A\u7684 OpenCode \u53EF\u6839\u636E\u5B9E\u6D4B\u70ED\u70B9\u548C\u516C\u5F00\u8D44\u6599\u5F00\u53D1\u65B0\u8865\u4E01\uFF0C\u5F00\u53D1\u65F6\u53EF\u80FD\u5411\u6A21\u578B\u670D\u52A1\u53D1\u9001\u6846\u67B6\u6E90\u7801\u3002\u672A\u542F\u7528\u65F6\uFF0C\u4EFB\u52A1\u53EF\u80FD\u5728 S3 \u6682\u505C\u3002SSH \u81EA\u4E3B\u5F00\u53D1\u8BF7\u4F7F\u7528\u300C\u6DF1\u5EA6\u4F18\u5316\uFF08L3\uFF09\u300D\u7684 AGH \u6A21\u578B\u3002</p>\n    <div class="task-inputs">\n      <label><span class="field">\u670D\u52A1\u5668\u6A21\u578B</span><select id="task-model" required></select></label>\n      <label><span class="field">GPU \u5F20\u6570</span><input id="task-gpus" type="number" min="1" step="1" value="1" required></label>\n      <label><span class="field">\u9884\u7B97\uFF08\u5206\u949F\uFF09</span><input id="task-budget" type="number" min="10" max="4320" step="1" value="1440" required></label>\n      <label id="task-path-field" hidden>\n        <span class="field">\u5B9E\u9A8C\u670D\u52A1\u5668\u4E0A\u7684\u6A21\u578B\u7EDD\u5BF9\u8DEF\u5F84</span>\n        <input id="task-model-path" type="text" placeholder="/models/MyModel" autocomplete="off" spellcheck="false" required disabled>\n      </label>\n    </div>\n    <div class="capture-consent">\n      <label for="task-auto-capture">S3 \u81EA\u52A8\u8865\u91C7</label>\n      <select id="task-auto-capture" autocomplete="off" aria-describedby="task-capture-hint"></select>\n      <small id="task-capture-hint" aria-live="polite"></small>\n    </div>\n    <div class="task-line task-form-end">\n      <p class="muted" id="task-check" role="status"></p>\n      <div class="task-actions">\n        <button class="secondary" type="button" id="task-recheck">\u91CD\u65B0\u9884\u68C0</button>\n        <button class="primary" id="task-submit" disabled>\u63D0\u4EA4\u4EFB\u52A1</button>\n      </div>\n    </div>\n  </form>\n  <p class="notice" id="task-message" role="status" hidden></p>\n  <p class="notice" id="task-error" data-error="true" role="alert" hidden></p>\n  <div class="task-grid">\n    <aside class="panel-card task-sidebar">\n      <div class="task-line"><h2>\u6700\u8FD1\u4EFB\u52A1</h2><span class="muted" id="task-count"></span></div>\n      <div id="task-list" aria-label="\u6700\u8FD1\u4EFB\u52A1\u5217\u8868"></div>\n      <button type="button" class="text-button" id="task-more" aria-controls="task-list" hidden>\u52A0\u8F7D\u66F4\u591A\u4EFB\u52A1</button>\n    </aside>\n    <div class="panel-card task-empty" id="task-empty" role="status">\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u2026</div>\n    <div id="task-detail" hidden>\n      <section class="panel-card">\n        <div class="task-line">\n          <div translate="no"><h2 id="task-name"></h2><p class="run-id" id="task-id"></p></div>\n          <span id="task-status"></span>\n        </div>\n        <div class="task-line task-stage"><strong id="task-stage"></strong><span id="task-percent"></span></div>\n        <progress id="task-progress" aria-label="\u4EFB\u52A1\u8FDB\u5EA6" max="1"></progress>\n        <div class="task-line task-meta">\n          <dl id="task-facts"></dl>\n          <div class="task-actions task-controls">\n            <button class="secondary" type="button" id="task-run" hidden>\u67E5\u770B\u5173\u8054\u5B9E\u9A8C</button>\n            <button class="outline" type="button" id="task-cancel" hidden>\u53D6\u6D88\u4EFB\u52A1</button>\n          </div>\n        </div>\n        <p id="task-reason" translate="no" hidden></p>\n        <section class="capture-history" id="task-captures" hidden></section>\n      </section>\n      <form class="panel-card" id="task-review" hidden>\n        <h2>\u4EBA\u5DE5\u5BA1\u6279</h2>\n        <div class="task-review-fields">\n          <label><span class="field">\u672C\u6B21\u51B3\u5B9A</span><select id="task-decision" required></select></label>\n          <label><span class="field">\u5BA1\u6279\u5907\u6CE8\uFF08\u9009\u586B\uFF09</span><textarea id="task-note" rows="2" placeholder="\u586B\u5199\u590D\u6838\u4F9D\u636E\u6216\u505C\u6B62\u539F\u56E0\uFF0C\u8BF7\u52FF\u5305\u542B\u5BC6\u94A5\u7B49\u654F\u611F\u4FE1\u606F"></textarea></label>\n        </div>\n        <div class="task-line task-form-end">\n          <p class="muted">\u9A73\u56DE\u6216\u505C\u6B62\u5C06\u7ED3\u675F\u672C\u4EFB\u52A1\u3002</p>\n          <button class="primary" id="task-approve">\u63D0\u4EA4\u51B3\u5B9A</button>\n        </div>\n      </form>\n      <section class="panel-card" aria-labelledby="task-report-title">\n        <div class="task-line"><h2 id="task-report-title">\u4EFB\u52A1\u62A5\u544A</h2><strong id="task-overall" translate="no"></strong></div>\n        <div id="task-report"></div>\n        <p class="muted" id="task-report-note" translate="no"></p>\n      </section>\n    </div>\n  </div>\n</div>\n';
+var task_view_default2 = '<div class="task-view">\n  <header class="page-head">\n    <div>\n      <h1>API \u4EFB\u52A1</h1>\n      <p class="muted">\u7B80\u5316\u4EFB\u52A1\u6309\u65F6\u95F4\u9884\u7B97\u63A8\u8FDB\uFF0C\u9047\u5230\u590D\u6838\u6B65\u9AA4\u65F6\u7B49\u5F85\u5BA1\u6279\u3002AGH \u81EA\u4E3B\u5F00\u53D1\u3001\u8865\u4E01\u5BA1\u6279\u4E0E\u4E0B\u8F7D\u8BF7\u4F7F\u7528\u300C\u6DF1\u5EA6\u4F18\u5316\uFF08L3\uFF09\u300D\u3002</p>\n    </div>\n    <div class="task-actions">\n      <button type="button" class="secondary" id="task-history" aria-controls="task-versions" hidden>\n        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>\n        <span>\u67E5\u770B\u5386\u53F2\u7248\u672C</span>\n      </button>\n      <button type="button" class="secondary" id="task-refresh">\n        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9a8 8 0 1 0-.3 7M20 4v5h-5"/></svg>\n        \u5237\u65B0\u4EFB\u52A1\n      </button>\n      <button type="button" class="primary" id="task-new" aria-controls="task-create-sheet" aria-haspopup="dialog">\n        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>\n        \u65B0\u5EFA\u4EFB\u52A1\n      </button>\n    </div>\n  </header>\n  <div class="task-line" id="task-versions" hidden>\n    <label for="task-release"><span class="field">\u4EFB\u52A1\u6240\u5C5E\u5DE5\u4F5C\u533A</span></label>\n    <select id="task-release" autocomplete="off"></select>\n    <span class="muted" id="task-history-info" role="status"></span>\n  </div>\n  <p class="notice" id="task-readonly" role="status" hidden></p>\n  <p class="muted" id="task-busy" role="status" hidden>\u4EFB\u52A1\u8FD0\u884C\u4E2D\uFF0C\u8BF7\u6682\u7F13\u5347\u7EA7\u63D2\u4EF6\u3002</p>\n  <div class="panel-card task-line" id="task-offline" hidden>\n    <p class="muted">\u53EF\u67E5\u770B\u5DF2\u6709\u4EFB\u52A1\u3002\u65B0\u5EFA\u4EFB\u52A1\u524D\uFF0C\u8BF7\u5148\u914D\u7F6E GPU \u670D\u52A1\u5668\u548C\u5B9E\u9A8C\u76EE\u5F55\u3002</p>\n    <button type="button" class="secondary" id="task-server">\u914D\u7F6E\u670D\u52A1\u5668</button>\n  </div>\n  <p class="notice" id="task-message" role="status" hidden></p>\n  <p class="notice" id="task-error" data-error="true" role="alert" hidden></p>\n  <div class="studio-split">\n    <section class="studio-scene">\n      <div class="task-placeholder">\n        <svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><path d="M2 4h20v16H2zM6 9l3 3-3 3m6 0h5"/></svg>\n        <p class="muted" id="task-empty" role="status">\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u2026</p>\n      </div>\n      <div id="task-dial" hidden>\n        <div translate="no"><h2 id="task-name"></h2><p class="run-id" id="task-id"></p></div>\n        <div class="task-gauge">\n          <svg viewBox="0 0 420 420" aria-hidden="true" fill="none">\n            <defs>\n              <g id="task-ticks">\n                <circle r="151" stroke-width="8" pathLength="100" stroke-dasharray=".3 .7"/>\n                <circle r="147" stroke-width="16" pathLength="100" stroke-dasharray=".3 4.7"/>\n              </g>\n              <mask id="task-sweep" maskUnits="userSpaceOnUse" x="-160" y="-160" width="320" height="320">\n                <circle r="147" stroke="white" stroke-width="18" pathLength="100" class="task-arc"/>\n              </mask>\n            </defs>\n            <g transform="translate(210 210)">\n              <circle r="185" class="task-orbit" stroke="currentColor" stroke-width="2" stroke-dasharray="100 14 4 450" opacity=".7"/>\n              <circle r="171" fill="var(--glow)" stroke="var(--grid-line)"/>\n              <g transform="rotate(-90)">\n                <use href="#task-ticks" stroke="var(--grid-line)"/>\n                <use href="#task-ticks" stroke="currentColor" mask="url(#task-sweep)"/>\n                <circle r="128" fill="var(--card)" stroke="var(--grid-line)" stroke-width="7"/>\n                <circle r="128" class="task-arc task-glow" pathLength="100" stroke="currentColor" stroke-width="15"/>\n                <circle r="128" class="task-arc" pathLength="100" stroke="currentColor" stroke-width="6"/>\n              </g>\n            </g>\n          </svg>\n          <div class="task-readout">\n            <strong id="task-status"></strong>\n            <span id="task-percent" role="progressbar" aria-label="\u4EFB\u52A1\u8FDB\u5EA6"></span>\n            <span id="task-stage"></span>\n          </div>\n        </div>\n        <ol id="task-stages" aria-label="\u4EFB\u52A1\u9636\u6BB5"></ol>\n        <p class="muted task-hint">\u7B49\u5F85\u5BA1\u6279\u7684\u65F6\u95F4\u8BA1\u5165\u4EFB\u52A1\u9884\u7B97\u3002</p>\n      </div>\n    </section>\n    <aside class="studio-pane task-sidebar">\n      <div class="task-line"><h2 id="task-list-title">\u6700\u8FD1\u4EFB\u52A1</h2><span class="muted" id="task-count"></span></div>\n      <div id="task-list" aria-labelledby="task-list-title"></div>\n      <button type="button" class="text-button" id="task-more" aria-controls="task-list" hidden>\u52A0\u8F7D\u66F4\u591A\u4EFB\u52A1</button>\n      <div id="task-detail" hidden>\n        <div class="task-line">\n          <h2 id="task-detail-title">\u4EFB\u52A1\u8BE6\u60C5</h2>\n          <button type="button" class="text-button" id="task-open-report" aria-haspopup="dialog">\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5"/></svg>\n            \u4EFB\u52A1\u62A5\u544A\n          </button>\n        </div>\n        <dl id="task-facts"></dl>\n        <p id="task-reason" translate="no" hidden></p>\n        <div class="task-actions task-controls">\n          <button class="text-button" type="button" id="task-cancel" aria-haspopup="dialog" hidden>\u53D6\u6D88\u4EFB\u52A1</button>\n          <button class="secondary" type="button" id="task-run" hidden>\u67E5\u770B\u5173\u8054\u5B9E\u9A8C</button>\n          <button class="primary" type="button" id="task-open-review" aria-haspopup="dialog" hidden>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>\n            \u590D\u6838\u4EFB\u52A1\n          </button>\n        </div>\n        <section class="capture-history" id="task-captures" hidden></section>\n      </div>\n    </aside>\n  </div>\n\n  <dialog class="studio-detail task-sheet" id="task-create-sheet" aria-labelledby="task-create-title" closedby="any">\n    <form id="task-create">\n      <div class="task-line task-sheet-head">\n        <h2 id="task-create-title">\u65B0\u5EFA\u7B80\u5316\u4EFB\u52A1</h2>\n        <button class="text-button" type="button" id="task-close" aria-label="\u5173\u95ED\u9762\u677F" data-dismiss>\n          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>\n        </button>\n      </div>\n      <div class="task-sheet-body">\n        <p class="muted">\u4EE5 <code>sglang:baseline</code> \u4E3A\u57FA\u7EBF\uFF0C\u964D\u4F4E\u6BCF\u4E2A\u8F93\u51FA\u8BCD\u5143\u7684\u8017\u65F6\uFF08TPOT\uFF09\u3002\u9884\u7B97\u4E3A 10 \u81F3 4320 \u5206\u949F\uFF0C\u4ECE\u542F\u52A8\u65F6\u7B97\u8D77\uFF0C\u5305\u542B\u7B49\u5F85\u5BA1\u6279\u7684\u65F6\u95F4\u3002</p>\n        <div class="task-inputs">\n          <label><span class="field">\u670D\u52A1\u5668\u6A21\u578B</span><select id="task-model" required></select></label>\n          <label id="task-path-field" hidden>\n            <span class="field">\u5B9E\u9A8C\u670D\u52A1\u5668\u4E0A\u7684\u6A21\u578B\u7EDD\u5BF9\u8DEF\u5F84</span>\n            <input id="task-model-path" type="text" placeholder="/models/MyModel" autocomplete="off" spellcheck="false" required disabled>\n          </label>\n          <label><span class="field">GPU \u5F20\u6570</span><input id="task-gpus" type="number" min="1" step="1" value="1" required></label>\n          <label><span class="field">\u9884\u7B97\uFF08\u5206\u949F\uFF09</span><input id="task-budget" type="number" min="10" max="4320" step="1" value="1440" required></label>\n        </div>\n        <div class="capture-consent">\n          <label for="task-auto-capture">S3 \u81EA\u52A8\u8865\u91C7</label>\n          <select id="task-auto-capture" autocomplete="off" aria-describedby="task-capture-hint"></select>\n          <small id="task-capture-hint" aria-live="polite"></small>\n        </div>\n        <p class="muted" id="task-development">\u672C\u5165\u53E3\u4EC5\u540C\u673A Linux \u4E0A\u7684 OpenCode \u53EF\u6839\u636E\u5B9E\u6D4B\u70ED\u70B9\u548C\u516C\u5F00\u8D44\u6599\u5F00\u53D1\u65B0\u8865\u4E01\uFF0C\u5F00\u53D1\u65F6\u53EF\u80FD\u5411\u6A21\u578B\u670D\u52A1\u53D1\u9001\u6846\u67B6\u6E90\u7801\u3002\u672A\u542F\u7528\u65F6\uFF0C\u4EFB\u52A1\u53EF\u80FD\u5728 S3 \u6682\u505C\u3002SSH \u81EA\u4E3B\u5F00\u53D1\u8BF7\u4F7F\u7528\u300C\u6DF1\u5EA6\u4F18\u5316\uFF08L3\uFF09\u300D\u7684 AGH \u6A21\u578B\u3002</p>\n      </div>\n      <footer>\n        <p class="muted" id="task-check" role="status"></p>\n        <p class="dialog-error" role="alert"></p>\n        <div class="task-actions">\n          <button class="secondary" type="button" id="task-recheck">\u91CD\u65B0\u9884\u68C0</button>\n          <button class="primary" id="task-submit" disabled>\u63D0\u4EA4\u4EFB\u52A1</button>\n        </div>\n      </footer>\n    </form>\n  </dialog>\n  <dialog class="studio-detail task-sheet" id="task-review-sheet" aria-labelledby="task-review-title" closedby="any">\n    <form id="task-review">\n      <div class="task-line task-sheet-head">\n        <h2 id="task-review-title">\u4EBA\u5DE5\u5BA1\u6279</h2>\n        <button class="text-button" type="button" aria-label="\u5173\u95ED\u9762\u677F" data-dismiss>\n          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>\n        </button>\n      </div>\n      <div class="task-sheet-body">\n        <div class="task-identity" translate="no"></div>\n        <p id="task-review-reason" translate="no"></p>\n        <label><span class="field">\u672C\u6B21\u51B3\u5B9A</span><select id="task-decision" required></select></label>\n        <label><span class="field">\u5BA1\u6279\u5907\u6CE8\uFF08\u9009\u586B\uFF09</span><textarea id="task-note" rows="4" placeholder="\u586B\u5199\u590D\u6838\u4F9D\u636E\u6216\u505C\u6B62\u539F\u56E0\uFF0C\u8BF7\u52FF\u5305\u542B\u5BC6\u94A5\u7B49\u654F\u611F\u4FE1\u606F"></textarea></label>\n        <p class="muted">\u9A73\u56DE\u6216\u505C\u6B62\u5C06\u7ED3\u675F\u672C\u4EFB\u52A1\u3002</p>\n      </div>\n      <footer>\n        <p class="dialog-error" role="alert"></p>\n        <div class="task-actions">\n          <button class="secondary" type="button" data-dismiss>\u8FD4\u56DE\u4EFB\u52A1</button>\n          <button class="primary" id="task-approve">\u63D0\u4EA4\u51B3\u5B9A</button>\n        </div>\n      </footer>\n    </form>\n  </dialog>\n  <dialog class="studio-detail task-sheet" id="task-report-sheet" aria-labelledby="task-report-title" closedby="any">\n    <div class="task-line task-sheet-head">\n      <h2 id="task-report-title">\u4EFB\u52A1\u62A5\u544A</h2>\n      <button class="text-button" type="button" id="task-close-report" aria-label="\u5173\u95ED\u62A5\u544A" data-dismiss>\n        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>\n      </button>\n    </div>\n    <div class="task-sheet-body">\n      <div class="task-identity" translate="no"></div>\n      <p class="dialog-error" role="alert" id="task-report-error"></p>\n      <div>\n        <div class="task-line"><span id="task-report-summary"></span><strong id="task-overall" translate="no"></strong></div>\n        <progress id="task-progress" aria-label="\u4EFB\u52A1\u8FDB\u5EA6" max="1"></progress>\n      </div>\n      <div id="task-report"></div>\n      <p class="muted" id="task-report-note" translate="no"></p>\n    </div>\n  </dialog>\n  <dialog id="task-cancel-dialog" aria-labelledby="task-cancel-title" closedby="any">\n    <h2 id="task-cancel-title">\u53D6\u6D88\u4EFB\u52A1\uFF1F</h2>\n    <div class="task-identity" translate="no"></div>\n    <p class="muted">\u53D6\u6D88\u540E\u5C06\u505C\u6B62\u4EFB\u52A1\u7684\u540E\u7EED\u6B65\u9AA4\u3002</p>\n    <div class="task-actions">\n      <button type="button" class="secondary" autofocus data-dismiss>\u8FD4\u56DE\u4EFB\u52A1</button>\n      <button type="button" class="primary" id="task-confirm-cancel">\u786E\u8BA4\u53D6\u6D88\u4EFB\u52A1</button>\n    </div>\n  </dialog>\n</div>\n';
 
 // src/task-view.js
 var tasks = "/v1/tasks";
@@ -7669,18 +7573,47 @@ var decisions = {
 };
 var results2 = { done: "\u5DF2\u5B8C\u6210", pass: "\u901A\u8FC7", fail: "\u672A\u901A\u8FC7" };
 var label = (map, key) => Object.hasOwn(map, key) ? map[key] : key;
-var percent = (value) => `${Math.round(value * 1e3) / 10}%`;
+var percentage = (value) => Math.round(value * 1e3) / 10;
+var stageProgress = (task) => `${label(stages, task.stage)} \xB7 ${percentage(task.progress)}%`;
+function setupDial($) {
+  const dial = $("dial");
+  const steps2 = $("stages");
+  for (const [stage, name] of Object.entries(stages)) {
+    if (stage === "queued" || stage === "finished") continue;
+    const item = element2("li", name);
+    item.dataset.stage = stage;
+    steps2.append(item);
+  }
+  return (task, live2) => {
+    dial.hidden = false;
+    dial.dataset.status = task.status;
+    dial.classList.toggle("task-live", live2);
+    dial.style.setProperty("--task-remaining", 100 * (1 - task.progress));
+    $("status").textContent = label(statuses, task.status);
+    $("stage").textContent = label(stages, task.stage);
+    const percent = percentage(task.progress);
+    $("percent").textContent = `${percent}%`;
+    $("percent").setAttribute("aria-valuenow", percent);
+    $("progress").value = task.progress;
+    $("report-summary").textContent = `${label(statuses, task.status)} \xB7 ${stageProgress(task)}`;
+    $("report-error").textContent = "";
+    for (const step of steps2.children) {
+      if (step.dataset.stage === task.stage) step.setAttribute("aria-current", "step");
+      else step.removeAttribute("aria-current");
+    }
+  };
+}
 function element2(tag, text2, original = false) {
   const node = document.createElement(tag);
   if (original) node.translate = false;
   node.textContent = text2 ?? "\u2014";
   return node;
 }
-function table(title, headings, rows, resultLabels) {
+function table(title, headings2, rows, resultLabels) {
   const node = document.createElement("table");
   node.createCaption().textContent = title;
   const header = node.createTHead().insertRow();
-  for (const heading of headings) header.append(element2("th", heading));
+  for (const heading of headings2) header.append(element2("th", heading));
   const body = node.createTBody();
   for (const cells of rows) {
     const row = body.insertRow();
@@ -7721,6 +7654,7 @@ function renderReport($, { metrics, changes, image_ref, note }) {
 }
 function setupCreate($, { request, signal }, submit, canCreate) {
   const form = $("create");
+  const sheet = $("create-sheet");
   const model = $("model");
   const path = $("model-path");
   const picker = modelPicker(model, path);
@@ -7738,11 +7672,9 @@ function setupCreate($, { request, signal }, submit, canCreate) {
     send.disabled = true;
     return ++sequence;
   }
-  function close() {
-    invalidate();
-    form.hidden = true;
-    $("new").setAttribute("aria-expanded", "false");
-  }
+  sheet.onclose = () => {
+    if (!sheet.open) invalidate();
+  };
   function preflight(delay = 0) {
     const ticket = invalidate();
     const invalid = picker.validate();
@@ -7791,20 +7723,19 @@ function setupCreate($, { request, signal }, submit, canCreate) {
   }
   $("new").onclick = () => {
     if (!canCreate()) return;
-    if (!form.hidden) return close();
+    form.querySelector(".dialog-error").textContent = "";
     capture.reset();
-    form.hidden = false;
-    $("new").setAttribute("aria-expanded", "true");
+    sheet.showModal();
+    form.querySelector(".task-sheet-body").scrollTop = 0;
     void loadModels();
   };
-  $("close").onclick = close;
   model.onchange = () => preflight();
   path.oninput = () => preflight(350);
   gpus.oninput = () => preflight(350);
   recheck.onclick = () => preflight();
   form.onsubmit = (event) => {
     event.preventDefault();
-    if (form.hidden || !checked || !canCreate() || checked.model !== picker.value() || checked.gpu_num !== gpus.valueAsNumber) return;
+    if (!sheet.open || !checked || !canCreate() || checked.model !== picker.value() || checked.gpu_num !== gpus.valueAsNumber) return;
     const body = {
       ...checked,
       objective: "tpot",
@@ -7818,7 +7749,6 @@ function setupCreate($, { request, signal }, submit, canCreate) {
     void submit(tasks, { method: "POST", body: JSON.stringify(body) });
   };
   signal.addEventListener("abort", invalidate, { once: true });
-  return close;
 }
 function mountTasks(panel, context) {
   const { request, settings, signal, openServer, openRun, isVisible } = context;
@@ -7829,7 +7759,12 @@ function mountTasks(panel, context) {
   let versions = [], archive;
   const readOnly = () => Boolean(archive || settings().upgradeRequired);
   const canCreate = () => settings().configured && !readOnly();
-  const closeCreate = setupCreate($, context, submit, canCreate);
+  const review = $("review-sheet"), reportSheet = $("report-sheet"), cancel = $("cancel-dialog");
+  const renderDial = setupDial($);
+  setupCreate($, context, submit, canCreate);
+  for (const button of panel.querySelectorAll("[data-dismiss]")) {
+    button.onclick = () => button.closest("dialog").close();
+  }
   const pages = historyPages(async (path) => {
     const data = await request(path);
     if (!Array.isArray(data.tasks) || data.tasks.some((row) => !validId.test(row.task_id))) throw Error("\u4EFB\u52A1\u5217\u8868\u683C\u5F0F\u65E0\u6548\u3002");
@@ -7843,6 +7778,20 @@ function mountTasks(panel, context) {
   let pending2 = false;
   let version = 0;
   let timer;
+  function showTask(dialog) {
+    dialog.querySelector(".task-identity").textContent = `${current.model} \xB7 ${selected}`;
+    dialog.showModal();
+    const body = dialog.querySelector(".task-sheet-body");
+    if (body) body.scrollTop = 0;
+  }
+  function clearDetail() {
+    current = reviewKey = null;
+    review.close();
+    reportSheet.close();
+    cancel.close();
+    $("detail").hidden = $("dial").hidden = true;
+    $("empty").hidden = false;
+  }
   function message(text2, error = false) {
     $("message").textContent = text2;
     $("message").dataset.error = String(error);
@@ -7850,6 +7799,7 @@ function mountTasks(panel, context) {
   }
   function access() {
     history.hidden = !settings().managed;
+    $("list-title").textContent = archive ? "\u5386\u53F2\u4EFB\u52A1" : "\u6700\u8FD1\u4EFB\u52A1";
     $("offline").hidden = Boolean(settings().configured) || readOnly();
     $("new").hidden = !canCreate();
     $("readonly").hidden = !readOnly();
@@ -7881,7 +7831,7 @@ function mountTasks(panel, context) {
       release.value = archive?.release || "";
       $("versions").hidden = false;
       $("history-info").textContent = versions.length ? `\u5171 ${versions.length} \u4E2A\u5386\u53F2\u7248\u672C` : "\u6682\u65E0\u5386\u53F2\u7248\u672C\u3002";
-      history.textContent = "\u5237\u65B0\u5386\u53F2\u7248\u672C";
+      history.querySelector("span").textContent = "\u5237\u65B0\u5386\u53F2\u7248\u672C";
       access();
     } catch (error) {
       if (!signal.aborted) message(`\u65E0\u6CD5\u8BFB\u53D6\u5386\u53F2\u7248\u672C\uFF1A${error.message}`, true);
@@ -7895,12 +7845,12 @@ function mountTasks(panel, context) {
       return;
     }
     archive = versions.find((item) => item.release === release.value);
-    closeCreate();
+    $("create-sheet").close();
     pages.reset();
     rows = [];
-    selected = current = reviewKey = void 0;
-    $("detail").hidden = $("review").hidden = more.hidden = true;
-    $("empty").hidden = false;
+    selected = void 0;
+    more.hidden = true;
+    clearDetail();
     $("empty").textContent = "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u2026";
     list.scrollTop = 0;
     message("");
@@ -7914,33 +7864,38 @@ function mountTasks(panel, context) {
     }
     let busy = false;
     rows.forEach((row, i) => {
-      let button2 = list.children[i];
-      if (!button2) {
-        button2 = document.createElement("button");
-        button2.className = "run-button";
-        button2.value = row.task_id;
+      let button = list.children[i];
+      if (!button) {
+        button = document.createElement("button");
+        button.className = "run-button";
+        button.value = row.task_id;
         const time = document.createElement("time");
         time.textContent = formatDate(time, new Date(row.created_at * 1e3), "datetime");
-        button2.append(element2("strong", row.model, true), document.createElement("span"), element2("small", row.task_id, true), time);
-        button2.onclick = () => {
+        const badge = document.createElement("span");
+        badge.className = "studio-badge";
+        button.append(element2("strong", row.model, true), badge, document.createElement("span"), element2("small", row.task_id, true), time);
+        button.onclick = () => {
           if (selected === row.task_id || pending2) return;
           message("");
           void load(row.task_id);
         };
-        list.append(button2);
+        list.append(button);
       }
       const active2 = row.task_id === selected;
-      button2.setAttribute("aria-current", String(active2));
+      button.setAttribute("aria-current", String(active2));
       const data = active2 && current ? current : row;
       if (data.status === "queued" || data.status === "running") busy = true;
-      button2.dataset.status = data.status;
-      const summary = `${label(statuses, data.status)} \xB7 ${label(stages, data.stage)} \xB7 ${percent(data.progress)}`;
-      if (button2.dataset.summary !== summary) {
-        button2.dataset.summary = summary;
-        button2.children[1].textContent = summary;
+      if (button.dataset.status !== data.status) {
+        button.dataset.status = data.status;
+        button.children[1].textContent = label(statuses, data.status);
+      }
+      const summary = stageProgress(data);
+      if (button.dataset.summary !== summary) {
+        button.dataset.summary = summary;
+        button.children[2].textContent = summary;
       }
     });
-    $("busy").hidden = !busy;
+    $("busy").hidden = !busy || Boolean(archive);
     $("count").textContent = `\u5DF2\u52A0\u8F7D ${rows.length} \u6761`;
   }
   function renderReview(task) {
@@ -7948,9 +7903,12 @@ function mountTasks(panel, context) {
     const key = options?.length && JSON.stringify([task.task_id, task.stage, task.reason, options]);
     if (key === reviewKey) return;
     reviewKey = key;
-    $("review").hidden = !key;
+    review.close();
+    $("open-review").hidden = !key;
+    $("detail-title").textContent = key ? "\u4EBA\u5DE5\u5BA1\u6279" : "\u4EFB\u52A1\u8BE6\u60C5";
     $("note").value = "";
     if (!key) return;
+    $("review-reason").textContent = task.reason || "";
     $("decision").replaceChildren(new Option("\u8BF7\u9009\u62E9\u51B3\u5B9A", ""), ...options.map((value) => new Option(label(decisions, value), value)));
   }
   function renderDetail(task) {
@@ -7959,11 +7917,7 @@ function mountTasks(panel, context) {
     $("detail").hidden = false;
     $("name").textContent = task.model;
     $("id").textContent = task.task_id;
-    $("status").textContent = label(statuses, task.status);
-    $("status").dataset.status = task.status;
-    $("stage").textContent = label(stages, task.stage);
-    $("percent").textContent = percent(task.progress);
-    $("progress").value = task.progress;
+    renderDial(task, !archive);
     const seconds = task.elapsed_seconds;
     const facts2 = $("facts");
     facts2.replaceChildren();
@@ -7981,6 +7935,7 @@ function mountTasks(panel, context) {
     $("reason").hidden = !task.reason;
     $("reason").textContent = task.reason || "";
     $("cancel").hidden = readOnly() || !working.has(task.status);
+    if ($("cancel").hidden) cancel.close();
     $("run").hidden = !task.run_id;
     $("run").title = task.run_id || "";
     renderReview(task);
@@ -8012,10 +7967,7 @@ function mountTasks(panel, context) {
       }
       if (id !== selected || !id) {
         selected = id;
-        current = null;
-        reviewKey = null;
-        $("detail").hidden = true;
-        $("empty").hidden = false;
+        clearDetail();
         $("empty").textContent = id ? "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u8BE6\u60C5\u2026" : archive ? "\u6B64\u5386\u53F2\u7248\u672C\u6CA1\u6709 API \u4EFB\u52A1\u3002" : "\u6682\u65E0\u7B80\u5316\u4EFB\u52A1\u3002\u5B9E\u9A8C\u9875\u521B\u5EFA\u7684\u5B9E\u9A8C\u4E0D\u4F1A\u5217\u5728\u8FD9\u91CC\u3002";
       }
       renderList();
@@ -8034,6 +7986,7 @@ function mountTasks(panel, context) {
       if (stale()) return;
       $("error").textContent = error.message;
       $("error").hidden = false;
+      if (id && current) $("report-error").textContent = error.message;
       if (!current) $("empty").textContent = "\u672A\u80FD\u8BFB\u53D6\u4EFB\u52A1\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5\u3002";
     } finally {
       if (!stale()) {
@@ -8049,6 +8002,8 @@ function mountTasks(panel, context) {
   async function submit(path, options) {
     if (pending2 || signal.aborted || readOnly()) return;
     pending2 = true;
+    const dialog = panel.querySelector("dialog[open]");
+    dialog?.close();
     ++version;
     clearTimeout(timer);
     panel.inert = true;
@@ -8058,10 +8013,9 @@ function mountTasks(panel, context) {
       if (signal.aborted) return;
       if (!validId.test(result.task_id) || path !== tasks && result.task_id !== selected) throw Error("\u56DE\u6267\u4E2D\u7684\u4EFB\u52A1\u7F16\u53F7\u65E0\u6548\uFF0C\u8BF7\u6838\u5BF9\u6700\u8FD1\u4EFB\u52A1\u3002");
       if (path === tasks) {
-        closeCreate();
         selected = result.task_id;
-        current = null;
-        $("detail").hidden = true;
+        clearDetail();
+        $("empty").textContent = "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u8BE6\u60C5\u2026";
         list.scrollTop = 0;
         message(`\u4EFB\u52A1 ${selected} \u5DF2\u63D0\u4EA4\u3002`);
       } else {
@@ -8069,26 +8023,41 @@ function mountTasks(panel, context) {
         message(result.status === "cancelled" ? "\u5DF2\u53D6\u6D88\u4EFB\u52A1\uFF0C\u505C\u6B62\u540E\u7EED\u63A8\u8FDB\u3002" : "\u5BA1\u6279\u51B3\u5B9A\u5DF2\u63D0\u4EA4\u3002");
       }
     } catch (error) {
-      if (!signal.aborted) message(error.message, true);
+      if (signal.aborted) return;
+      message(error.message, true);
+      const feedback = dialog?.querySelector(".dialog-error");
+      if (feedback && isVisible() && !readOnly()) {
+        feedback.textContent = error.message;
+        dialog.showModal();
+      }
     } finally {
       pending2 = false;
       panel.inert = false;
       if (!signal.aborted) await load();
     }
   }
+  $("open-report").onclick = () => showTask(reportSheet);
+  $("open-review").onclick = () => {
+    review.querySelector(".dialog-error").textContent = "";
+    showTask(review);
+  };
   $("review").onsubmit = (event) => {
     event.preventDefault();
     const decision = $("decision").value;
-    if (readOnly() || current?.status !== "needs_human" || !current.options?.includes(decision)) return;
+    if (!review.open || readOnly() || current?.status !== "needs_human" || !current.options?.includes(decision)) return;
     const params = new URLSearchParams({ decision });
     const note = $("note").value.trim();
     if (note) params.set("note", note);
     const path = `${tasks}/${selected}/approve?${params}`;
-    if (path.length > 2048) return message("\u5BA1\u6279\u5907\u6CE8\u7F16\u7801\u540E\u8D85\u51FA\u8BF7\u6C42\u957F\u5EA6\uFF0C\u8BF7\u7F29\u77ED\u5907\u6CE8\u3002", true);
+    if (path.length > 2048) {
+      review.querySelector(".dialog-error").textContent = "\u5BA1\u6279\u5907\u6CE8\u7F16\u7801\u540E\u8D85\u51FA\u8BF7\u6C42\u957F\u5EA6\uFF0C\u8BF7\u7F29\u77ED\u5907\u6CE8\u3002";
+      return;
+    }
     void submit(path, { method: "POST" });
   };
-  $("cancel").onclick = () => {
-    if (!readOnly() && working.has(current?.status)) void submit(`${tasks}/${selected}`, { method: "DELETE" });
+  $("cancel").onclick = () => showTask(cancel);
+  $("confirm-cancel").onclick = () => {
+    if (cancel.open && !readOnly() && working.has(current?.status)) void submit(`${tasks}/${selected}`, { method: "DELETE" });
   };
   $("run").onclick = () => {
     if (current?.run_id) openRun(current.run_id, archive?.release);
@@ -8100,7 +8069,10 @@ function mountTasks(panel, context) {
   } else $("server").onclick = () => openServer();
   $("refresh").onclick = () => load();
   more.onclick = () => load(null, "more");
-  signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+  signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+    panel.querySelector("dialog[open]")?.close();
+  }, { once: true });
   return () => {
     access();
     if (!$("refresh").disabled) void load();
@@ -8108,12 +8080,161 @@ function mountTasks(panel, context) {
 }
 
 // src/setup-view.html
-var setup_view_default2 = '<section class="setup-view">\n  <header class="page-head">\n    <h1>\u670D\u52A1\u5668\u73AF\u5883</h1>\n    <button class="secondary" data-go="openServer">\n      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>\n      \u9AD8\u7EA7\u624B\u52A8\u914D\u7F6E\n    </button>\n  </header>\n  <div class="setup-grid">\n  <aside class="setup-side">\n    <section class="panel-card target-card" aria-label="SSH \u8FDE\u63A5\u7BA1\u7406">\n      <div class="target-art">\n        <svg aria-hidden="true" viewBox="0 0 176 132" fill="none">\n          <defs>\n            <linearGradient id="case" x1="0" x2="1" y1="0" y2="0">\n              <stop stop-color="#6F99FF"/><stop offset=".56" stop-color="#4267E5"/>\n              <stop offset=".57" stop-color="#2A44B2"/><stop offset="1" stop-color="#587AFF"/>\n            </linearGradient>\n            <linearGradient id="lid" x1="0" x2="1" y1="0" y2="1">\n              <stop stop-color="#fff"/><stop offset="1" stop-color="#9AB9FF"/>\n            </linearGradient>\n            <g id="rack">\n              <path d="M45 37v13q0 3 4 5l48 21q5 2 10 0l36-18q4-2 4-5V40" fill="url(#case)"/>\n              <path d="m49 33 36-17q5-2 10 0l48 20q8 4 0 8l-36 18q-5 2-10 0L49 41q-8-4 0-8Z" fill="url(#lid)" stroke="#ECF4FF" stroke-width="1.4"/>\n              <path d="m54 49 17 7" stroke="#253FAD" stroke-width="4" stroke-linecap="round"/>\n              <path d="m55 49.5 7 3" stroke="#A2FFF7" stroke-width="2" stroke-linecap="round"/>\n              <path d="m85 62 1 0.4m4 1.7 1 .4" stroke="#DBF7FF" stroke-width="2.7" stroke-linecap="round"/>\n              <path d="m116 63 22-11" stroke="#779BFF" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 3"/>\n            </g>\n          </defs>\n          <g stroke="#8CAAFA" stroke-width="1.25" opacity=".62">\n            <path d="m0 96 24-12 28 12 35-17m-74 45 43-22 28 12 29-15m-21 39 42-21v-13l44-22M12 67l43 18m84-19 42-20M56 34 29 22"/>\n            <circle cx="24" cy="84" r="2"/><circle cx="134" cy="117" r="2"/><circle cx="29" cy="22" r="2"/>\n          </g>\n          <path d="m38 83 50-26 70 31-54 31Z" fill="#365BE4" opacity=".16"/>\n          <use href="#rack" y="37"/><use href="#rack" y="18.5"/><use href="#rack"/>\n          <path d="m79 38 15-7 19 8-15 8Z" fill="#5377E4" stroke="white" stroke-width="2"/>\n          <path d="m89 38 5-2 7 3-5 3Z" fill="white"/>\n        </svg>\n        <h2>\u5F53\u524D\u670D\u52A1\u5668</h2>\n        <strong data-host></strong>\n        <p data-current></p>\n        <code data-release hidden></code>\n      </div>\n      <div class="connection-panel" data-connection hidden>\n        <p class="muted" data-connection-help></p>\n        <p data-connection-detail hidden></p>\n        <div class="setup-row">\n          <button type="button" class="primary" data-change="reconnect" hidden>\u91CD\u65B0\u8FDE\u63A5</button>\n          <button type="button" class="secondary" data-change="disconnect">\u65AD\u5F00\u8FDE\u63A5</button>\n          <button type="button" class="text-button" data-change="delete" aria-describedby="delete-help" hidden>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16m-11 0V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>\u5220\u9664\u914D\u7F6E\n          </button>\n        </div>\n        <p id="delete-help" class="muted" data-delete-help>\u4EC5\u79FB\u9664 SSH \u914D\u7F6E\uFF0C\u4FDD\u7559\u79C1\u94A5\u3001\u52A9\u624B\u3001\u8BC4\u6D4B\u6570\u636E\u548C\u8FDC\u7A0B\u6587\u4EF6\u3002</p>\n        <p class="muted" data-upgrade-hint hidden>\u63D2\u4EF6\u7684\u8FDC\u7AEF\u7EC4\u4EF6\u5DF2\u66F4\u65B0\u3002\u539F\u8BB0\u5F55\u53EF\u5728\u6DF1\u5EA6\u4F18\u5316\u548C API \u4EFB\u52A1\u4E2D\u53EA\u8BFB\u67E5\u770B\u3002\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u540E\uFF0C\u4F1A\u6838\u5BF9\u80FD\u5426\u6CBF\u7528 S0\u3002</p>\n        <button class="text-button" type="button" data-upgrade-check>\u5347\u7EA7\u524D\u68C0\u67E5\u4EFB\u52A1</button>\n        <p class="muted" data-upgrade-result aria-live="polite"></p>\n      </div>\n      <p class="muted" data-ssh-help></p>\n    </section>\n    <section class="panel-card setup-guide" aria-label="\u914D\u7F6E\u8FDB\u5EA6">\n      <h2>\u914D\u7F6E\u8FDB\u5EA6</h2>\n      <ol>\n        <li><button type="button" data-jump="login"><i>1</i>\u670D\u52A1\u5668\u914D\u7F6E<small></small></button></li>\n        <li><button type="button" data-jump="report"><i>2</i>\u73AF\u5883\u68C0\u6D4B<small></small></button></li>\n        <li><button type="button" data-jump="workspace"><i>3</i>\u521D\u59CB\u5316\u5DE5\u4F5C\u533A<small></small></button></li>\n        <li><button type="button" data-jump="l3"><i>4</i>L3 \u73AF\u5883\u5411\u5BFC<small></small></button></li>\n      </ol>\n      <button type="button" class="text-button" data-jump="agent">\n        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5ZM19 2v5m-2.5-2.5h5"/></svg>\n        \u914D\u7F6E L3 \u667A\u80FD\u52A9\u624B\n        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>\n      </button>\n    </section>\n  </aside>\n  <div class="setup-editor">\n  <form class="panel-card" autocomplete="off" spellcheck="false">\n    <fieldset>\n      <div class="setup-row">\n        <h2 class="setup-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>SSH \u8FDE\u63A5</h2>\n        <span class="draft-label" hidden>\u8349\u7A3F\u672A\u751F\u6548</span>\n        <button type="button" class="text-button" data-reset>\n          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.4 10a8 8 0 1 1 1.2 7"/></svg>\u6062\u590D\u751F\u6548\u914D\u7F6E\n        </button>\n      </div>\n      <div class="setup-fields setup-login">\n        <label><span>\u4E3B\u673A\u5730\u5740\u6216 SSH \u522B\u540D <b aria-hidden="true">*</b></span><input name="host" required maxlength="253" pattern="\\S+" placeholder="\u4F8B\u5982 gpu-prod"></label>\n        <label><span>\u7528\u6237\u540D <small>\u9009\u586B</small></span><input name="user" maxlength="64" placeholder="SSH \u9ED8\u8BA4\u7528\u6237"></label>\n        <label>\u7AEF\u53E3<input name="port" type="number" required min="1" max="65535" value="22"></label>\n        <label class="span-full"><span>\u79C1\u94A5\u8DEF\u5F84 <small>\u9009\u586B</small></span><input name="key" autocapitalize="off" aria-describedby="key-help"></label>\n      </div>\n      <p class="muted field-hint" id="key-help">\u586B\u5199 AGH \u4E3B\u673A\u4E0A\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u4F7F\u7528\u9ED8\u8BA4 SSH \u914D\u7F6E\u6216 SSH Agent\u3002\u4E0D\u8981\u7C98\u8D34\u79C1\u94A5\u6216\u5BC6\u7801\u3002</p>\n      <div class="setup-row paths-heading">\n        <h2 class="setup-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></svg>\u63A8\u7406\u73AF\u5883</h2>\n        <span class="muted">\u8FDC\u7A0B Linux \u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u81EA\u52A8\u68C0\u6D4B</span>\n      </div>\n      <div class="setup-fields">\n        <label>SGLang Python \u8DEF\u5F84<input name="python" pattern="/.+" maxlength="512" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/opt/sglang/bin/python"></label>\n        <label>\u6A21\u578B\u76EE\u5F55\u6216\u5176\u7236\u76EE\u5F55<input name="modelPath" pattern="/.+" maxlength="512" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/data/models"></label>\n        <label class="span-full">SGLang \u6E90\u7801\u76EE\u5F55<input name="sourcePath" pattern="/.+" maxlength="512" aria-describedby="source-help" placeholder="/srv/sglang"></label>\n      </div>\n      <p class="muted field-hint" id="source-help">\u53EF\u586B\u4ED3\u5E93\u6839\u76EE\u5F55\u6216 python \u5B50\u76EE\u5F55\u3002\u8C03\u4F18\u548C L3 \u5192\u70DF\u4F1A\u8FD0\u884C\u5176\u4E2D\u7684\u4EE3\u7801\uFF0C\u8BF7\u53EA\u4F7F\u7528\u53EF\u4FE1\u6E90\u7801\u3002</p>\n      <section class="setup-links" data-grants hidden>\n        <div class="setup-row">\n          <strong>\u672C\u6B21\u68C0\u6D4B\u5DF2\u6388\u6743\u7684\u4ED3\u5E93\u5916\u8DEF\u5F84</strong>\n          <button type="button" class="text-button" data-revoke>\u6E05\u9664\u8349\u7A3F\u6388\u6743</button>\n        </div>\n        <code translate="no"></code>\n        <p class="muted">\u4FEE\u6539\u4EFB\u4E00\u8F93\u5165\u9879\u4F1A\u6E05\u9664\u8349\u7A3F\u6388\u6743\u3002\u53EA\u6709\u91CD\u65B0\u521D\u59CB\u5316\u540E\u624D\u4F1A\u66FF\u6362\u751F\u6548\u914D\u7F6E\u3002</p>\n      </section>\n      <details>\n        <summary>\u9AD8\u7EA7\u8DEF\u5F84 <span>\u4EC5 L3 \u6DF1\u5EA6\u5B9E\u9A8C\u9700\u8981</span></summary>\n        <p class="muted">\u5DF2\u6709\u7AD9\u70B9\u53EF\u624B\u52A8\u586B\u5199\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4E0D\u652F\u6301 ~ \u6216\u73AF\u5883\u53D8\u91CF\u3002\u9996\u6B21\u914D\u7F6E\u8BF7\u7559\u7A7A\u7AD9\u70B9\u4E0E\u53C2\u8003\u5B9E\u9A8C\uFF0C\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u540E\u4F7F\u7528\u7B2C 4 \u6B65\u5411\u5BFC\u3002\u4EFB\u52A1\u6839\u76EE\u5F55\u7559\u7A7A\u4F7F\u7528\u5DE5\u4F5C\u533A\uFF0C\u6307\u5B9A\u65F6\u4F1A\u5728\u5176\u4E0B\u6309\u7528\u6237\u548C\u90E8\u7F72\u7248\u672C\u5206\u76EE\u5F55\u3002</p>\n        <div class="setup-fields">\n          <label>\u7AD9\u70B9\u914D\u7F6E\u6587\u4EF6<input name="site" pattern="/.+" maxlength="512" placeholder="/srv/paa/site.json"></label>\n          <label>\u53C2\u8003\u5B9E\u9A8C\u76EE\u5F55\uFF08\u5DF2\u5C01\u5B58 S0\uFF09<input name="reference" pattern="/.+" maxlength="512" placeholder="/srv/paa/reference"></label>\n          <label>\u53EF\u5199\u4EFB\u52A1\u6839\u76EE\u5F55<input name="runs" pattern="/.+" maxlength="410" placeholder="/srv/paa/runs"></label>\n        </div>\n      </details>\n    </fieldset>\n    <div class="setup-row setup-submit">\n      <button class="primary" type="submit">\n        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M3 12h5l2-4 4 8 2-4h5"/></svg>\u68C0\u6D4B\u73AF\u5883\n      </button>\n      <span class="muted">\u53EA\u8BFB\u68C0\u6D4B\uFF0C\u4E0D\u5207\u6362\u670D\u52A1\u5668</span>\n      <button class="text-button" type="button" data-go="openKB">\u67E5\u770B\u516C\u5F00\u7ECF\u9A8C</button>\n    </div>\n  </form>\n  <p role="status" hidden></p>\n  </div>\n  </div>\n  <section class="panel-card" data-report hidden>\n    <div class="setup-row"><h2 class="setup-title" tabindex="-1"><span>2</span>\u73AF\u5883\u68C0\u6D4B</h2><strong data-version></strong></div>\n    <p class="muted" data-target></p>\n    <p data-source hidden></p>\n    <section class="setup-links" data-links hidden>\n      <strong></strong>\n      <p data-counts></p>\n      <ol class="muted" aria-label="\u8F6F\u94FE\u63A5\u793A\u4F8B"></ol>\n    </section>\n    <section class="setup-links" data-source-issue hidden>\n      <strong></strong>\n      <p data-reason></p>\n      <p>\u6E90\u7801\u5BFC\u5165\u76EE\u5F55\uFF1A<code data-import translate="no"></code></p>\n      <p>\u8F6F\u94FE\u63A5\uFF1A<code data-link translate="no"></code></p>\n      <p>\u6307\u5411\uFF1A<code data-link-target translate="no"></code></p>\n      <p class="muted" data-advice></p>\n      <button class="secondary" data-approve-link>\u6388\u6743\u6B64\u8DEF\u5F84\u5E76\u91CD\u65B0\u68C0\u6D4B</button>\n    </section>\n    <p class="muted" data-benchmark></p>\n    <div data-checks></div>\n    <div class="setup-inventory">\n      <section><h3>GPU \xB7 \u7A7A\u95F2 / \u603B\u663E\u5B58</h3><div data-gpus></div></section>\n      <section><h3>\u8FD0\u884C\u4E2D\u7684 SGLang \u670D\u52A1</h3><div data-services></div></section>\n      <section><h3>\u672C\u5730\u6A21\u578B</h3><div data-models></div></section>\n    </div>\n    <div class="setup-row workspace-heading"><h2 class="setup-title" tabindex="-1"><span>3</span>\u521D\u59CB\u5316\u5DE5\u4F5C\u533A</h2><strong data-deployment></strong></div>\n    <p class="muted" data-workspace translate="no"></p>\n    <div data-deploy-checks></div>\n    <p class="muted">\u8FDC\u7AEF\u4EC5\u5199\u5165 ~/.agh/paa/\uFF0C\u521B\u5EFA\u9694\u79BB\u7684 venv\uFF0C\u90E8\u7F72\u968F\u63D2\u4EF6\u7248\u672C\u53D1\u5E03\u7684 PAA \u9A71\u52A8\u3001\u8FD0\u884C\u5668\u548C\u516C\u5F00\u7ECF\u9A8C\u76EE\u5F55\u3002\u4E0D\u4F1A\u4FEE\u6539\u5168\u5C40 pip \u73AF\u5883\u6216\u73B0\u6709\u670D\u52A1\uFF0C\u4E5F\u4E0D\u5B89\u88C5 GPU \u9A71\u52A8\u3001CUDA \u6216 SGLang\u3002</p>\n    <div class="setup-row"><button class="primary" data-install>\u521D\u59CB\u5316\u5E76\u4F7F\u7528</button><span class="muted" data-install-note></span></div>\n  </section>\n  <section class="panel-card l3-wizard" data-l3 aria-label="L3 \u73AF\u5883\u521D\u59CB\u5316\u5411\u5BFC">\n    <div class="setup-row">\n      <h2 class="setup-title" tabindex="-1"><span>4</span>L3 \u73AF\u5883\u521D\u59CB\u5316\u5411\u5BFC</h2>\n      <span class="muted">\u9009\u586B</span>\n      <button type="button" class="secondary" data-toggle aria-expanded="false" aria-controls="l3-body" disabled>\u6253\u5F00 L3 \u5411\u5BFC</button>\n    </div>\n    <p class="muted" data-hint></p>\n    <div id="l3-body" hidden>\n      <div class="setup-row">\n        <strong data-server translate="no"></strong>\n        <button type="button" class="text-button" data-reload>\u5237\u65B0\u72B6\u6001\u4E0E\u8D44\u6E90</button>\n      </div>\n      <p data-message aria-live="polite" hidden></p>\n      <fieldset data-inputs hidden>\n        <p class="muted">\u5728\u670D\u52A1\u5668\u51C6\u5907\u5E72\u51C0\u7684\u5B98\u65B9 SGLang v0.5.22 Git \u6E90\u7801\uFF08baa9befa3815\uFF09\u3001\u5BF9\u5E94\u865A\u62DF\u73AF\u5883\u548C Nsight Systems\uFF08nsys\uFF09\u3002\u82E5\u672A\u56FA\u5B9A\u6E90\u7801\u6216\u89E3\u91CA\u5668\uFF0C\u8BF7\u56DE\u5230\u7B2C 1 \u6B65\u586B\u5199\u6E90\u7801\u76EE\u5F55\u548C\u865A\u62DF\u73AF\u5883\u7684 bin/python\uFF0C\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u3002\u5411\u5BFC\u4E0D\u4F1A\u5B89\u88C5\u4F9D\u8D56\u3002</p>\n        <p data-environment></p>\n        <div class="setup-fields">\n          <label>\u670D\u52A1\u5668\u6A21\u578B<select name="model" required></select></label>\n          <label>\u5192\u70DF\u670D\u52A1\u7AEF\u53E3<input type="number" name="l3Port" required min="1024" max="65535" value="30030"></label>\n          <label>nsys \u53EF\u6267\u884C\u6587\u4EF6\uFF08\u9009\u586B\uFF09<input name="nsys" maxlength="512" placeholder="\u7559\u7A7A\u81EA\u52A8\u67E5\u627E\uFF0C\u5982 /opt/nsight/bin/nsys" spellcheck="false" autocomplete="off"></label>\n        </div>\n        <p class="muted">L3 \u56FA\u5B9A\u4F7F\u7528\u968F\u63D2\u4EF6\u63D0\u4F9B\u7684 GSM8K-1319 \u6807\u51C6\u9898\u96C6\u4E0E\u8BC4\u6D4B\u534F\u8BAE\uFF0C\u4E0D\u4F7F\u7528\u4E0A\u4F20\u7684\u4E1A\u52A1\u8BF7\u6C42\u3002</p>\n        <div role="group" aria-label="\u5B9E\u9A8C\u663E\u5361">\n          <strong>\u5B9E\u9A8C\u663E\u5361 \xB7 \u4EC5\u4F7F\u7528\u52FE\u9009\u7684\u7A7A\u95F2\u5361</strong>\n          <div data-cards></div>\n        </div>\n        <p class="muted" data-availability></p>\n        <div class="setup-row">\n          <button type="button" class="secondary" data-l3-check disabled>\u540C\u6B65 GSM8K \u5E76\u68C0\u67E5\u4F9D\u8D56\u4E0E\u542F\u52A8\u53C2\u6570</button>\n          <span class="muted">AGH \u5BA1\u6279\u540E\u901A\u8FC7 SSH \u540C\u6B65\u9898\u96C6\uFF0C\u6821\u9A8C\u540E\u590D\u7528\u5DF2\u6709\u526F\u672C\u3002\u5411\u5BFC\u4F1A\u4F18\u5148\u4ECE\u63A8\u7406\u865A\u62DF\u73AF\u5883\u7684 bin \u76EE\u5F55\u67E5\u627E\u5E76\u6267\u884C ninja --version\uFF0C\u627E\u4E0D\u5230\u53EF\u6267\u884C\u6587\u4EF6\u65F6\u518D\u67E5\u7CFB\u7EDF\u8DEF\u5F84\u3002\u8BF7\u4EC5\u4F7F\u7528\u53EF\u4FE1\u73AF\u5883\u3002\u6B64\u6B65\u4E0D\u542F\u52A8\u6A21\u578B\u3002</span>\n        </div>\n      </fieldset>\n      <div data-results></div>\n      <section class="setup-links" data-preview hidden>\n        <strong>\u6838\u5BF9\u7AD9\u70B9\u4E0E\u542F\u52A8\u53C2\u6570</strong>\n        <code data-plan></code>\n        <p class="muted">\u786E\u8BA4\u540E\u5C06\u5728\u8FDC\u7A0B\u5DE5\u4F5C\u533A\u751F\u6210 site.json\u3001\u51BB\u7ED3\u8BC4\u6D4B\u8F93\u5165\u5E76\u542F\u52A8\u4E34\u65F6 SGLang \u670D\u52A1\u3002\u5192\u70DF\u5360\u7528\u6240\u9009 GPU\uFF0C\u53D1\u9001 41 \u4E2A\u8BF7\u6C42\uFF0C\u4E0D\u662F\u5B8C\u6574 1319 \u9898\u8BC4\u6D4B\u3002\u901A\u8FC7\u540E\u4ECD\u9700\u5355\u72EC\u786E\u8BA4\u5C01\u5B58\u3002</p>\n        <button type="button" class="primary" data-start>\u786E\u8BA4 GSM8K\uFF081319 \u9898\uFF09\u3001\u6240\u9009\u663E\u5361\u4E0E\u542F\u52A8\u53C2\u6570\uFF0C\u6267\u884C 41 \u8BF7\u6C42\u5192\u70DF</button>\n      </section>\n      <section class="setup-links" data-job hidden>\n        <strong data-step aria-live="polite"></strong>\n        <code data-evidence></code>\n        <p data-reason hidden></p>\n        <button type="button" class="secondary" data-retry hidden>\u91CD\u65B0\u9009\u62E9\u8D44\u6E90</button>\n        <p class="muted" data-confirm hidden>\u542F\u7528\u540E\u5C06\u66FF\u6362\u5F53\u524D L3 \u7AD9\u70B9\u4E0E\u53C2\u8003\u5B9E\u9A8C\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u63D0\u4EA4\u6DF1\u5EA6\u5B9E\u9A8C\u3002\u5C01\u5B58 S0 \u65E0\u9700\u914D\u7F6E AI \u81EA\u52A8\u590D\u6838\u3002</p>\n        <button type="button" class="primary" data-activate hidden>\u786E\u8BA4\u5C01\u5B58 S0 \u5E76\u542F\u7528 L3</button>\n      </section>\n    </div>\n  </section>\n  <section class="panel-card" data-ai aria-label="L3 \u667A\u80FD\u52A9\u624B">\n    <div class="setup-row">\n      <h2 class="setup-title" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5ZM19 2v5m-2.5-2.5h5"/></svg>L3 \u667A\u80FD\u52A9\u624B</h2>\n      <strong data-ai-status></strong>\n    </div>\n    <p class="muted">\u65E0\u9700\u5148\u8FDE\u63A5 GPU \u670D\u52A1\u5668\u3002L1 / L2 \u8C03\u4F18\u548C S0 \u521D\u59CB\u5316\u4E0D\u9700\u8981\u667A\u80FD\u52A9\u624B\u3002\u5207\u6362\u5F15\u64CE\u987B\u660E\u786E\u4FDD\u5B58\uFF0C\u5931\u8D25\u65F6\u4E0D\u4F1A\u6539\u7528\u5176\u4ED6\u5F15\u64CE\u3002</p>\n    <fieldset>\n      <div class="setup-fields agent-fields" data-engine-choice>\n        <label>\u52A9\u624B\u5F15\u64CE\n          <select data-engine>\n            <option value="agh">AGH \u6A21\u578B\uFF08\u63A8\u8350\uFF09</option>\n            <option value="opencode">OpenCode\uFF08\u517C\u5BB9\u6A21\u5F0F\uFF09</option>\n          </select>\n        </label>\n        <fieldset id="agent-picker">\n          <label>AGH \u6A21\u578B\n            <select data-agent-model autocomplete="off" aria-describedby="agent-info" disabled></select>\n          </label>\n          <button type="button" class="secondary" data-agent-refresh>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>\u5237\u65B0\u5217\u8868\n          </button>\n        </fieldset>\n      </div>\n      <fieldset data-managed-ai>\n        <p id="agent-info" class="muted" aria-live="polite" hidden></p>\n        <p data-owner-note class="muted" hidden>\u4EC5 AGH \u6240\u6709\u8005\u53EF\u67E5\u770B\u6A21\u578B\u5217\u8868\u3001\u6D4B\u8BD5\u548C\u4FDD\u5B58\u6A21\u578B\u6216\u5BA1\u6279\u81EA\u4E3B\u5F00\u53D1\u8865\u4E01\u3002</p>\n        <p data-legacy-default hidden>\u65E7\u7248\u9ED8\u8BA4\u6A21\u578B\u672A\u8BB0\u5F55\u5177\u4F53\u8D26\u6237\u3002\u6D4B\u8BD5\u5E76\u4FDD\u5B58\u5F53\u524D\u9ED8\u8BA4\u6A21\u578B\u540E\uFF0C\u65E7\u5B9E\u9A8C\u53EF\u5728\u539F\u7AD9\u70B9\u6309\u6B64\u6A21\u578B\u7EE7\u7EED\u3002</p>\n        <p>\u76F4\u63A5\u4F7F\u7528 AGH \u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u8D26\u6237\uFF0C\u65E0\u9700\u586B\u5199\u5BC6\u94A5\u3002\u4FDD\u5B58\u540E\u56FA\u5B9A\u4F7F\u7528\u6240\u9009\u7EBF\u8DEF\u548C\u6A21\u578B\uFF0C\u4E0D\u8DDF\u968F AGH \u9ED8\u8BA4\u8BBE\u7F6E\u53D8\u5316\u3002</p>\n        <p class="muted">\u6D4B\u8BD5\u548C\u4FDD\u5B58\u90FD\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u8D39\u7528\u8BB0\u5165 AGH \u8D26\u6237\u3002\u81EA\u52A8\u590D\u6838\u4F1A\u5411\u6240\u9009\u6A21\u578B\u53D1\u9001\u5B9E\u9A8C\u6458\u8981\u548C\u5019\u9009\u4FE1\u606F\uFF1B\u81EA\u4E3B\u5F00\u53D1\u9700\u5728\u65B0\u5EFA\u5B9E\u9A8C\u65F6\u53E6\u884C\u6388\u6743\u3002</p>\n        <div class="setup-row">\n          <button type="button" class="secondary" data-agent-test disabled>\u6D4B\u8BD5\u6A21\u578B</button>\n          <button type="button" class="primary" data-agent-save disabled>\u6D4B\u8BD5\u5E76\u4FDD\u5B58</button>\n        </div>\n      </fieldset>\n      <fieldset data-compatibility hidden>\n        <p>OpenCode \u53EF\u5728\u540C\u673A Linux \u4E0A\u81EA\u4E3B\u5F00\u53D1\uFF1BSSH \u6A21\u5F0F\u4EC5\u652F\u6301\u590D\u6838\u3002SSH \u4E0A\u65B0\u5EFA\u6DF1\u5EA6\u4F18\u5316\u5B9E\u9A8C\u8BF7\u4F7F\u7528 AGH \u6A21\u578B\u3002\u5207\u6362\u5F15\u64CE\u4E0D\u4F1A\u6D4B\u8BD5\u6216\u4FEE\u6539\u5DF2\u4FDD\u5B58\u7684\u5BC6\u94A5\u3002</p>\n        <div class="setup-row" data-switch>\n          <button type="button" class="primary" data-opencode-save>\u5207\u6362\u5230 OpenCode</button>\n          <span class="muted">\u5207\u6362\u540E\u53EF\u914D\u7F6E DeepSeek \u5BC6\u94A5\u3002</span>\n        </div>\n        <fieldset data-legacy>\n          <p>\u6258\u7BA1 OpenCode \u56FA\u5B9A\u4F7F\u7528 DeepSeek \u7684 <code>deepseek-flash</code>\u3002\u9996\u6B21\u6D4B\u8BD5\u6216\u4FDD\u5B58\u5BC6\u94A5\u65F6\uFF0CAGH \u4F1A\u4ECE npm \u5B98\u65B9\u4ED3\u5E93\u4E0B\u8F7D OpenCode\uFF0C\u5B89\u88C5\u5230 AGH \u4E3B\u673A\u7684\u79C1\u6709\u76EE\u5F55\u3002</p>\n          <p class="muted">\u4FDD\u5B58\u524D\u4F1A\u81EA\u52A8\u6D4B\u8BD5\u8FDE\u63A5\uFF0C\u6BCF\u6B21\u6D4B\u8BD5\u90FD\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u81EA\u52A8\u590D\u6838\u4F1A\u5C06\u5B9E\u9A8C\u6458\u8981\u548C\u5019\u9009\u65B9\u6848\u4FE1\u606F\u53D1\u9001\u7ED9 DeepSeek\u3002SSH \u6A21\u5F0F\u4E0D\u5411 GPU \u670D\u52A1\u5668\u53D1\u9001\u5BC6\u94A5\u3002\u672C\u673A Linux \u81EA\u52A8\u5F00\u53D1\u8FD8\u53EF\u80FD\u53D1\u9001\u6E90\u7801\u3002</p>\n          <div class="setup-fields ai-fields">\n            <label>DeepSeek API Key<input type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>\n            <div class="setup-row">\n              <button type="button" class="secondary" data-test disabled>\u6D4B\u8BD5\u8FDE\u63A5</button>\n              <button type="button" class="primary" data-save disabled>\u4FDD\u5B58\u914D\u7F6E</button>\n              <button type="button" class="text-button" data-remove hidden>\u79FB\u9664\u5BC6\u94A5</button>\n            </div>\n          </div>\n        </fieldset>\n      </fieldset>\n    </fieldset>\n    <p data-message aria-live="polite" hidden></p>\n  </section>\n  <section class="setup-levels" aria-label="\u8C03\u4F18\u80FD\u529B">\n    <article class="panel-card">\n      <h2>\u53C2\u6570\u8C03\u4F18\uFF08L1/L2\uFF09</h2>\n      <p class="muted">L1 \u6BD4\u8F83\u8FD0\u884C\u53C2\u6570\uFF0CL2 \u6BD4\u8F83\u6267\u884C\u7B56\u7565\u3002\u9700\u8981\u672C\u5730\u6A21\u578B\u548C\u7A7A\u95F2 GPU\uFF0C\u4E0D\u81EA\u52A8\u6539\u5199\u5728\u7EBF\u914D\u7F6E\u3002</p>\n      <p data-tune-note></p>\n      <button class="secondary" data-go="openTune" disabled>\u8FDB\u5165\u53C2\u6570\u8C03\u4F18</button>\n    </article>\n    <article class="panel-card">\n      <h2>\u6DF1\u5EA6\u4F18\u5316\uFF08L3\uFF09</h2>\n      <p class="muted">L3 \u9700\u8981\u5DF2\u9A8C\u8BC1\u7684\u7AD9\u70B9\u3001\u5C01\u5B58\u7684 S0 \u548C\u53EF\u5199\u4EFB\u52A1\u76EE\u5F55\u3002\u53EF\u590D\u7528\u516C\u5F00\u7ECF\u9A8C\u548C\u5DF2\u6709\u5019\u9009\uFF0C\u6216\u6388\u6743 AGH \u5206\u6790\u70ED\u70B9\u3001\u7F16\u5199\u8865\u4E01\u3002\u5B9E\u6D4B\u524D\u9ED8\u8BA4\u9010\u7248\u4EBA\u5DE5\u5BA1\u6279\uFF0C\u4E5F\u53EF\u4EC5\u4E3A\u672C\u6B21\u5B9E\u9A8C\u5F00\u542F\u81EA\u52A8\u5BA1\u6279\u3002</p>\n      <p data-deep-note></p>\n      <button class="secondary" data-go="openResources" disabled>\u9009\u62E9\u5B9E\u9A8C\u8D44\u6E90</button>\n    </article>\n  </section>\n</section>\n';
+var setup_view_default2 = '<section class="setup-view">\n  <div class="setup-desk">\n    <div class="setup-layout">\n      <header class="setup-head">\n        <div class="setup-identity">\n          <div class="setup-row"><h1 data-host></h1><span data-state-badge></span></div>\n          <p class="muted" data-current></p>\n        </div>\n        <div class="setup-actions">\n          <button class="secondary" data-edit-login>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z"/></svg>\u8FDE\u63A5\u8BBE\u7F6E\n          </button>\n          <button class="primary" data-quick-check>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M3 12h5l2-4 4 8 2-4h5"/></svg><span>\u68C0\u6D4B\u73AF\u5883</span>\n          </button>\n          <button class="primary" data-change="reconnect" hidden>\u91CD\u65B0\u8FDE\u63A5</button>\n          <button class="secondary" data-manage aria-label="\u8FDE\u63A5\u7BA1\u7406" title="\u8FDE\u63A5\u7BA1\u7406" aria-expanded="false" aria-controls="connection-tools">\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path style="stroke-width:3.5" d="M5 12h.1m6.9 0h.1m6.9 0h.1"/></svg>\n          </button>\n        </div>\n      </header>\n      <div class="setup-notices">\n        <p data-connection-detail hidden></p>\n        <p class="muted" data-upgrade-hint hidden>\u63D2\u4EF6\u7684\u8FDC\u7AEF\u7EC4\u4EF6\u5DF2\u66F4\u65B0\u3002\u539F\u8BB0\u5F55\u53EF\u5728\u6DF1\u5EA6\u4F18\u5316\u548C API \u4EFB\u52A1\u4E2D\u53EA\u8BFB\u67E5\u770B\u3002\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u540E\uFF0C\u4F1A\u6838\u5BF9\u80FD\u5426\u6CBF\u7528 S0\u3002</p>\n        <p role="status" hidden></p>\n      </div>\n      <div class="setup-stage">\n        <div class="assembly hold">\n          <button class="label" data-open="report"><strong data-hardware></strong><small data-runtime></small></button>\n          <button class="node left" data-open="python" aria-label="\u672C\u5730 Python \u8FD0\u884C\u65F6">\n            <span class="node-head">\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>\n              <span data-runtime-label></span>\n            </span>\n            <strong>\u672C\u5730 Python</strong><small data-python-caption translate="no"></small>\n          </button>\n          <button class="node right" data-ai-toggle aria-label="\u914D\u7F6E L3 \u667A\u80FD\u52A9\u624B" aria-expanded="false" aria-controls="assistant-body">\n            <span class="node-head">\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8ZM18 2v6m-3-3h6M19 17v4m-2-2h4"/></svg>\n              <span data-agent-state></span>\n            </span>\n            <strong>L3 \u667A\u80FD\u52A9\u624B</strong><small data-agent-caption></small>\n          </button>\n        </div>\n      </div>\n      <section class="setup-guide" aria-label="\u914D\u7F6E\u8FDB\u5EA6">\n        <div class="setup-head"><h2>\u73AF\u5883\u914D\u7F6E</h2>\n    <button class="secondary" data-go="openServer">\n      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>\n      \u9AD8\u7EA7\u624B\u52A8\u914D\u7F6E\n    </button>\n        </div>\n        <ol>\n          <li><button data-jump="login"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 4a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></i>SSH \u8FDE\u63A5<small></small></button></li>\n          <li><button data-jump="report"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H4v5m12-5h4v5M8 21H4v-5m12 5h4v-5M2 12h20"/></svg></i>\u73AF\u5883\u68C0\u6D4B<small></small></button></li>\n          <li><button data-jump="workspace"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M8 4.5l9 5"/></svg></i>\u521D\u59CB\u5316\u5DE5\u4F5C\u533A<small></small></button></li>\n          <li><button data-jump="l3"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15h10"/></svg></i>L3 \u73AF\u5883\u5411\u5BFC<small></small></button></li>\n        </ol>\n      </section>\n    </div>\n  </div>\n  <div class="setup-veil"></div>\n  <aside class="setup-sheet" aria-labelledby="setup-heading" inert>\n    <div class="setup-head">\n      <div><small data-kicker></small><h2 id="setup-heading" tabindex="-1"></h2></div>\n      <button data-close-setup aria-label="\u5173\u95ED\u9762\u677F"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>\n    </div>\n    <div class="setup-scroll">\n      <section id="connection-tools" data-pane="manage" hidden>\n        <button class="secondary" data-edit-login>\u8FDE\u63A5\u8BBE\u7F6E</button>\n        <div data-connection hidden>\n        <button type="button" class="secondary" data-change="disconnect">\u65AD\u5F00\u8FDE\u63A5</button>\n        <div class="setup-row">\n          <p class="muted" data-connection-help></p>\n          <code data-release hidden></code>\n        </div>\n        <button class="text-button" type="button" data-upgrade-check>\u5347\u7EA7\u524D\u68C0\u67E5\u4EFB\u52A1</button>\n        <p class="muted" data-upgrade-result aria-live="polite"></p>\n        <div class="setup-row" data-delete-row>\n          <button type="button" class="text-button" data-change="delete" aria-describedby="delete-help">\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16m-11 0V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>\u5220\u9664\u914D\u7F6E\n          </button>\n          <p id="delete-help" class="muted">\u4EC5\u79FB\u9664 SSH \u914D\u7F6E\uFF0C\u4FDD\u7559\u79C1\u94A5\u3001\u52A9\u624B\u3001\u8BC4\u6D4B\u6570\u636E\u548C\u8FDC\u7A0B\u6587\u4EF6\u3002</p>\n        </div>\n      </div>\n    </section>\n      <section data-pane="python" data-local-python hidden>\n        <strong data-python-state aria-live="polite"></strong>\n        <span data-python-meta translate="no"></span>\n        <div class="setup-actions">\n          <button class="secondary" type="button" data-python-check>\u91CD\u65B0\u68C0\u6D4B</button>\n          <button class="primary" type="button" data-python-install hidden>\u4E0B\u8F7D\u5E76\u5B89\u88C5</button>\n        </div>\n      <p class="muted" data-python-help>\u4F9B AGH \u4E3B\u673A\u4E0A\u7684 PAA \u5F15\u64CE\u4F7F\u7528\uFF0C\u4E0D\u4FEE\u6539\u7CFB\u7EDF Python \u6216\u8FDC\u7A0B GPU \u670D\u52A1\u5668\u3002</p>\n      <p data-python-error hidden aria-live="polite"></p>\n    </section>\n      <form data-pane="login" hidden autocomplete="off" spellcheck="false" novalidate>\n        <div class="setup-tabs">\n          <button type="button" data-tab="ssh">SSH \u767B\u5F55</button>\n          <button type="button" data-tab="paths">\u63A8\u7406\u8DEF\u5F84</button>\n          <button type="button" data-tab="advanced">L3 \u9AD8\u7EA7</button>\n        </div>\n      <fieldset>\n          <section class="setup-fields setup-login" data-fields="ssh">\n            <label class="span-full"><span>\u4E3B\u673A\u5730\u5740\u6216 SSH \u522B\u540D <b aria-hidden="true">*</b></span><input name="host" required maxlength="253" pattern="\\S+" placeholder="\u4F8B\u5982 gpu-prod"></label>\n            <label><span>\u7528\u6237\u540D <small>\u9009\u586B</small></span><input name="user" maxlength="64" placeholder="SSH \u9ED8\u8BA4\u7528\u6237"></label>\n            <label>\u7AEF\u53E3<input name="port" type="number" required min="1" max="65535" value="22"></label>\n            <label class="span-full"><span>\u79C1\u94A5\u8DEF\u5F84 <small>\u9009\u586B</small></span><input name="key" autocapitalize="off" aria-describedby="key-help"></label>\n            <p class="muted field-hint span-full" id="key-help">\u586B\u5199 AGH \u4E3B\u673A\u4E0A\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u4F7F\u7528\u9ED8\u8BA4 SSH \u914D\u7F6E\u6216 SSH Agent\u3002\u4E0D\u8981\u7C98\u8D34\u79C1\u94A5\u6216\u5BC6\u7801\u3002</p>\n            <details class="span-full">\n              <summary>SSH \u767B\u5F55\u8BF4\u660E</summary>\n              <p class="muted" data-ssh-help></p>\n            </details>\n          </section>\n          <section class="setup-fields" data-fields="paths" hidden>\n            <span class="muted">\u8FDC\u7A0B Linux \u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u81EA\u52A8\u68C0\u6D4B</span>\n            <label>SGLang Python \u8DEF\u5F84<input name="python" pattern="/.+" maxlength="512" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/opt/sglang/bin/python"></label>\n            <label>\u6A21\u578B\u76EE\u5F55\u6216\u5176\u7236\u76EE\u5F55<input name="modelPath" pattern="/.+" maxlength="512" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/data/models"></label>\n            <label>SGLang \u6E90\u7801\u76EE\u5F55<input name="sourcePath" pattern="/.+" maxlength="512" aria-describedby="source-help" placeholder="/srv/sglang"></label>\n            <p class="muted field-hint" id="source-help">\u53EF\u586B\u4ED3\u5E93\u6839\u76EE\u5F55\u6216 python \u5B50\u76EE\u5F55\u3002\u8C03\u4F18\u548C L3 \u5192\u70DF\u4F1A\u8FD0\u884C\u5176\u4E2D\u7684\u4EE3\u7801\uFF0C\u8BF7\u53EA\u4F7F\u7528\u53EF\u4FE1\u6E90\u7801\u3002</p>\n          </section>\n      <section class="setup-links" data-grants hidden>\n        <div class="setup-row">\n          <strong>\u672C\u6B21\u68C0\u6D4B\u5DF2\u6388\u6743\u7684\u4ED3\u5E93\u5916\u8DEF\u5F84</strong>\n          <button type="button" class="text-button" data-revoke>\u6E05\u9664\u8349\u7A3F\u6388\u6743</button>\n        </div>\n        <code translate="no"></code>\n        <p class="muted">\u4FEE\u6539\u4EFB\u4E00\u8F93\u5165\u9879\u4F1A\u6E05\u9664\u8349\u7A3F\u6388\u6743\u3002\u53EA\u6709\u91CD\u65B0\u521D\u59CB\u5316\u540E\u624D\u4F1A\u66FF\u6362\u751F\u6548\u914D\u7F6E\u3002</p>\n      </section>\n      <section data-fields="advanced" hidden>\n        <p class="muted">\u5DF2\u6709\u7AD9\u70B9\u53EF\u624B\u52A8\u586B\u5199\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4E0D\u652F\u6301 ~ \u6216\u73AF\u5883\u53D8\u91CF\u3002\u9996\u6B21\u914D\u7F6E\u8BF7\u7559\u7A7A\u7AD9\u70B9\u4E0E\u53C2\u8003\u5B9E\u9A8C\uFF0C\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u540E\u4F7F\u7528\u7B2C 4 \u6B65\u5411\u5BFC\u3002\u4EFB\u52A1\u6839\u76EE\u5F55\u7559\u7A7A\u4F7F\u7528\u5DE5\u4F5C\u533A\uFF0C\u6307\u5B9A\u65F6\u4F1A\u5728\u5176\u4E0B\u6309\u7528\u6237\u548C\u90E8\u7F72\u7248\u672C\u5206\u76EE\u5F55\u3002</p>\n        <div class="setup-fields">\n          <label>\u7AD9\u70B9\u914D\u7F6E\u6587\u4EF6<input name="site" pattern="/.+" maxlength="512" placeholder="/srv/paa/site.json"></label>\n          <label>\u53C2\u8003\u5B9E\u9A8C\u76EE\u5F55\uFF08\u5DF2\u5C01\u5B58 S0\uFF09<input name="reference" pattern="/.+" maxlength="512" placeholder="/srv/paa/reference"></label>\n          <label>\u53EF\u5199\u4EFB\u52A1\u6839\u76EE\u5F55<input name="runs" pattern="/.+" maxlength="410" placeholder="/srv/paa/runs"></label>\n        </div>\n      </section>\n    </fieldset>\n    <div class="setup-row setup-submit">\n      <button class="text-button" type="button" data-go="openKB">\u67E5\u770B\u516C\u5F00\u7ECF\u9A8C</button>\n      <div class="setup-row" data-draft hidden>\n        <span class="draft-label">\u8349\u7A3F\u672A\u751F\u6548</span>\n        <button type="button" class="text-button" data-reset>\n          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.4 10a8 8 0 1 1 1.2 7"/></svg>\u6062\u590D\u751F\u6548\u914D\u7F6E\n        </button>\n      </div>\n      <span class="muted">\u53EA\u8BFB\u68C0\u6D4B\uFF0C\u4E0D\u5207\u6362\u670D\u52A1\u5668</span>\n      <button class="secondary" type="button" data-next-tab>\u4E0B\u4E00\u6B65</button>\n      <button class="primary" type="submit">\n        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M3 12h5l2-4 4 8 2-4h5"/></svg>\u68C0\u6D4B\u73AF\u5883\n      </button>\n    </div>\n  </form>\n  <section data-pane="report" hidden>\n    <div data-report hidden>\n    <strong data-version></strong>\n    <p class="muted" data-target></p>\n    <p data-source hidden></p>\n    <section class="setup-links" data-links hidden>\n      <strong></strong>\n      <p data-counts></p>\n      <ol class="muted" aria-label="\u8F6F\u94FE\u63A5\u793A\u4F8B"></ol>\n    </section>\n    <section class="setup-links" data-source-issue hidden>\n      <strong></strong>\n      <p data-reason></p>\n      <p>\u6E90\u7801\u5BFC\u5165\u76EE\u5F55\uFF1A<code data-import translate="no"></code></p>\n      <p>\u8F6F\u94FE\u63A5\uFF1A<code data-link translate="no"></code></p>\n      <p>\u6307\u5411\uFF1A<code data-link-target translate="no"></code></p>\n      <p class="muted" data-advice></p>\n      <button class="secondary" data-approve-link>\u6388\u6743\u6B64\u8DEF\u5F84\u5E76\u91CD\u65B0\u68C0\u6D4B</button>\n    </section>\n    <p class="muted" data-benchmark></p>\n    <div data-checks></div>\n    <div class="setup-inventory">\n      <section><h3>GPU \xB7 \u7A7A\u95F2 / \u603B\u663E\u5B58</h3><div data-gpus></div></section>\n      <section><h3>\u8FD0\u884C\u4E2D\u7684 SGLang \u670D\u52A1</h3><div data-services></div></section>\n      <section><h3>\u672C\u5730\u6A21\u578B</h3><div data-models></div></section>\n    </div>\n    </div>\n    <p data-report-hint class="muted"></p>\n    <div class="setup-actions">\n      <button class="secondary" data-open="login">\u8FDE\u63A5\u8BBE\u7F6E</button>\n      <button class="primary" data-inspect>\u68C0\u6D4B\u73AF\u5883</button>\n      <button class="primary" data-open="workspace" hidden>\u521D\u59CB\u5316\u5DE5\u4F5C\u533A</button>\n    </div>\n  </section>\n  <section data-pane="workspace" hidden>\n    <code data-saved-workspace translate="no" hidden></code>\n    <div data-deploy hidden>\n    <strong data-deployment></strong>\n    <p class="muted" data-workspace translate="no"></p>\n    <div data-deploy-checks></div>\n    <p class="muted">\u8FDC\u7AEF\u4EC5\u5199\u5165 ~/.agh/paa/\uFF0C\u521B\u5EFA\u9694\u79BB\u7684 venv\uFF0C\u90E8\u7F72\u968F\u63D2\u4EF6\u7248\u672C\u53D1\u5E03\u7684 PAA \u9A71\u52A8\u3001\u8FD0\u884C\u5668\u548C\u516C\u5F00\u7ECF\u9A8C\u76EE\u5F55\u3002\u4E0D\u4F1A\u4FEE\u6539\u5168\u5C40 pip \u73AF\u5883\u6216\u73B0\u6709\u670D\u52A1\uFF0C\u4E5F\u4E0D\u5B89\u88C5 GPU \u9A71\u52A8\u3001CUDA \u6216 SGLang\u3002</p>\n    </div>\n    <button class="secondary" data-open="report">\u73AF\u5883\u68C0\u6D4B</button>\n    <div class="setup-row"><button class="primary" data-install>\u521D\u59CB\u5316\u5E76\u4F7F\u7528</button><span class="muted" data-install-note></span></div>\n  </section>\n  <section class="l3-wizard" data-l3 data-pane="l3" hidden>\n    <p class="muted" data-hint></p>\n    <div id="l3-body" hidden>\n      <div class="setup-row">\n        <strong data-server translate="no"></strong>\n        <button type="button" class="text-button" data-reload>\u5237\u65B0\u72B6\u6001\u4E0E\u8D44\u6E90</button>\n      </div>\n      <p data-message aria-live="polite" hidden></p>\n      <fieldset data-inputs hidden>\n        <p class="muted">\u5728\u670D\u52A1\u5668\u51C6\u5907\u5E72\u51C0\u7684\u5B98\u65B9 SGLang v0.5.22 Git \u6E90\u7801\uFF08baa9befa3815\uFF09\u3001\u5BF9\u5E94\u865A\u62DF\u73AF\u5883\u548C Nsight Systems\uFF08nsys\uFF09\u3002\u82E5\u672A\u56FA\u5B9A\u6E90\u7801\u6216\u89E3\u91CA\u5668\uFF0C\u8BF7\u56DE\u5230\u7B2C 1 \u6B65\u586B\u5199\u6E90\u7801\u76EE\u5F55\u548C\u865A\u62DF\u73AF\u5883\u7684 bin/python\uFF0C\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u3002\u5411\u5BFC\u4E0D\u4F1A\u5B89\u88C5\u4F9D\u8D56\u3002</p>\n        <p data-environment></p>\n        <div class="setup-fields">\n          <label>\u670D\u52A1\u5668\u6A21\u578B<select name="model" required></select></label>\n          <label>\u5192\u70DF\u670D\u52A1\u7AEF\u53E3<input type="number" name="l3Port" required min="1024" max="65535" value="30030"></label>\n          <label>nsys \u53EF\u6267\u884C\u6587\u4EF6\uFF08\u9009\u586B\uFF09<input name="nsys" maxlength="512" placeholder="\u7559\u7A7A\u81EA\u52A8\u67E5\u627E\uFF0C\u5982 /opt/nsight/bin/nsys" spellcheck="false" autocomplete="off"></label>\n        </div>\n        <p class="muted">L3 \u56FA\u5B9A\u4F7F\u7528\u968F\u63D2\u4EF6\u63D0\u4F9B\u7684 GSM8K-1319 \u6807\u51C6\u9898\u96C6\u4E0E\u8BC4\u6D4B\u534F\u8BAE\uFF0C\u4E0D\u4F7F\u7528\u4E0A\u4F20\u7684\u4E1A\u52A1\u8BF7\u6C42\u3002</p>\n        <div role="group" aria-label="\u5B9E\u9A8C\u663E\u5361">\n          <strong>\u5B9E\u9A8C\u663E\u5361 \xB7 \u4EC5\u4F7F\u7528\u52FE\u9009\u7684\u7A7A\u95F2\u5361</strong>\n          <div data-cards></div>\n        </div>\n        <p class="muted" data-availability></p>\n        <div class="setup-row">\n          <button type="button" class="secondary" data-l3-check disabled>\u540C\u6B65 GSM8K \u5E76\u68C0\u67E5\u4F9D\u8D56\u4E0E\u542F\u52A8\u53C2\u6570</button>\n          <span class="muted">AGH \u5BA1\u6279\u540E\u901A\u8FC7 SSH \u540C\u6B65\u9898\u96C6\uFF0C\u6821\u9A8C\u540E\u590D\u7528\u5DF2\u6709\u526F\u672C\u3002\u5411\u5BFC\u4F1A\u4F18\u5148\u4ECE\u63A8\u7406\u865A\u62DF\u73AF\u5883\u7684 bin \u76EE\u5F55\u67E5\u627E\u5E76\u6267\u884C ninja --version\uFF0C\u627E\u4E0D\u5230\u53EF\u6267\u884C\u6587\u4EF6\u65F6\u518D\u67E5\u7CFB\u7EDF\u8DEF\u5F84\u3002\u8BF7\u4EC5\u4F7F\u7528\u53EF\u4FE1\u73AF\u5883\u3002\u6B64\u6B65\u4E0D\u542F\u52A8\u6A21\u578B\u3002</span>\n        </div>\n      </fieldset>\n      <button class="secondary" data-edit-resources hidden>\u91CD\u65B0\u9009\u62E9\u8D44\u6E90</button>\n      <div data-results></div>\n      <section class="setup-links" data-preview hidden>\n        <strong>\u6838\u5BF9\u7AD9\u70B9\u4E0E\u542F\u52A8\u53C2\u6570</strong>\n        <code data-plan></code>\n        <p class="muted">\u786E\u8BA4\u540E\u5C06\u5728\u8FDC\u7A0B\u5DE5\u4F5C\u533A\u751F\u6210 site.json\u3001\u51BB\u7ED3\u8BC4\u6D4B\u8F93\u5165\u5E76\u542F\u52A8\u4E34\u65F6 SGLang \u670D\u52A1\u3002\u5192\u70DF\u5360\u7528\u6240\u9009 GPU\uFF0C\u53D1\u9001 41 \u4E2A\u8BF7\u6C42\uFF0C\u4E0D\u662F\u5B8C\u6574 1319 \u9898\u8BC4\u6D4B\u3002\u901A\u8FC7\u540E\u4ECD\u9700\u5355\u72EC\u786E\u8BA4\u5C01\u5B58\u3002</p>\n        <button type="button" class="primary" data-start>\u786E\u8BA4 GSM8K\uFF081319 \u9898\uFF09\u3001\u6240\u9009\u663E\u5361\u4E0E\u542F\u52A8\u53C2\u6570\uFF0C\u6267\u884C 41 \u8BF7\u6C42\u5192\u70DF</button>\n      </section>\n      <section class="setup-links" data-job hidden>\n        <strong data-step aria-live="polite"></strong>\n        <code data-evidence></code>\n        <p data-reason hidden></p>\n        <button type="button" class="secondary" data-retry hidden>\u91CD\u65B0\u9009\u62E9\u8D44\u6E90</button>\n        <p class="muted" data-confirm hidden>\u542F\u7528\u540E\u5C06\u66FF\u6362\u5F53\u524D L3 \u7AD9\u70B9\u4E0E\u53C2\u8003\u5B9E\u9A8C\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u63D0\u4EA4\u6DF1\u5EA6\u5B9E\u9A8C\u3002\u5C01\u5B58 S0 \u65E0\u9700\u914D\u7F6E AI \u81EA\u52A8\u590D\u6838\u3002</p>\n        <button type="button" class="primary" data-activate hidden>\u786E\u8BA4\u5C01\u5B58 S0 \u5E76\u542F\u7528 L3</button>\n      </section>\n    </div>\n  </section>\n  <section data-ai data-pane="agent" hidden>\n    <p class="muted" data-ai-status></p>\n    <div id="assistant-body">\n    <p class="muted">\u65E0\u9700\u5148\u8FDE\u63A5 GPU \u670D\u52A1\u5668\u3002L1 / L2 \u8C03\u4F18\u548C S0 \u521D\u59CB\u5316\u4E0D\u9700\u8981\u667A\u80FD\u52A9\u624B\u3002\u5207\u6362\u5F15\u64CE\u987B\u660E\u786E\u4FDD\u5B58\uFF0C\u5931\u8D25\u65F6\u4E0D\u4F1A\u6539\u7528\u5176\u4ED6\u5F15\u64CE\u3002</p>\n    <fieldset>\n      <div class="setup-fields agent-fields" data-engine-choice>\n        <label>\u52A9\u624B\u5F15\u64CE\n          <select data-engine>\n            <option value="agh">AGH \u6A21\u578B\uFF08\u63A8\u8350\uFF09</option>\n            <option value="opencode">OpenCode\uFF08\u517C\u5BB9\u6A21\u5F0F\uFF09</option>\n          </select>\n        </label>\n        <fieldset id="agent-picker">\n          <label>AGH \u6A21\u578B\n            <select data-agent-model autocomplete="off" aria-describedby="agent-info" disabled></select>\n          </label>\n          <button type="button" class="secondary" data-agent-refresh>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>\u5237\u65B0\u5217\u8868\n          </button>\n        </fieldset>\n      </div>\n      <fieldset data-managed-ai>\n        <p id="agent-info" class="muted" aria-live="polite" hidden></p>\n        <p data-owner-note class="muted" hidden>\u4EC5 AGH \u6240\u6709\u8005\u53EF\u67E5\u770B\u6A21\u578B\u5217\u8868\u3001\u6D4B\u8BD5\u548C\u4FDD\u5B58\u6A21\u578B\u6216\u5BA1\u6279\u81EA\u4E3B\u5F00\u53D1\u8865\u4E01\u3002</p>\n        <p data-legacy-default hidden>\u65E7\u7248\u9ED8\u8BA4\u6A21\u578B\u672A\u8BB0\u5F55\u5177\u4F53\u8D26\u6237\u3002\u6D4B\u8BD5\u5E76\u4FDD\u5B58\u5F53\u524D\u9ED8\u8BA4\u6A21\u578B\u540E\uFF0C\u65E7\u5B9E\u9A8C\u53EF\u5728\u539F\u7AD9\u70B9\u6309\u6B64\u6A21\u578B\u7EE7\u7EED\u3002</p>\n        <p>\u76F4\u63A5\u4F7F\u7528 AGH \u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u8D26\u6237\uFF0C\u65E0\u9700\u586B\u5199\u5BC6\u94A5\u3002\u4FDD\u5B58\u540E\u56FA\u5B9A\u4F7F\u7528\u6240\u9009\u7EBF\u8DEF\u548C\u6A21\u578B\uFF0C\u4E0D\u8DDF\u968F AGH \u9ED8\u8BA4\u8BBE\u7F6E\u53D8\u5316\u3002</p>\n        <p class="muted">\u6D4B\u8BD5\u548C\u4FDD\u5B58\u90FD\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u8D39\u7528\u8BB0\u5165 AGH \u8D26\u6237\u3002\u81EA\u52A8\u590D\u6838\u4F1A\u5411\u6240\u9009\u6A21\u578B\u53D1\u9001\u5B9E\u9A8C\u6458\u8981\u548C\u5019\u9009\u4FE1\u606F\uFF1B\u81EA\u4E3B\u5F00\u53D1\u9700\u5728\u65B0\u5EFA\u5B9E\u9A8C\u65F6\u53E6\u884C\u6388\u6743\u3002</p>\n        <div class="setup-row">\n          <button type="button" class="secondary" data-agent-test disabled>\u6D4B\u8BD5\u6A21\u578B</button>\n          <button type="button" class="primary" data-agent-save disabled>\u6D4B\u8BD5\u5E76\u4FDD\u5B58</button>\n        </div>\n      </fieldset>\n      <fieldset data-compatibility hidden>\n        <p>OpenCode \u53EF\u5728\u540C\u673A Linux \u4E0A\u81EA\u4E3B\u5F00\u53D1\uFF1BSSH \u6A21\u5F0F\u4EC5\u652F\u6301\u590D\u6838\u3002SSH \u4E0A\u65B0\u5EFA\u6DF1\u5EA6\u4F18\u5316\u5B9E\u9A8C\u8BF7\u4F7F\u7528 AGH \u6A21\u578B\u3002\u5207\u6362\u5F15\u64CE\u4E0D\u4F1A\u6D4B\u8BD5\u6216\u4FEE\u6539\u5DF2\u4FDD\u5B58\u7684\u5BC6\u94A5\u3002</p>\n        <div class="setup-row" data-switch>\n          <button type="button" class="primary" data-opencode-save>\u5207\u6362\u5230 OpenCode</button>\n          <span class="muted">\u5207\u6362\u540E\u53EF\u914D\u7F6E DeepSeek \u5BC6\u94A5\u3002</span>\n        </div>\n        <fieldset data-legacy>\n          <p>\u6258\u7BA1 OpenCode \u56FA\u5B9A\u4F7F\u7528 DeepSeek \u7684 <code>deepseek-flash</code>\u3002\u9996\u6B21\u6D4B\u8BD5\u6216\u4FDD\u5B58\u5BC6\u94A5\u65F6\uFF0CAGH \u4F1A\u4ECE npm \u5B98\u65B9\u4ED3\u5E93\u4E0B\u8F7D OpenCode\uFF0C\u5B89\u88C5\u5230 AGH \u4E3B\u673A\u7684\u79C1\u6709\u76EE\u5F55\u3002</p>\n          <p class="muted">\u4FDD\u5B58\u524D\u4F1A\u81EA\u52A8\u6D4B\u8BD5\u8FDE\u63A5\uFF0C\u6BCF\u6B21\u6D4B\u8BD5\u90FD\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u81EA\u52A8\u590D\u6838\u4F1A\u5C06\u5B9E\u9A8C\u6458\u8981\u548C\u5019\u9009\u65B9\u6848\u4FE1\u606F\u53D1\u9001\u7ED9 DeepSeek\u3002SSH \u6A21\u5F0F\u4E0D\u5411 GPU \u670D\u52A1\u5668\u53D1\u9001\u5BC6\u94A5\u3002\u672C\u673A Linux \u81EA\u52A8\u5F00\u53D1\u8FD8\u53EF\u80FD\u53D1\u9001\u6E90\u7801\u3002</p>\n          <div class="setup-fields ai-fields">\n            <label>DeepSeek API Key<input type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>\n            <div class="setup-row">\n              <button type="button" class="secondary" data-test disabled>\u6D4B\u8BD5\u8FDE\u63A5</button>\n              <button type="button" class="primary" data-save disabled>\u4FDD\u5B58\u914D\u7F6E</button>\n              <button type="button" class="text-button" data-remove hidden>\u79FB\u9664\u5BC6\u94A5</button>\n            </div>\n          </div>\n        </fieldset>\n      </fieldset>\n    </fieldset>\n    <p data-message aria-live="polite" hidden></p>\n    </div>\n  </section>\n    </div>\n  </aside>\n</section>\n';
+
+// src/setup-rack.html
+var setup_rack_default2 = '<svg class="circuit" viewBox="0 0 1200 560" preserveAspectRatio="none" aria-hidden="true">\n  <defs>\n    <path id="paa-setup-wire" d="M180 242H342Q357 242 371 254L430 304Q444 315 465 315H584"/>\n  </defs>\n  <g class="signals">\n    <g>\n      <use href="#paa-setup-wire" stroke="currentColor" stroke-opacity=".23" stroke-width="2" fill="none"/>\n      <use class="beam" href="#paa-setup-wire" stroke="currentColor" stroke-width="1.5" fill="none"/>\n      <circle cx="342" cy="242" r="4" fill="var(--studio-bg)" stroke="currentColor"/>\n      <circle r="3" fill="currentColor" class="spark">\n        <animateMotion dur="3.1s" repeatCount="indefinite">\n          <mpath href="#paa-setup-wire"/>\n        </animateMotion>\n      </circle>\n    </g>\n    <g transform="translate(1200 0) scale(-1 1)">\n      <use href="#paa-setup-wire" stroke="currentColor" stroke-opacity=".23" stroke-width="2" fill="none"/>\n      <use class="beam" href="#paa-setup-wire" stroke="currentColor" stroke-width="1.5" fill="none"/>\n      <circle cx="342" cy="242" r="4" fill="var(--studio-bg)" stroke="currentColor"/>\n      <circle r="3" fill="currentColor" class="spark">\n        <animateMotion dur="3.7s" repeatCount="indefinite">\n          <mpath href="#paa-setup-wire"/>\n        </animateMotion>\n      </circle>\n    </g>\n  </g>\n</svg>\n<button class="rack" type="button" data-open="workspace" aria-label="\u521D\u59CB\u5316\u5DE5\u4F5C\u533A">\n  <svg viewBox="0 0 600 458" aria-hidden="true">\n    <defs>\n      <linearGradient id="paa-setup-edge">\n        <stop stop-color="#4581ff"/>\n        <stop offset=".5" stop-color="#87ebff"/>\n        <stop offset="1" stop-color="#8569fa"/>\n      </linearGradient>\n      <linearGradient id="paa-setup-lid" x2=".8" y2="1">\n        <stop stop-color="#4263a9"/>\n        <stop offset=".35" stop-color="#183365"/>\n        <stop offset=".7" stop-color="#295197"/>\n        <stop offset="1" stop-color="#3c52a5"/>\n      </linearGradient>\n      <linearGradient id="paa-setup-front" x2=".95" y2=".2">\n        <stop stop-color="#204277"/>\n        <stop offset=".25" stop-color="#152956"/>\n        <stop offset=".93" stop-color="#0b1938"/>\n        <stop offset="1" stop-color="#223e79"/>\n      </linearGradient>\n      <linearGradient id="paa-setup-side">\n        <stop stop-color="#4756b2"/>\n        <stop offset=".08" stop-color="#283979"/>\n        <stop offset=".8" stop-color="#171f4b"/>\n        <stop offset="1" stop-color="#454396"/>\n      </linearGradient>\n      <radialGradient id="paa-setup-aura">\n        <stop stop-color="#3b9dff" stop-opacity=".62"/>\n        <stop offset=".5" stop-color="#206cff" stop-opacity=".25"/>\n        <stop offset="1" stop-color="#2745fa" stop-opacity="0"/>\n      </radialGradient>\n      <linearGradient id="paa-setup-glass" x2=".2" y2="1">\n        <stop stop-color="#a0e5ff"/>\n        <stop offset=".5" stop-color="#4b99ff"/>\n        <stop offset="1" stop-color="#4260ee"/>\n      </linearGradient>\n      <filter id="paa-setup-glow" x="-70%" y="-70%" width="240%" height="240%">\n        <feGaussianBlur stdDeviation="5"/>\n      </filter>\n      <pattern id="paa-setup-mesh" width="5" height="5" patternUnits="userSpaceOnUse">\n        <circle cx="2" cy="2" r="1.35" fill="#07142d"/>\n        <circle cx="2" cy="3" r=".76" fill="#406299"/>\n      </pattern>\n      <path id="paa-setup-plate" d="M118 146Q108 141 119 135L288 54Q300 48 312 54L481 135Q492 141 482 146L312 228Q300 234 288 228Z"/>\n      <g id="paa-setup-blade">\n        <use href="#paa-setup-plate" fill="url(#paa-setup-lid)" stroke="#789bf5"/>\n        <path d="M114 141V183Q114 188 122 192L288 273Q294 276 300 276V231L287 228 119 146Z" fill="url(#paa-setup-front)" stroke="#4875bc"/>\n        <path d="M486 141V183Q486 188 478 192L312 273Q306 276 300 276V231L313 228 481 146Z" fill="url(#paa-setup-side)" stroke="#615fc3"/>\n        <path d="M116 144L288 228Q300 234 312 228L484 144" fill="none" stroke="url(#paa-setup-edge)" stroke-width="2"/>\n        <g transform="matrix(1 .485 0 1 123 157)">\n          <rect width="161" height="27" rx="4" fill="#091b3f" stroke="#4160a0"/>\n          <rect x="29" y="4" width="103" height="19" rx="2" fill="url(#paa-setup-mesh)"/>\n          <path stroke="#62e7fb" stroke-width="3" d="M8 8H21M8 14H18"/>\n          <g fill="#60ffd6">\n            <circle class="pulse" cx="142" cy="9" r="2.3"/>\n            <circle cx="152" cy="9" r="2.3"/>\n          </g>\n          <path d="M140 17H154" stroke="#5376c9" stroke-width="3"/>\n        </g>\n        <g transform="matrix(1 -.485 0 1 314 238)">\n          <rect width="161" height="27" rx="4" fill="#141d49" stroke="#494f9c"/>\n          <rect x="7" y="4" width="102" height="19" fill="url(#paa-setup-mesh)"/>\n          <g fill="#889eff">\n            <rect x="116" y="6" width="3" height="15"/>\n            <rect x="123" y="6" width="3" height="15"/>\n            <rect x="130" y="6" width="3" height="15"/>\n          </g>\n          <path stroke="#ae9aff" stroke-width="4" d="M140 13H154"/>\n        </g>\n        <path class="lightline" d="M120 191L288 273Q300 279 312 273L480 191" stroke="url(#paa-setup-edge)" stroke-width="2.5" fill="none"/>\n      </g>\n    </defs>\n    <ellipse cx="300" cy="324" rx="296" ry="136" fill="url(#paa-setup-aura)"/>\n    <g class="ground" fill="none" stroke="#699fee" stroke-opacity=".46">\n      <ellipse cx="300" cy="331" rx="277" ry="104" stroke-dasharray="2 7"/>\n      <ellipse cx="300" cy="331" rx="242" ry="89" stroke-opacity=".36"/>\n      <path d="M64 367Q114 416 240 418M360 418Q486 416 536 367"/>\n      <g transform="translate(0 201) scale(1 .37)">\n        <circle class="disc" cx="300" cy="350" r="265" stroke-dasharray="48 21 1 3 2 6 195 8 1 2" stroke-width="3"/>\n      </g>\n    </g>\n    <g class="machine">\n      <g class="unit low">\n        <use href="#paa-setup-plate" y="152" fill="#478dff" opacity=".6" filter="url(#paa-setup-glow)"/>\n        <use href="#paa-setup-plate" y="140" fill="#0f2152" stroke="url(#paa-setup-edge)"/>\n        <use href="#paa-setup-blade" y="113"/>\n      </g>\n      <g class="unit mid">\n        <use href="#paa-setup-plate" y="115" fill="#438cff" filter="url(#paa-setup-glow)"/>\n        <use href="#paa-setup-blade" y="56"/>\n      </g>\n      <g class="unit top">\n        <use href="#paa-setup-plate" y="58" fill="#5bafff" filter="url(#paa-setup-glow)"/>\n        <use href="#paa-setup-blade"/>\n        <g class="lid" transform="matrix(1 .485 -1 .485 300 55)">\n          <rect x="5" y="5" width="168" height="168" rx="7" stroke="#78b9ff" stroke-opacity=".7" fill="none"/>\n          <g transform="rotate(0 89 89)" fill="none" stroke="#85baff" opacity=".85">\n            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>\n            <g fill="#9de6ff">\n              <circle cx="35" cy="18" r="2"/>\n              <circle cx="80" cy="13" r="2"/>\n              <circle cx="118" cy="13" r="2"/>\n            </g>\n          </g>\n          <g transform="rotate(90 89 89)" fill="none" stroke="#85baff" opacity=".85">\n            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>\n            <g fill="#9de6ff">\n              <circle cx="35" cy="18" r="2"/>\n              <circle cx="80" cy="13" r="2"/>\n              <circle cx="118" cy="13" r="2"/>\n            </g>\n          </g>\n          <g transform="rotate(180 89 89)" fill="none" stroke="#85baff" opacity=".85">\n            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>\n            <g fill="#9de6ff">\n              <circle cx="35" cy="18" r="2"/>\n              <circle cx="80" cy="13" r="2"/>\n              <circle cx="118" cy="13" r="2"/>\n            </g>\n          </g>\n          <g transform="rotate(270 89 89)" fill="none" stroke="#85baff" opacity=".85">\n            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>\n            <g fill="#9de6ff">\n              <circle cx="35" cy="18" r="2"/>\n              <circle cx="80" cy="13" r="2"/>\n              <circle cx="118" cy="13" r="2"/>\n            </g>\n          </g>\n          <rect x="40" y="40" width="98" height="98" rx="10" fill="#14295c" stroke="#79aaff" stroke-width="2"/>\n          <rect x="47" y="47" width="84" height="84" rx="9" stroke="#5290ff" fill="#3457b5"/>\n        </g>\n        <g transform="matrix(1 .485 -1 .485 300 43)">\n          <rect x="50" y="50" width="78" height="78" rx="10" class="live" fill="#4acaff" filter="url(#paa-setup-glow)"/>\n          <rect x="50" y="50" width="78" height="78" rx="9" stroke="#b2edff" stroke-width="2" fill="url(#paa-setup-glass)"/>\n          <rect x="55" y="55" width="68" height="68" rx="6" fill="none" stroke="#d1f7ff" opacity=".5"/>\n          <g fill="none" stroke="#eefcff" stroke-linecap="round" stroke-width="5">\n            <path d="M70 74L89 65 108 74 89 84Z" fill="#eafcff"/>\n            <path d="M70 88L89 98 108 88M70 102L89 112 108 102"/>\n          </g>\n        </g>\n      </g>\n      <g class="scan">\n        <use href="#paa-setup-plate" y="100" fill="#63e2ff" opacity=".4" filter="url(#paa-setup-glow)"/>\n        <use href="#paa-setup-plate" y="100" stroke="#acfbff" fill="#4cceff" fill-opacity=".22" stroke-width="2"/>\n      </g>\n    </g>\n  </svg>\n</button>\n';
+
+// src/setup-desk.js
+var headings = {
+  login: "\u8FDE\u63A5\u8BBE\u7F6E",
+  report: "\u73AF\u5883\u68C0\u6D4B",
+  workspace: "\u521D\u59CB\u5316\u5DE5\u4F5C\u533A",
+  l3: "L3 \u73AF\u5883\u521D\u59CB\u5316\u5411\u5BFC",
+  manage: "\u8FDE\u63A5\u7BA1\u7406",
+  agent: "L3 \u667A\u80FD\u52A9\u624B",
+  python: "\u672C\u5730 Python \u8FD0\u884C\u65F6"
+};
+function mountDesk(panel, { signal, connectionLabels: connectionLabels2 }, onOpen) {
+  const find = (selector) => panel.querySelector(selector);
+  const root = find(".setup-view");
+  const desk = find(".setup-desk");
+  const sheet = find(".setup-sheet");
+  const scroll = find(".setup-scroll");
+  const heading = find("#setup-heading");
+  const assembly = find(".assembly");
+  assembly.insertAdjacentHTML("afterbegin", setup_rack_default2);
+  const server = find(".rack");
+  const panes = panel.querySelectorAll("[data-pane]");
+  const tabs2 = [...panel.querySelectorAll("[data-tab]")];
+  const next = find("[data-next-tab]");
+  const steps2 = [...panel.querySelectorAll("[data-jump]")];
+  const triggers = panel.querySelectorAll("[data-open], [data-jump]");
+  const status = find("[role=status]");
+  const notices = find(".setup-notices");
+  let current, previous, tab = 0;
+  function select(name) {
+    tab = tabs2.findIndex((button) => button.dataset.tab === name);
+    for (const button of tabs2) button.setAttribute("aria-pressed", String(button.dataset.tab === name));
+    for (const fields2 of panel.querySelectorAll("[data-fields]")) fields2.hidden = fields2.dataset.fields !== name;
+    next.hidden = tab === tabs2.length - 1;
+    scroll.scrollTop = 0;
+  }
+  for (const button of tabs2) button.onclick = () => select(button.dataset.tab);
+  next.onclick = () => select(tabs2[tab + 1].dataset.tab);
+  select("ssh");
+  function syncOverlay() {
+    desk.inert = Boolean(current && root.clientWidth <= 1100);
+  }
+  const observer = new ResizeObserver(syncOverlay);
+  observer.observe(root);
+  signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+  function open(name, focus) {
+    if (!current && name) previous = panel.getRootNode().activeElement;
+    current = name;
+    const visible = Boolean(name);
+    sheet.inert = !visible;
+    root.classList.toggle("sheet-open", visible);
+    syncOverlay();
+    for (const pane of panes) pane.hidden = pane.dataset.pane !== name;
+    for (const button of steps2) button.setAttribute("aria-current", button.dataset.jump === name ? "step" : "false");
+    for (const [key, selector] of [["python", ".node.left"], ["agent", ".node.right"], ["manage", "[data-manage]"]]) {
+      const button = find(selector);
+      button.classList.toggle("active", key === name);
+      button.setAttribute("aria-expanded", String(key === name));
+    }
+    server.classList.toggle("active", name === "workspace");
+    if (!visible) {
+      notices.append(status);
+      if (previous && panel.contains(previous)) previous.focus({ preventScroll: true });
+      previous = null;
+      return;
+    }
+    const step = steps2.findIndex((button) => button.dataset.jump === name);
+    find("[data-kicker]").textContent = step === -1 ? "\u670D\u52A1\u5668\u73AF\u5883" : `\u73AF\u5883\u914D\u7F6E \xB7 \u7B2C ${step + 1} / 4 \u6B65`;
+    heading.textContent = headings[name];
+    if (name === "login") select(focus?.closest("[data-fields]")?.dataset.fields || "ssh");
+    if (["login", "workspace", "report", "manage"].includes(name)) scroll.prepend(status);
+    else notices.append(status);
+    scroll.scrollTop = 0;
+    onOpen(name);
+    const target = focus || (name === "login" ? find("[name=host]") : name === "report" && find("[data-report]").hidden ? find("[data-inspect]") : null);
+    const destination = target && !target.matches(":disabled") && !target.closest("[hidden]") ? target : heading;
+    destination.focus({ preventScroll: true });
+  }
+  function close() {
+    if (current) open(null);
+  }
+  for (const button of triggers) button.onclick = () => open(button.dataset.open || button.dataset.jump);
+  for (const button of panel.querySelectorAll("[data-edit-login]")) button.onclick = () => open("login");
+  find("[data-ai-toggle]").onclick = () => open("agent");
+  find("[data-manage]").onclick = () => open("manage");
+  find("[data-close-setup]").onclick = find(".setup-veil").onclick = close;
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && current && !event.defaultPrevented) {
+      event.stopPropagation();
+      close();
+    }
+  }, { signal });
+  server.onpointermove = (event) => {
+    if (event.pointerType !== "mouse") return;
+    const r = server.getBoundingClientRect();
+    server.style.setProperty("--pitch", `${(0.5 - (event.clientY - r.top) / r.height) * 11}deg`);
+    server.style.setProperty("--yaw", `${((event.clientX - r.left) / r.width - 0.5) * 16}deg`);
+  };
+  server.onpointerleave = () => {
+    server.style.removeProperty("--pitch");
+    server.style.removeProperty("--yaw");
+  };
+  function connection(config) {
+    const badge = find("[data-state-badge]");
+    const state2 = config.paused ? "disconnected" : config.connection || "unchecked";
+    badge.hidden = !config.host;
+    badge.dataset.state = state2;
+    badge.textContent = connectionLabels2[state2] || "\u5F85\u68C0\u6D4B";
+    assembly.classList.toggle("hold", state2 !== "connected");
+  }
+  function equipment(config, inspection, changed, operation, s0) {
+    const { agent, ai } = config;
+    const managed = agent?.engine === "agh";
+    const saved = managed ? agent.owner && agent.ready : ai?.saved;
+    const state2 = find("[data-agent-state]");
+    state2.dataset.ready = String(Boolean(saved));
+    state2.textContent = managed && !agent.owner ? "\u4EC5\u6240\u6709\u8005\u53EF\u7528" : saved ? "\u5DF2\u4FDD\u5B58" : "\u5F85\u914D\u7F6E";
+    const caption2 = find("[data-agent-caption]");
+    if (managed && saved && agent.model) caption2.replaceChildren(raw(agent.model));
+    else caption2.textContent = managed ? "AGH \u6A21\u578B" : agent || ai || config.opencode ? "OpenCode" : "\u672A\u68C0\u6D4B\u5230";
+    const title = find("[data-hardware]");
+    const subtitle = find("[data-runtime]");
+    const running = operation || s0?.phase === "running";
+    assembly.classList.toggle("running", Boolean(running));
+    title.parentElement.dataset.open = operation ? operation.pane : s0 ? "l3" : "report";
+    if (operation || s0) {
+      title.textContent = operation?.title || s0.title;
+      subtitle.textContent = operation ? "\u8BF7\u7A0D\u5019\u2026" : "L3 \u73AF\u5883\u5411\u5BFC";
+      return;
+    }
+    const inventory2 = !changed && !config.paused && config.connection !== "error" && inspection;
+    if (!inventory2) {
+      title.textContent = config.paused ? "\u5DF2\u65AD\u5F00" : config.host ? "GPU \u670D\u52A1\u5668" : config.configured ? "AGH \u672C\u673A" : "\u8FDE\u63A5 SGLang \u670D\u52A1\u5668";
+      subtitle.textContent = config.paused ? "\u8BF7\u5148\u91CD\u65B0\u8FDE\u63A5\u670D\u52A1\u5668\u3002" : changed ? "\u8349\u7A3F\u672A\u751F\u6548" : "\u73AF\u5883\u68C0\u6D4B";
+    } else {
+      const names2 = /* @__PURE__ */ new Map();
+      for (const gpu of inventory2.gpus) names2.set(gpu.name, (names2.get(gpu.name) || 0) + 1);
+      if (names2.size) title.replaceChildren(raw([...names2].map(([name, n]) => `${name} \xD7 ${n}`).join(" \xB7 ")));
+      else title.textContent = "\u672A\u68C0\u6D4B\u5230\u663E\u5361";
+      subtitle.replaceChildren("SGLang \xB7 ", inventory2.version ? raw(inventory2.version) : "\u672A\u8BC6\u522B\u7248\u672C");
+    }
+  }
+  return { open, close, connection, equipment, get current() {
+    return current;
+  } };
+}
 
 // src/l3-view.js
-function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: showChecks3, lock, activated }) {
+function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: showChecks3, lock, activated, activity }) {
   const find = (selector) => panel.querySelector(selector);
-  const toggle = find("[data-toggle]"), body = find("#l3-body"), inputs = find("[data-inputs]");
+  const body = find("#l3-body"), inputs = find("[data-inputs]"), edit = find("[data-edit-resources]");
   const model = find("[name=model]"), cards = find("[data-cards]"), port = find("[name=l3Port]");
   const nsys = find("[name=nsys]"), check = find("[data-l3-check]");
   const results3 = find("[data-results]"), preview = find("[data-preview]"), job = find("[data-job]");
@@ -8130,7 +8251,7 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
   }
   function invalidate() {
     plan = null;
-    preview.hidden = true;
+    preview.hidden = edit.hidden = true;
     results3.replaceChildren();
     check.disabled = !datasetId || !model.value || !cards.querySelector(":checked:enabled");
     notice();
@@ -8139,28 +8260,24 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
     stop();
     epoch++;
     live2 = false;
+    activity(null);
     approval = null;
     datasetId = void 0;
     inputs.hidden = job.hidden = true;
     invalidate();
   }
-  function expand(open) {
-    clear();
-    body.hidden = !open;
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.textContent = open ? "\u6536\u8D77 L3 \u5411\u5BFC" : "\u6253\u5F00 L3 \u5411\u5BFC";
-    if (open) show();
-  }
   function sync(config, available, busy) {
     if (revision !== config.revision || !available || busy && !pending2) {
-      if (!body.hidden) expand(false);
+      if (!body.hidden) {
+        clear();
+        body.hidden = true;
+      }
       model.replaceChildren();
       cards.replaceChildren();
       nsys.value = "";
       port.value = port.defaultValue;
     }
     revision = config.revision;
-    toggle.disabled = busy || !available;
     const hint = find("[data-hint]");
     if (!config.paused && available && config.configured) hint.replaceChildren("L3 \u5DF2\u542F\u7528 \xB7 \u5F53\u524D\u53C2\u8003\u5B9E\u9A8C\uFF1A", raw(config.reference));
     else hint.textContent = config.paused ? "\u5DF2\u65AD\u5F00\u8FDE\u63A5\u3002\u91CD\u65B0\u8FDE\u63A5\u540E\u53EF\u7EE7\u7EED\u4F7F\u7528\u5DE5\u4F5C\u533A\u3002" : !available ? "\u8BF7\u5148\u68C0\u6D4B\u5E76\u521D\u59CB\u5316 SSH \u5DE5\u4F5C\u533A\uFF0C\u6216\u6062\u590D\u5DF2\u751F\u6548\u7684\u914D\u7F6E\u3002L1 / L2 \u65E0\u9700\u6B64\u6B65\u3002" : "\u9996\u6B21\u4F7F\u7528\u65E0\u9700\u624B\u5199\u7AD9\u70B9\u6587\u4EF6\u3002\u9009\u62E9\u6A21\u578B\u4E0E\u663E\u5361\uFF0C\u68C0\u67E5\u4F9D\u8D56\uFF0C\u786E\u8BA4\u5192\u70DF\u540E\u518D\u5C01\u5B58 S0\u3002\u5DF2\u6709\u4EFB\u52A1\u53EF\u6253\u5F00\u5411\u5BFC\u67E5\u770B\u8FDB\u5EA6\u3002";
@@ -8201,12 +8318,12 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
       "Git\uFF1A",
       source?.commit || "\u63D0\u4EA4\u672A\u77E5"
     );
-    const availability = find("[data-availability]");
-    availability.replaceChildren();
-    if (sourceIssue?.message) availability.append(sourceIssue.message, " ");
-    if (!datasetId) availability.append("\u672A\u627E\u5230\u5185\u7F6E GSM8K-1319\uFF0C\u8BF7\u68C0\u67E5\u63D2\u4EF6\u7248\u672C\u5E76\u5237\u65B0\u8D44\u6E90\u3002", " ");
-    if (!ready.length) availability.append("\u6CA1\u6709\u53EF\u7528\u6A21\u578B\uFF0C\u8BF7\u5728\u7B2C 1 \u6B65\u6307\u5B9A\u5305\u542B\u6743\u91CD\u548C\u5206\u8BCD\u5668\u7684\u89C4\u8303\u6A21\u578B\u76EE\u5F55\u5E76\u91CD\u65B0\u521D\u59CB\u5316\u3002", " ");
-    if (!gpus.some((gpu) => !gpu.busy)) availability.append("\u6CA1\u6709\u7A7A\u95F2\u663E\u5361\uFF0C\u8BF7\u6838\u5BF9 nvidia-smi \u6216\u7B49\u5F85\u8D44\u6E90\u91CA\u653E\u540E\u5237\u65B0\u3002");
+    const availability2 = find("[data-availability]");
+    availability2.replaceChildren();
+    if (sourceIssue?.message) availability2.append(sourceIssue.message, " ");
+    if (!datasetId) availability2.append("\u672A\u627E\u5230\u5185\u7F6E GSM8K-1319\uFF0C\u8BF7\u68C0\u67E5\u63D2\u4EF6\u7248\u672C\u5E76\u5237\u65B0\u8D44\u6E90\u3002", " ");
+    if (!ready.length) availability2.append("\u6CA1\u6709\u53EF\u7528\u6A21\u578B\uFF0C\u8BF7\u5728\u7B2C 1 \u6B65\u6307\u5B9A\u5305\u542B\u6743\u91CD\u548C\u5206\u8BCD\u5668\u7684\u89C4\u8303\u6A21\u578B\u76EE\u5F55\u5E76\u91CD\u65B0\u521D\u59CB\u5316\u3002", " ");
+    if (!gpus.some((gpu) => !gpu.busy)) availability2.append("\u6CA1\u6709\u7A7A\u95F2\u663E\u5361\uFF0C\u8BF7\u6838\u5BF9 nvidia-smi \u6216\u7B49\u5F85\u8D44\u6E90\u91CA\u653E\u540E\u5237\u65B0\u3002");
     inputs.hidden = false;
     invalidate();
   }
@@ -8214,6 +8331,7 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
     const { status, id, seal, reference, requests: requests2, zeroErrors, outputLengthsOk } = data;
     const { phase, title } = describeS0(data, settings());
     live2 = phase === "running";
+    activity({ phase, title });
     const reviewed = status === "review" || status === "sealed";
     approval = phase === "review" || phase === "sealed" ? { id, seal } : null;
     find("[data-step]").textContent = live2 ? `${title} \xB7 \u8BF7\u6682\u7F13\u5347\u7EA7\u63D2\u4EF6` : title;
@@ -8255,6 +8373,7 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
         if (!current(token)) return;
         notice();
         if (data.status !== "idle") return renderJob(data);
+        activity(null);
         live2 = false;
         job.hidden = true;
       }
@@ -8262,7 +8381,12 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
       const info = await request("/l3/resources");
       if (current(token)) inventory2(info);
     } catch (error) {
-      if (current(token)) notice(`${error.message} \u8BF7\u5237\u65B0\u72B6\u6001\u4E0E\u8D44\u6E90\u3002`, true);
+      if (current(token)) {
+        live2 = false;
+        activity(null);
+        if (path === "poll") job.hidden = true;
+        notice(`${error.message} \u8BF7\u5237\u65B0\u72B6\u6001\u4E0E\u8D44\u6E90\u3002`, true);
+      }
     } finally {
       if (token === epoch) reload.disabled = false;
     }
@@ -8274,13 +8398,23 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
     if (document.hidden) stop();
     else poll();
   }, { signal });
-  function show(open = false) {
-    if (open === true && !toggle.disabled && body.hidden) return expand(true);
-    if (!body.hidden && !pending2) void load("status");
+  function show() {
+    if (pending2 || !body.hidden) return;
+    body.hidden = false;
+    void load("status");
+  }
+  function leave() {
+    if (body.hidden) return;
+    clear();
+    body.hidden = true;
   }
   function renderPlan({ ready, checks, planHash, preview: data }, selection) {
     showChecks3(results3, checks);
-    if (!ready) return notice("\u8BF7\u6309\u4E0B\u65B9\u68C0\u6D4B\u7ED3\u679C\u8865\u9F50\u4F9D\u8D56\uFF0C\u518D\u91CD\u65B0\u68C0\u67E5\u3002", true);
+    if (!ready) {
+      notice("\u8BF7\u6309\u4E0B\u65B9\u68C0\u6D4B\u7ED3\u679C\u8865\u9F50\u4F9D\u8D56\uFF0C\u518D\u91CD\u65B0\u68C0\u67E5\u3002", true);
+      results3.scrollIntoView({ block: "nearest" });
+      return;
+    }
     find("[data-plan]").replaceChildren(
       "\u6A21\u578B\uFF1A",
       raw(`${data.model} \xB7 ${data.quant} \xB7 GPU ${data.gpus}`),
@@ -8306,7 +8440,8 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
       raw(data.serverArgs.map((arg) => JSON.stringify(arg)).join(" "))
     );
     plan = { ...selection, planHash };
-    preview.hidden = false;
+    inputs.hidden = true;
+    preview.hidden = edit.hidden = false;
     preview.scrollIntoView({ block: "nearest" });
   }
   async function post(action2, payload) {
@@ -8317,6 +8452,7 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
     body.inert = true;
     const token = ++epoch;
     if (action2 !== "activate") invalidate();
+    activity({ phase: "running", title: { check: "\u68C0\u67E5\u4F9D\u8D56", start: "\u542F\u52A8\u5192\u70DF", activate: "\u5C01\u5B58 S0" }[action2] });
     notice({ check: "\u6B63\u5728\u7B49\u5F85\u6388\u6743\u3001\u540C\u6B65 GSM8K \u5E76\u68C0\u67E5\u4F9D\u8D56\uFF08\u542B\u6267\u884C ninja --version\uFF09\u2026", start: "\u6B63\u5728\u7B49\u5F85\u6388\u6743\u6216\u521B\u5EFA S0 \u4EFB\u52A1\u2026", activate: "\u6B63\u5728\u590D\u6838 S0\u3001\u5C01\u5B58\u5E76\u542F\u7528\u7AD9\u70B9\u2026" }[action2]);
     try {
       const result = await request(`/l3/${action2}`, { method: "POST", body: payload });
@@ -8333,11 +8469,16 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
       notice(action2 === "check" ? error.message : `${error.message} \u8BF7\u5237\u65B0\u72B6\u6001\u4E0E\u8D44\u6E90\uFF0C\u6838\u5BF9\u4EFB\u52A1\u540E\u518D\u64CD\u4F5C\u3002`, true);
     } finally {
       pending2 = body.inert = false;
+      if (current(token) && !live2 && job.hidden) activity(null);
       if (!signal.aborted) lock(false);
     }
   }
-  toggle.onclick = () => expand(body.hidden);
-  reload.onclick = show;
+  edit.onclick = () => {
+    inputs.hidden = false;
+    edit.hidden = true;
+    model.focus();
+  };
+  reload.onclick = () => load("status");
   retry.onclick = () => load("resources");
   inputs.oninput = invalidate;
   check.onclick = () => {
@@ -8349,7 +8490,7 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
   };
   find("[data-start]").onclick = () => post("start", plan);
   activate.onclick = () => post("activate", approval);
-  return { sync, show };
+  return { sync, show, leave };
 }
 
 // src/setup-view.js
@@ -8386,6 +8527,54 @@ function showLinks(container, links) {
     return row;
   }));
 }
+function mountLocalPython(card, ctx, node) {
+  const state2 = card.querySelector("[data-python-state]");
+  const meta = card.querySelector("[data-python-meta]");
+  const detail = card.querySelector("[data-python-error]");
+  const check = card.querySelector("[data-python-check]");
+  const install = card.querySelector("[data-python-install]");
+  const label2 = node.querySelector("[data-runtime-label]");
+  const caption2 = node.querySelector("[data-python-caption]");
+  function update(kind, text2) {
+    label2.dataset.state = state2.dataset.state = kind;
+    label2.textContent = state2.textContent = text2;
+  }
+  let epoch = 0;
+  async function refresh(prepare = false) {
+    const ticket = ++epoch;
+    check.disabled = install.disabled = true;
+    detail.hidden = true;
+    update("pending", prepare ? "\u6B63\u5728\u51C6\u5907\u2026" : "\u68C0\u6D4B\u4E2D\u2026");
+    try {
+      const info = prepare ? await ctx.request("/runtime/install", { method: "POST" }) : await ctx.request("/runtime/info");
+      if (ticket !== epoch || ctx.signal.aborted) return;
+      const { platform, python, bytes } = info;
+      const message = { ready: "\u5DF2\u5C31\u7EEA", bundled: "\u5185\u7F6E\u5305\u5F85\u5B89\u88C5", missing: "\u672A\u4E0B\u8F7D" }[info.state];
+      if (!message) throw Error("\u65E0\u6CD5\u8BFB\u53D6 PAA \u670D\u52A1\u56DE\u6267\u3002");
+      update(info.state, message);
+      caption2.textContent = `${python} \xB7 ${platform}`;
+      meta.textContent = `Python ${python} \xB7 ${platform}` + (info.state === "ready" ? "" : ` \xB7 ${(bytes / 1048576).toFixed(1)}\xA0MiB`);
+      install.hidden = info.state === "ready";
+      card.querySelector("[data-python-help]").hidden = info.state === "ready";
+      install.textContent = info.state === "bundled" ? "\u4ECE\u5185\u7F6E\u5305\u5B89\u88C5" : "\u4E0B\u8F7D\u5E76\u5B89\u88C5";
+    } catch (error) {
+      if (ticket !== epoch || ctx.signal.aborted) return;
+      update("error", prepare ? "\u5B89\u88C5\u672A\u5B8C\u6210" : "\u68C0\u6D4B\u5931\u8D25");
+      detail.textContent = error.message;
+      detail.hidden = false;
+      if (!prepare) {
+        caption2.textContent = "";
+        meta.textContent = "";
+        install.hidden = true;
+      }
+    } finally {
+      if (ticket === epoch) check.disabled = install.disabled = false;
+    }
+  }
+  check.onclick = () => refresh();
+  install.onclick = () => refresh(true);
+  return refresh;
+}
 function mountSetup(panel, ctx) {
   panel.innerHTML = setup_view_default2;
   const find = (selector) => panel.querySelector(selector);
@@ -8395,22 +8584,22 @@ function mountSetup(panel, ctx) {
   const status = find('[role="status"]');
   const install = find("[data-install]");
   const approve = find("[data-approve-link]");
-  const tune = find('[data-go="openTune"]');
-  const deep = find('[data-go="openResources"]');
+  const nextWorkspace = report2.parentElement.querySelector('[data-open="workspace"]');
+  const quickCheck = find("[data-quick-check]");
+  const inspect = find("[data-inspect]");
   const connection = find("[data-connection]");
-  const changes = connection.querySelectorAll("[data-change]");
+  const changes = panel.querySelectorAll("[data-change]");
   const upgrade = find("[data-upgrade-check]"), probe = find("[data-upgrade-result]");
+  const checkPython = mountLocalPython(find("[data-local-python]"), ctx, find(".node.left"));
   const steps2 = [...panel.querySelectorAll(".setup-guide li button")];
-  const jumpTargets = {
-    login: fields2.host,
-    report: find("[data-report] h2"),
-    workspace: find(".workspace-heading h2"),
-    l3: find("[data-l3] h2"),
-    agent: find("[data-ai] h2")
-  };
   const { signal } = ctx;
   let base, inspected, busy = false, changing = false, sharedPaths = "";
   let statusMessage = "";
+  let operation, s0, available = false;
+  const desk = mountDesk(panel, ctx, (name) => {
+    if (name === "agent") ai.sync(ctx.settings(), busy || changing);
+    if (name === "l3" && available && !busy && !changing && !ai.pending) l3.show();
+  });
   const ai = mountAI(find("[data-ai]"), ctx, {
     refresh,
     saved(settings) {
@@ -8420,6 +8609,10 @@ function mountSetup(panel, ctx) {
   });
   const l3 = mountL3(find("[data-l3]"), ctx, {
     showChecks: showChecks2,
+    activity(state2) {
+      s0 = state2;
+      if (base) renderEquipment();
+    },
     lock(value2) {
       busy = value2;
       refresh();
@@ -8461,17 +8654,29 @@ function mountSetup(panel, ctx) {
     find("[data-ssh-help]").textContent = hint.help;
     validatePaths();
   }
+  function renderEquipment() {
+    const config = ctx.settings();
+    const changed = dirty() || base.revision !== config.revision;
+    desk.equipment(config, inspected, changed, operation, s0);
+    const working2 = operation?.pane || (s0?.phase === "running" ? "l3" : "");
+    for (const button of steps2) button.classList.toggle("working", button.dataset.jump === working2);
+  }
   function showConnection() {
     const config = ctx.settings();
+    desk.connection(config);
     find("[data-upgrade-hint]").hidden = !config.upgradeRequired;
     upgrade.hidden = config.paused || !config.managed;
     if (probe.dataset.revision !== config.revision) probe.textContent = "";
     connection.hidden = !config.host;
-    if (connection.hidden) return;
+    if (connection.hidden) {
+      find('[data-change="reconnect"]').hidden = true;
+      find("[data-connection-detail]").hidden = true;
+      return;
+    }
     find('[data-change="disconnect"]').hidden = Boolean(config.paused);
     find('[data-change="reconnect"]').hidden = !config.paused && ["connected", "pending"].includes(config.connection);
-    find('[data-change="delete"]').hidden = find("[data-delete-help]").hidden = config.mode !== "ssh";
-    for (const button2 of changes) button2.disabled = changing || busy || ai.pending;
+    find("[data-delete-row]").hidden = config.mode !== "ssh";
+    for (const button of changes) button.disabled = changing || busy || ai.pending;
     const help = config.paused ? "\u5DF2\u6682\u505C\u8FDC\u7A0B\u8BBF\u95EE\u3002\u91CD\u65B0\u8FDE\u63A5\u53EA\u8BFB\u6821\u9A8C\u73AF\u5883\uFF0C\u4E0D\u4F1A\u91CD\u65B0\u90E8\u7F72\u3002" : "SSH \u6309\u9700\u8FDE\u63A5\uFF0C\u65AD\u5F00\u540E\u4FDD\u7559\u914D\u7F6E\u3002";
     find("[data-connection-help]").replaceChildren(config.mode === "inherit" ? "\u4F7F\u7528\u542F\u52A8\u73AF\u5883\u4E2D\u7684 SSH\u3002 " : "", help);
     const detail = find("[data-connection-detail]");
@@ -8482,7 +8687,7 @@ function mountSetup(panel, ctx) {
   async function changeConnection(action2) {
     if (changing || busy || ai.pending || signal.aborted || !ctx.isVisible()) return;
     changing = true;
-    find(".target-card").after(status);
+    operation = { pane: "manage", title: action2 === "reconnect" ? "\u91CD\u65B0\u8FDE\u63A5" : action2 === "disconnect" ? "\u65AD\u5F00\u8FDE\u63A5" : "\u5220\u9664\u914D\u7F6E" };
     notify(action2 === "reconnect" ? "\u6B63\u5728\u7B49\u5F85\u6388\u6743\u6216\u53EA\u8BFB\u6821\u9A8C\u5DF2\u4FDD\u5B58\u7684\u670D\u52A1\u5668\u2026" : "\u8BF7\u5728 AGH \u4E2D\u6838\u5BF9\u5E76\u6279\u51C6\u64CD\u4F5C\u3002");
     refresh();
     try {
@@ -8494,6 +8699,7 @@ function mountSetup(panel, ctx) {
       if (!signal.aborted) notify(error.message, true);
     } finally {
       changing = false;
+      operation = null;
       if (!signal.aborted) refresh();
     }
   }
@@ -8515,10 +8721,10 @@ function mountSetup(panel, ctx) {
     ];
     const done = [saved || inspected, checked && !blocked && !problem, current, deepReady];
     const next = done.findIndex((value2) => !value2);
-    for (const [index, button2] of steps2.entries()) {
-      button2.querySelector("small").textContent = labels[index];
-      button2.dataset.step = config.paused ? "paused" : index === next ? "current" : done[index] ? "done" : "later";
-      button2.disabled = config.paused || locked || index === 2 && !inspected;
+    for (const [index, button] of steps2.entries()) {
+      button.querySelector("small").textContent = labels[index];
+      button.dataset.step = config.paused ? "paused" : index === next ? "current" : done[index] ? "done" : "later";
+      button.disabled = locked && operation?.pane !== button.dataset.jump && !(index === 3 && s0);
     }
   }
   function refresh() {
@@ -8534,10 +8740,14 @@ function mountSetup(panel, ctx) {
     release.hidden = !config.release;
     release.title = config.release || "";
     release.textContent = config.release ? `\u7248\u672C ${config.release.slice(0, 12)}` : "";
-    find(".draft-label").hidden = !changed;
-    find("[data-reset]").disabled = !changed;
     const locked = changing || busy || ai.pending;
+    find("[data-draft]").hidden = !changed;
+    find("[data-reset]").disabled = locked || config.paused;
+    quickCheck.disabled = inspect.disabled = locked || config.paused;
+    quickCheck.hidden = Boolean(config.paused);
+    quickCheck.querySelector("span").textContent = fields2.host.value ? "\u68C0\u6D4B\u73AF\u5883" : "\u914D\u7F6E SSH";
     showConnection();
+    renderEquipment();
     form.querySelector("fieldset").disabled = locked || config.paused;
     form.querySelector("[type=submit]").disabled = locked || config.paused;
     find("[data-l3]").inert = ai.pending || changing;
@@ -8549,17 +8759,20 @@ function mountSetup(panel, ctx) {
     find('[data-go="openServer"]').disabled = locked || config.paused;
     report2.hidden = !inspected;
     const blocked = invalidSource();
-    install.disabled = locked || blocked || !inspected;
+    install.disabled = nextWorkspace.disabled = locked || blocked || !inspected || config.paused;
+    nextWorkspace.hidden = !inspected;
+    inspect.hidden = Boolean(inspected && !blocked);
+    find("[data-deploy]").hidden = !inspected;
+    find("[data-report-hint]").textContent = config.paused ? "\u8BF7\u5148\u91CD\u65B0\u8FDE\u63A5\u670D\u52A1\u5668\u3002" : !inspected ? "\u53EA\u8BFB\u68C0\u6D4B\uFF0C\u4E0D\u5207\u6362\u670D\u52A1\u5668" : changed ? "\u8349\u7A3F\u672A\u751F\u6548" : "";
     const current = !config.paused && !changed && config.managed && config.ready && config.host && !blocked && (!inspected || inspected.deployment.ready && config.release === inspected.deployment.release && config.sourceHash === inspected.source?.fingerprint);
     const deepReady = current && config.configured && (!inspected || inspected.deepReady);
     showSteps(config, changed, current, deepReady, blocked, locked);
-    const next = config.paused ? "\u8BF7\u5148\u91CD\u65B0\u8FDE\u63A5\u670D\u52A1\u5668\u3002" : current ? "" : !inspected ? "\u8BF7\u5148\u68C0\u6D4B\u73AF\u5883\u3002" : "\u8BF7\u5148\u521D\u59CB\u5316\u5E76\u4F7F\u7528\u6B64\u73AF\u5883\u3002";
+    available = Boolean(current);
+    const savedWorkspace = find("[data-saved-workspace]");
+    savedWorkspace.hidden = Boolean(inspected || !current || !config.workspace);
+    savedWorkspace.textContent = savedWorkspace.hidden ? "" : config.workspace;
     l3.sync(config, current, busy);
-    tune.disabled = locked || !current;
-    find("[data-tune-note]").textContent = next || (inspected && !inspected.tunable ? "\u6682\u4E0D\u6EE1\u8DB3\u542F\u52A8\u6761\u4EF6\u3002\u8BF7\u67E5\u770B\u68C0\u6D4B\u9879\uFF0C\u53EF\u8FDB\u5165\u8C03\u4F18\u9875\u91CD\u65B0\u68C0\u6D4B\u3002" : "\u8FDB\u5165\u540E\u91CD\u65B0\u786E\u8BA4 GPU \u548C\u6A21\u578B\u3002");
-    deep.disabled = locked || !deepReady;
-    find("[data-deep-note]").textContent = next || (!deepReady ? "\u53EF\u4F7F\u7528\u7B2C 4 \u6B65\u5411\u5BFC\uFF0C\u6216\u5728\u9AD8\u7EA7\u8DEF\u5F84\u4E2D\u586B\u5199\u5DF2\u6709\u7AD9\u70B9\u4E0E S0 \u5E76\u91CD\u65B0\u521D\u59CB\u5316\u3002" : config.agent?.engine === "agh" ? config.agent.owner && config.agent.ready ? "\u7AD9\u70B9\u548C AGH \u6A21\u578B\u5DF2\u914D\u7F6E\u3002\u65B0\u5EFA\u5B9E\u9A8C\u65F6\u9700\u6388\u6743\u53D1\u9001\u76F8\u5173\u6E90\u7801\u3002" : "\u7AD9\u70B9\u5DF2\u9A8C\u8BC1\u3002\u8BF7\u7531 AGH \u6240\u6709\u8005\u6D4B\u8BD5\u5E76\u4FDD\u5B58\u6A21\u578B\uFF0C\u518D\u4F7F\u7528 SSH \u81EA\u4E3B\u5F00\u53D1\u3002" : config.remote ? "OpenCode \u5728 SSH \u4E0A\u4EC5\u652F\u6301\u590D\u6838\u3002\u65B0\u5EFA\u6DF1\u5EA6\u4F18\u5316\u5B9E\u9A8C\u8BF7\u914D\u7F6E AGH \u6A21\u578B\u3002" : config.ai?.saved ? config.ai.installed ? "\u7AD9\u70B9\u5DF2\u9A8C\u8BC1\uFF0C\u5DF2\u914D\u7F6E DeepSeek \u81EA\u52A8\u590D\u6838\u3002" : "\u7AD9\u70B9\u5DF2\u9A8C\u8BC1\uFF0C\u8BF7\u6D4B\u8BD5\u8FDE\u63A5\u4EE5\u5B89\u88C5 OpenCode\u3002" : config.ai?.external ?? config.opencode ? "\u7AD9\u70B9\u5DF2\u9A8C\u8BC1\uFF0C\u68C0\u6D4B\u5230\u5916\u90E8 OpenCode\uFF0C\u8BF7\u786E\u8BA4\u5176\u6A21\u578B\u548C\u51ED\u636E\u53EF\u7528\u3002" : "\u7AD9\u70B9\u5DF2\u9A8C\u8BC1\uFF0C\u53EF\u624B\u52A8\u590D\u6838\u3002");
-    find("[data-install-note]").textContent = inspected?.sourceIssue ? "\u8BF7\u5148\u5904\u7406\u4E0A\u65B9\u7684\u6E90\u7801\u8F6F\u94FE\u63A5\u95EE\u9898\uFF0C\u518D\u91CD\u65B0\u68C0\u6D4B\u3002" : blocked ? "\u65E0\u6CD5\u786E\u8BA4\u6307\u5B9A\u6E90\u7801\u6216 Python\uFF0C\u8BF7\u6838\u5BF9\u8DEF\u5F84\u540E\u91CD\u65B0\u68C0\u6D4B\u3002" : current ? "\u5DF2\u751F\u6548\uFF0C\u53EF\u91CD\u65B0\u521D\u59CB\u5316\u3002" : "\u5B8C\u6210\u540E\u5C06\u4FDD\u5B58\u914D\u7F6E\u5E76\u5207\u6362\u5230\u6B64\u670D\u52A1\u5668\u3002";
+    find("[data-install-note]").textContent = config.paused ? "\u8BF7\u5148\u91CD\u65B0\u8FDE\u63A5\u670D\u52A1\u5668\u3002" : !inspected ? "\u8BF7\u5148\u68C0\u6D4B\u73AF\u5883\u3002" : inspected.sourceIssue ? "\u6E90\u7801\u68C0\u6D4B\u672A\u901A\u8FC7\uFF0C\u8BF7\u67E5\u770B\u8F6F\u94FE\u63A5\u8BE6\u60C5\u3002" : blocked ? "\u65E0\u6CD5\u786E\u8BA4\u6307\u5B9A\u6E90\u7801\u6216 Python\uFF0C\u8BF7\u6838\u5BF9\u8DEF\u5F84\u540E\u91CD\u65B0\u68C0\u6D4B\u3002" : current ? "\u5DF2\u751F\u6548\uFF0C\u53EF\u91CD\u65B0\u521D\u59CB\u5316\u3002" : "\u5B8C\u6210\u540E\u5C06\u4FDD\u5B58\u914D\u7F6E\u5E76\u5207\u6362\u5230\u6B64\u670D\u52A1\u5668\u3002";
   }
   function invalidate(message, config) {
     if (config) fill2(config);
@@ -8577,16 +8790,16 @@ function mountSetup(panel, ctx) {
     note.append(...detail);
     row.append(heading, note);
     if (choice) {
-      const button2 = element3("button", "\u586B\u5165\u8DEF\u5F84", "text-button");
-      button2.onclick = () => {
+      const button = element3("button", "\u586B\u5165\u8DEF\u5F84", "text-button");
+      button.onclick = () => {
         if (busy) return;
         if (choice.python) fields2.python.value = choice.python;
         if (choice.sourcePath) fields2.sourcePath.value = choice.sourcePath;
         if (choice.modelPath) fields2.modelPath.value = choice.modelPath;
         invalidate("\u5DF2\u586B\u5165\u68C0\u6D4B\u5230\u7684\u8DEF\u5F84\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u73AF\u5883\u3002");
-        fields2.modelPath.focus();
+        desk.open("login", fields2.modelPath);
       };
-      row.append(button2);
+      row.append(button);
     }
     return row;
   }
@@ -8675,10 +8888,14 @@ function mountSetup(panel, ctx) {
     inspected = result;
   }
   async function perform(save) {
-    if (changing || busy || signal.aborted || ctx.settings().paused || save && (!inspected || invalidSource())) return;
-    form.after(status);
+    if (changing || busy || ai.pending || signal.aborted || ctx.settings().paused || save && (!inspected || invalidSource())) return;
     validatePaths();
-    if (!form.reportValidity()) return;
+    const invalid = form.querySelector("input:invalid");
+    if (invalid) {
+      desk.open("login", invalid);
+      invalid.reportValidity();
+      return;
+    }
     const body = Object.fromEntries(names.map((name) => [name, fields2[name].value]));
     body.port = Number(body.port);
     if (save && inspected.source) {
@@ -8690,6 +8907,8 @@ function mountSetup(panel, ctx) {
       body.sharedPaths = sharedPaths;
     }
     busy = true;
+    operation = save ? { pane: "workspace", title: "\u521D\u59CB\u5316\u5DE5\u4F5C\u533A" } : { pane: "report", title: "\u73AF\u5883\u68C0\u6D4B" };
+    desk.open(operation.pane);
     if (!save) inspected = null;
     notify(save ? "\u6B63\u5728\u7B49\u5F85\u6388\u6743\u6216\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u2026" : "\u6B63\u5728\u7B49\u5F85\u6388\u6743\u6216\u68C0\u6D4B\u670D\u52A1\u5668\u73AF\u5883\u2026");
     refresh();
@@ -8709,8 +8928,10 @@ function mountSetup(panel, ctx) {
       notify(`${error.message || "\u8BF7\u6C42\u5931\u8D25\u3002"}${save ? " \u8BF7\u91CD\u65B0\u68C0\u6D4B\u540E\u518D\u521D\u59CB\u5316\u3002" : ""}`, true);
     } finally {
       busy = false;
+      operation = null;
       if (!signal.aborted) refresh();
     }
+    if (ctx.isVisible() && desk.current === (save ? "workspace" : "report")) find(".setup-scroll").scrollTop = 0;
   }
   upgrade.onclick = async () => {
     const { revision } = ctx.settings();
@@ -8727,21 +8948,14 @@ function mountSetup(panel, ctx) {
       upgrade.disabled = false;
     }
   };
-  for (const button2 of panel.querySelectorAll("[data-jump]")) {
-    button2.addEventListener("click", () => {
-      const key = button2.dataset.jump;
-      const target = key === "report" && !inspected ? form.querySelector("[type=submit]") : jumpTargets[key];
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: "center" });
-    }, { signal });
-  }
-  for (const button2 of changes) {
-    button2.addEventListener("click", () => changeConnection(button2.dataset.change), { signal });
+  quickCheck.onclick = inspect.onclick = () => {
+    if (!fields2.host.value) desk.open("login");
+    else void perform(false);
+  };
+  for (const button of changes) {
+    button.addEventListener("click", () => changeConnection(button.dataset.change), { signal });
   }
   form.addEventListener("input", () => invalidate(inspected ? "\u914D\u7F6E\u5DF2\u4FEE\u6539\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u3002" : ""), { signal });
-  form.addEventListener("invalid", (event) => {
-    if (event.target.closest("details")) find("details").open = true;
-  }, { signal, capture: true });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     void perform(false);
@@ -8770,13 +8984,15 @@ ${target}` : target;
     if (busy || signal.aborted) return;
     const config = ctx.settings();
     if (!config) return;
+    void checkPython();
     if (!base || base.revision !== config.revision) {
       const keep = base && dirty();
       if (keep) base = config;
       invalidate(keep ? "\u751F\u6548\u914D\u7F6E\u5DF2\u66F4\u6539\uFF0C\u5DF2\u4FDD\u7559\u8349\u7A3F\u3002\u8BF7\u6838\u5BF9\u76EE\u6807\u670D\u52A1\u5668\u540E\u91CD\u65B0\u68C0\u6D4B\u3002" : "", keep ? null : config);
     } else refresh();
     if (target === "l3") {
-      if (find("[data-l3] [data-toggle]").disabled) {
+      if (!available) {
+        desk.open("login");
         if (dirty()) {
           notify("\u6709\u672A\u751F\u6548\u7684\u8349\u7A3F\u3002\u8BF7\u6062\u590D\u751F\u6548\u914D\u7F6E\uFF0C\u6216\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u8349\u7A3F\u540E\u518D\u6253\u5F00 L3 \u5411\u5BFC\u3002", true);
           find("[data-reset]").focus();
@@ -8786,26 +9002,29 @@ ${target}` : target;
         }
         return;
       }
-      l3.show(true);
-      find("[data-l3]").scrollIntoView({ block: "start" });
-    } else {
-      l3.show();
-      if (target === "agent") {
-        find("[data-engine]").focus();
-        find("[data-ai]").scrollIntoView({ block: "start" });
-      } else if (target === "workspace") {
-        const next = inspected && !install.disabled ? install : form.querySelector("[type=submit]");
-        next.focus();
-        next.scrollIntoView({ block: "center" });
-      }
-    }
+      desk.open("l3");
+    } else if (target === "agent") {
+      desk.open("agent");
+      const engine = find("[data-engine]");
+      if (!engine.closest("[hidden]")) engine.focus();
+    } else if (target === "workspace") {
+      const ready = inspected && !install.disabled;
+      desk.open(ready ? "workspace" : "login", ready ? install : form.querySelector("[type=submit]"));
+    } else if (target === "login") desk.open("login");
+    else if (desk.current === "l3" && available) l3.show();
   }
   show.leave = () => {
     ai.leave();
-    if (status.previousElementSibling === find(".target-card")) notify();
+    l3.leave();
   };
-  show.connection = showConnection;
-  show.reset = (value2) => invalidate("", value2);
+  show.connection = () => {
+    showConnection();
+    if (base && ctx.isVisible()) renderEquipment();
+  };
+  show.reset = (value2) => {
+    desk.close();
+    invalidate("", value2);
+  };
   return show;
 }
 
@@ -9095,15 +9314,15 @@ function mountDock(dock, { configure, detail, toggle, readOnly }) {
   const next = action(tabs2, "\u4E0B\u6B21\u914D\u7F6E", () => toggle(true), "tune-tab");
   const title = el(tabs2, "strong", readOnly ? "\u4EFB\u52A1\u914D\u7F6E" : "\u4E0B\u6B21\u914D\u7F6E");
   const items = fields.map(([name], i) => {
-    const button2 = el(strip, "button", null, "tune-setting");
-    button2.type = "button";
-    button2.dataset.setting = name;
-    button2.innerHTML = glyphs[i];
-    const copy = el(button2, "span");
+    const button = el(strip, "button", null, "tune-setting");
+    button.type = "button";
+    button.dataset.setting = name;
+    button.innerHTML = glyphs[i];
+    const copy = el(button, "span");
     const label2 = el(copy, "small");
     const value = el(copy, "strong");
-    button2.insertAdjacentHTML("beforeend", icon("right", 15));
-    return { button: button2, label: label2, value, edit: () => configure(name) };
+    button.insertAdjacentHTML("beforeend", icon("right", 15));
+    return { button, label: label2, value, edit: () => configure(name) };
   });
   return (job, editing, draft) => {
     strip.hidden = readOnly && !job;
@@ -9123,8 +9342,8 @@ function mountDock(dock, { configure, detail, toggle, readOnly }) {
     } else data.textContent = data.title = "\u6A21\u62DF\u8BF7\u6C42 \xB7 256 \u2192 64";
     const strategy = items[3].value;
     strategy.textContent = strategy.title = level === "L1" ? "L1 \xB7 \u663E\u5B58\u4E0E\u5E76\u53D1" : "L2 \xB7 \u56FE\u4E0E\u6CE8\u610F\u529B";
-    items.forEach(({ button: button2, label: label2, edit }, i) => {
-      button2.onclick = actual ? detail : edit;
+    items.forEach(({ button, label: label2, edit }, i) => {
+      button.onclick = actual ? detail : edit;
       label2.textContent = actual && i === 1 ? "\u4EFB\u52A1\u663E\u5361" : fields[i][1];
     });
   };
@@ -9690,7 +9909,7 @@ function mountTune(panel, { signal, request, settings, openSetup, openDatasets, 
 }
 
 // src/knowledge-view.html
-var knowledge_view_default2 = '<section class="kb-view">\n  <header class="page-head">\n    <div>\n      <h1>\u516C\u5F00\u7ECF\u9A8C</h1>\n      <p class="muted">L3 \u6DF1\u5EA6\u5B9E\u9A8C\u4F1A\u79BB\u7EBF\u68C0\u7D22\u968F\u63D2\u4EF6\u63D0\u4F9B\u7684\u7ECF\u9A8C\uFF0C\u751F\u6210\u5019\u9009\u65B9\u6848\u3002\u8FD9\u91CC\u4EC5\u5C55\u793A\u6458\u8981\u3002</p>\n    </div>\n    <button type="button" class="secondary" id="kb-setup">\n      \u524D\u5F80\u73AF\u5883\u521D\u59CB\u5316\n      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>\n    </button>\n  </header>\n  <p class="notice" id="kb-message" role="status"></p>\n  <button type="button" class="secondary" id="kb-retry" hidden>\u91CD\u65B0\u8BFB\u53D6</button>\n  <section class="panel-card" id="kb-detail" aria-labelledby="kb-count" hidden>\n    <header class="kb-heading">\n      <h2 id="kb-count"></h2>\n      <span class="muted">\u6765\u6E90\uFF1AInference Techniques (lxe) \xB7 <span id="kb-license" translate="no"></span></span>\n    </header>\n    <div class="kb-toolbar">\n      <div class="kb-filter" role="search">\n        <label><span class="sr-only">\u7ECF\u9A8C\u5206\u7C7B</span><select id="kb-category" aria-controls="kb-items"></select></label>\n        <label class="kb-search">\n          <span class="sr-only">\u641C\u7D22\u516C\u5F00\u7ECF\u9A8C</span>\n          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>\n          <input type="search" id="kb-query" placeholder="\u641C\u7D22\u6807\u9898\u3001\u6458\u8981\u6216 ID" aria-controls="kb-items">\n        </label>\n      </div>\n      <div class="kb-pager">\n        <span class="muted" id="kb-range" role="status"></span>\n        <div>\n          <button type="button" class="secondary" id="kb-prev" aria-controls="kb-items">\u4E0A\u4E00\u9875</button>\n          <button type="button" class="secondary" id="kb-next" aria-controls="kb-items">\u4E0B\u4E00\u9875</button>\n        </div>\n      </div>\n    </div>\n    <ol id="kb-items" aria-label="\u516C\u5F00\u7ECF\u9A8C\u6761\u76EE"></ol>\n    <p class="muted" id="kb-empty" hidden>\u6CA1\u6709\u5339\u914D\u7684\u7ECF\u9A8C\uFF0C\u8BF7\u66F4\u6362\u5206\u7C7B\u6216\u641C\u7D22\u8BCD\u3002</p>\n  </section>\n</section>\n';
+var knowledge_view_default2 = '<section class="kb-view">\n  <header class="page-head">\n    <div>\n      <h1>\u516C\u5F00\u7ECF\u9A8C</h1>\n      <p class="muted">L3 \u6DF1\u5EA6\u5B9E\u9A8C\u4F1A\u79BB\u7EBF\u68C0\u7D22\u968F\u63D2\u4EF6\u63D0\u4F9B\u7684\u7ECF\u9A8C\uFF0C\u751F\u6210\u5019\u9009\u65B9\u6848\u3002\u8FD9\u91CC\u4EC5\u5C55\u793A\u6458\u8981\u3002</p>\n    </div>\n    <button type="button" class="secondary" id="kb-setup">\n      \u524D\u5F80\u73AF\u5883\u521D\u59CB\u5316\n      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>\n    </button>\n  </header>\n  <p class="notice" id="kb-message" role="status"></p>\n  <button type="button" class="secondary" id="kb-retry" hidden>\u91CD\u65B0\u8BFB\u53D6</button>\n  <section class="studio-split" id="kb-detail" aria-labelledby="kb-count" hidden>\n    <div class="studio-scene">\n      <div>\n        <h2 id="kb-count"></h2>\n        <p class="muted">\u6765\u6E90\uFF1AInference Techniques (lxe) \xB7 <span id="kb-license" translate="no"></span></p>\n      </div>\n      <div class="kb-map" id="kb-map">\n        <div class="kb-core"><strong id="kb-total"></strong><span>\u5339\u914D\u7ECF\u9A8C</span></div>\n        <div id="kb-stars" role="group" aria-label="\u7ECF\u9A8C\u5206\u7C7B"></div>\n      </div>\n      <div class="kb-caption">\n        <p class="muted">\u6BCF\u4E2A\u5149\u70B9\u4EE3\u8868\u4E00\u6761\u7ECF\u9A8C\uFF0C\u9009\u62E9\u661F\u7FA4\u7B5B\u9009\u5206\u7C7B\u3002</p>\n        <button type="button" id="kb-motion" class="text-button" aria-controls="kb-map">\u6682\u505C\u52A8\u6548</button>\n      </div>\n    </div>\n    <aside class="studio-pane">\n      <div class="kb-filter" role="search">\n        <label class="kb-search">\n          <span class="sr-only">\u641C\u7D22\u516C\u5F00\u7ECF\u9A8C</span>\n          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>\n          <input type="search" id="kb-query" placeholder="\u641C\u7D22\u6807\u9898\u3001\u6458\u8981\u6216 ID" aria-controls="kb-items">\n        </label>\n        <label><span class="sr-only">\u7ECF\u9A8C\u5206\u7C7B</span><select id="kb-category" aria-controls="kb-items"></select></label>\n        <button type="button" id="kb-clear" class="text-button">\u6E05\u9664\u7B5B\u9009</button>\n      </div>\n      <div class="kb-pager">\n        <span class="muted" id="kb-range" role="status"></span>\n        <div>\n          <button type="button" class="secondary" id="kb-prev" aria-controls="kb-items">\u4E0A\u4E00\u9875</button>\n          <button type="button" class="secondary" id="kb-next" aria-controls="kb-items">\u4E0B\u4E00\u9875</button>\n        </div>\n      </div>\n      <ol id="kb-items" aria-label="\u516C\u5F00\u7ECF\u9A8C\u6761\u76EE"></ol>\n      <p class="muted" id="kb-empty" hidden>\u6CA1\u6709\u5339\u914D\u7684\u7ECF\u9A8C\uFF0C\u8BF7\u66F4\u6362\u5206\u7C7B\u6216\u641C\u7D22\u8BCD\u3002</p>\n    </aside>\n  </section>\n</section>\n';
 
 // src/knowledge-view.js
 var pageSize = 20;
@@ -9700,10 +9919,64 @@ function element4(type, text2, className) {
   if (className) node.className = className;
   return node;
 }
+function clusterMap(root, groups2, select) {
+  const clusters = /* @__PURE__ */ new Map();
+  const largest = groups2[0]?.[1] || 1;
+  const twoRings = groups2.length > 12;
+  for (const [i, [name, count]] of groups2.entries()) {
+    const angle = Math.PI * 2 * i / groups2.length - Math.PI / 2;
+    const radius = twoRings ? i % 2 ? 40 : 27 : 34;
+    const button = element4("button", null, "kb-cluster");
+    button.translate = false;
+    button.type = "button";
+    const x = Math.cos(angle), y = Math.sin(angle);
+    button.style.left = `${50 + x * radius}%`;
+    button.style.top = `${50 + y * radius}%`;
+    const drift = radius === 40 ? -14 : 10;
+    button.style.setProperty("--kb-dx", `${-y * drift}%`);
+    button.style.setProperty("--kb-dy", `${x * drift}%`);
+    button.title = `${name} (${count})`;
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-controls", "kb-items");
+    button.onclick = () => select(name);
+    const ns = "http://www.w3.org/2000/svg";
+    const dots = document.createElementNS(ns, "svg");
+    dots.setAttribute("viewBox", "-38 -38 76 76");
+    dots.setAttribute("aria-hidden", "true");
+    const step = Math.min(7, 33 / Math.sqrt(largest));
+    for (let j = 0; j < count; j++) {
+      const dot = document.createElementNS(ns, "circle");
+      const distance = step * Math.sqrt(j);
+      dot.setAttribute("cx", distance * Math.cos(j * 2.4));
+      dot.setAttribute("cy", distance * Math.sin(j * 2.4));
+      dot.setAttribute("r", j ? step * 0.58 : 4);
+      dots.append(dot);
+    }
+    button.append(dots);
+    if ((!twoRings || i % 2) && Math.abs(x) > 0.65) {
+      button.append(element4("span", name, x > 0 ? "east" : "west"));
+    }
+    root.append(button);
+    clusters.set(name, { button, dots, visible: count });
+  }
+  return (category, counts) => {
+    for (const [name, group] of clusters) {
+      const { button, dots, visible } = group;
+      const count = counts.get(name) || 0;
+      button.setAttribute("aria-pressed", String(name === category));
+      button.classList.toggle("dim", !count);
+      for (let j = Math.min(visible, count); j < Math.max(visible, count); j++) {
+        dots.children[j].classList.toggle("dim", j >= count);
+      }
+      group.visible = count;
+    }
+  };
+}
 function mountKnowledge(panel, { request, openSetup, signal, isVisible }) {
   panel.innerHTML = knowledge_view_default2;
   const $ = (name) => panel.querySelector(`#kb-${name}`);
-  let items, searchIndex, matches, loading = false, offset = 0;
+  const drawer = detailDrawer(panel, "\u7ECF\u9A8C\u6458\u8981");
+  let items, searchIndex, matches, updateMap, loading = false, offset = 0;
   function render(start) {
     offset = start;
     const end = Math.min(start + pageSize, matches.length);
@@ -9712,15 +9985,20 @@ function mountKnowledge(panel, { request, openSetup, signal, isVisible }) {
       const { category, title, summary, id } = matches[i];
       const row = document.createElement("li");
       row.translate = false;
-      const meta = document.createElement("div");
-      meta.className = "kb-meta";
-      meta.append(element4("span", category, "kb-category"), element4("code", id));
-      const content = document.createElement("div");
-      content.append(element4("strong", title), element4("p", summary));
-      row.append(meta, content);
+      const entry = element4("button");
+      entry.type = "button";
+      entry.append(element4("span", category, "kb-category"), element4("strong", title), element4("p", summary));
+      entry.onclick = () => {
+        const detail = element4("article");
+        detail.translate = false;
+        detail.append(element4("span", category, "kb-category"), element4("h3", title), element4("p", summary), element4("code", id));
+        drawer.show(detail);
+      };
+      row.append(entry);
       rows.push(row);
     }
     $("items").replaceChildren(...rows);
+    $("items").scrollTop = 0;
     $("empty").hidden = matches.length !== 0;
     $("range").textContent = matches.length ? `\u7B2C ${start + 1}\u2013${end} \u6761\uFF0C\u5171 ${matches.length} \u6761` : "\u5171 0 \u6761";
     $("prev").disabled = start === 0;
@@ -9733,6 +10011,10 @@ function mountKnowledge(panel, { request, openSetup, signal, isVisible }) {
 ${summary}
 ${id}`.toLowerCase());
     matches = category || query ? items.filter((item, i) => (!category || item.category === category) && (!query || searchIndex[i].includes(query))) : items;
+    const counts = /* @__PURE__ */ new Map();
+    for (const item of matches) counts.set(item.category, (counts.get(item.category) || 0) + 1);
+    $("total").textContent = matches.length;
+    updateMap(category, counts);
     render(0);
   }
   async function show() {
@@ -9757,6 +10039,10 @@ ${id}`.toLowerCase());
       $("count").textContent = `${catalog3.items.length} \u6761\u7ECF\u9A8C \xB7 ${counts.size} \u4E2A\u5206\u7C7B`;
       $("license").textContent = catalog3.license;
       items = catalog3.items;
+      updateMap = clusterMap($("stars"), Array.from(counts).sort((a, b) => b[1] - a[1]), (name) => {
+        $("category").value = $("category").value === name ? "" : name;
+        filter();
+      });
       filter();
       $("message").hidden = true;
       $("detail").hidden = false;
@@ -9771,14 +10057,22 @@ ${id}`.toLowerCase());
   }
   $("setup").onclick = () => openSetup();
   $("retry").onclick = show;
+  $("motion").onclick = () => {
+    const paused = $("map").classList.toggle("paused");
+    $("motion").textContent = paused ? "\u7EE7\u7EED\u52A8\u6548" : "\u6682\u505C\u52A8\u6548";
+  };
   $("category").onchange = $("query").oninput = filter;
   $("prev").onclick = () => render(offset - pageSize);
+  $("clear").onclick = () => {
+    $("category").value = $("query").value = "";
+    filter();
+  };
   $("next").onclick = () => render(offset + pageSize);
   return show;
 }
 
 // src/datasets-view.html
-var datasets_view_default2 = '<header class="page-head">\n  <div><h1>\u8BC4\u6D4B\u6570\u636E</h1><p class="muted" data-target></p></div>\n  <button type="button" class="secondary" data-next></button>\n</header>\n<div class="datasets-body">\n  <section class="panel-card dataset-library" aria-labelledby="datasets-title">\n    <header class="dataset-heading">\n      <h2 id="datasets-title">\u672C\u5730\u6570\u636E\u96C6</h2>\n      <button type="button" class="text-button" data-refresh>\u5237\u65B0\u90E8\u7F72\u72B6\u6001</button>\n    </header>\n    <p class="muted">\u90E8\u7F72\u7ECF AGH \u5BA1\u6279\u540E\uFF0C\u4EC5\u901A\u8FC7 SSH \u540C\u6B65\u5230\u6307\u5B9A\u5DE5\u4F5C\u533A\u3002\u5185\u5BB9\u76F8\u540C\u7684\u526F\u672C\u6821\u9A8C\u540E\u590D\u7528\uFF0C\u4E0D\u8986\u76D6\u5176\u4ED6\u7248\u672C\u3002</p>\n    <p role="status" data-status hidden></p>\n    <div data-list></div>\n    <p role="status" class="notice" data-message hidden></p>\n    <p class="muted" id="datasets-retention" hidden>\u79FB\u9664\u4EC5\u5220\u9664\u5F53\u524D AGH \u914D\u7F6E\u4E2D\u7684\u4E0A\u4F20\u6570\u636E\uFF0C\u670D\u52A1\u5668\u526F\u672C\u548C\u5DF2\u6709\u4EFB\u52A1\u5747\u4FDD\u7559\u3002</p>\n  </section>\n  <section class="panel-card dataset-upload" aria-labelledby="upload-title">\n    <h2 id="upload-title">\u4E0A\u4F20\u4E1A\u52A1\u8BF7\u6C42</h2>\n    <p class="muted" id="upload-help">\u4E1A\u52A1\u8BF7\u6C42\u4EC5\u7528\u4E8E L1 / L2 \u541E\u5410\u6D4B\u91CF\uFF0C\u4E0D\u8BC4\u4F30\u7B54\u6848\u8D28\u91CF\u3002L3 \u4ECD\u4F7F\u7528\u6807\u51C6 GSM8K\u3002</p>\n    <label class="dataset-picker">\n      <input type="file" accept=".json,.jsonl" aria-label="\u9009\u62E9 JSON \u6216 JSONL \u6587\u4EF6" aria-describedby="upload-help upload-limits upload-privacy">\n      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>\n      <span data-file-name>\u9009\u62E9 JSON \u6216 JSONL \u6587\u4EF6</span>\n      <span class="muted" data-file-size hidden></span>\n    </label>\n    <p class="muted" id="upload-limits">UTF-8 \u7F16\u7801\uFF0C\u539F\u6587\u4EF6\u4E0D\u8D85\u8FC7 4 MiB\u3001\u6700\u591A 10,000 \u6761\u3002gzip \u538B\u7F29\u540E\u4E0A\u9650\u4E3A 512 KiB\uFF0C\u8D85\u8FC7 40 KiB \u9700\u9010\u7247\u6388\u6743\u3002</p>\n    <p id="upload-privacy"><strong>\u8BF7\u4EC5\u4E0A\u4F20\u5DF2\u8131\u654F\u7684\u6570\u636E\u3002</strong>\u5BA1\u6279\u540E\u4FDD\u5B58\u5230\u5F53\u524D AGH \u914D\u7F6E\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u53D1\u9001\u5230\u670D\u52A1\u5668\u3002</p>\n    <button type="button" class="primary" data-upload disabled>\u4E0A\u4F20\u5230 AGH</button>\n    <details>\n      <summary>\u6587\u4EF6\u683C\u5F0F\u4E0E\u793A\u4F8B</summary>\n      <p>\u6BCF\u6761\u8BF7\u6C42\u53EA\u9009 prompt\u3001question \u6216 messages \u4E2D\u7684\u4E00\u79CD\u3002\u53EF\u9644\u5E26 answer\uFF0C\u4F46\u8C03\u4F18\u4F1A\u5FFD\u7565\u5B83\u3002messages \u4E2D\u7684\u89D2\u8272\u9650 system\u3001user\u3001assistant\uFF0C\u6700\u540E\u4E00\u6761\u5FC5\u987B\u662F user\u3002</p>\n      <p class="muted">JSON \xB7 \u4E00\u4E2A\u6570\u7EC4</p>\n      <pre>[\n  {"prompt":"\u7528\u4E00\u53E5\u8BDD\u4ECB\u7ECD\u676D\u5DDE\u3002"},\n  {"question":"\u5982\u4F55\u7533\u8BF7\u9000\u8D27\uFF1F","answer":"\u5728\u8BA2\u5355\u9875\u63D0\u4EA4\u7533\u8BF7\u3002"}\n]</pre>\n      <p class="muted">JSONL \xB7 \u6BCF\u884C\u4E00\u4E2A\u5BF9\u8C61</p>\n      <pre>{"prompt":"\u628A\u8FD9\u53E5\u8BDD\u8BD1\u6210\u82F1\u6587\uFF1A\u660E\u5929\u89C1\u3002"}\n{"messages":[{"role":"system","content":"\u4F60\u662F\u5BA2\u670D\u3002"},{"role":"user","content":"\u8BA2\u5355\u53D1\u8D27\u4E86\u5417\uFF1F"}]}</pre>\n    </details>\n  </section>\n</div>\n<template>\n  <article>\n    <div class="dataset-summary">\n      <div class="dataset-symbol" aria-hidden="true">\n        <svg class="icon" viewBox="0 0 24 24">\n          <g class="dataset-builtin"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></g>\n          <path class="dataset-file" d="M6 2h8l5 5v14H5V2Zm8 0v6h5M9 12h6m-6 4h4"/>\n        </svg>\n      </div>\n      <div>\n        <div class="dataset-heading">\n          <h3 translate="no"></h3>\n          <span data-size></span>\n        </div>\n        <p class="muted" data-origin></p>\n      </div>\n    </div>\n    <code class="muted" translate="no"></code>\n    <div class="dataset-actions">\n      <span data-state></span>\n      <div>\n        <button type="button" class="text-button" data-remove aria-describedby="datasets-retention" hidden>\u79FB\u9664\u672C\u5730\u6570\u636E</button>\n        <button type="button" class="secondary" data-deploy>\u4E00\u952E\u90E8\u7F72</button>\n      </div>\n    </div>\n  </article>\n</template>\n';
+var datasets_view_default2 = '<header class="page-head">\n  <div><h1>\u8BC4\u6D4B\u6570\u636E</h1><p class="muted" data-target></p></div>\n  <div class="studio-ops">\n    <button type="button" class="secondary" data-refresh>\n      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7"/></svg>\n      <span>\u5237\u65B0\u90E8\u7F72\u72B6\u6001</span>\n    </button>\n    <button type="button" class="primary" data-open-upload>\n      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>\n      \u4E0A\u4F20\u4E1A\u52A1\u8BF7\u6C42\n    </button>\n  </div>\n</header>\n<div class="studio-split">\n  <section class="studio-scene" aria-labelledby="dataset-name">\n    <div class="dataset-caption">\n      <h2 id="dataset-name" translate="no"></h2>\n      <p class="muted" data-origin></p>\n    </div>\n    <svg class="studio-art" viewBox="0 0 680 510" aria-hidden="true">\n      <defs>\n        <pattern id="sync-grid" width="64" height="32" patternUnits="userSpaceOnUse">\n          <path d="M0 0L64 32M0 32L64 0" stroke="var(--grid-line)" stroke-width=".7"/>\n        </pattern>\n        <radialGradient id="sync-fall"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>\n        <mask id="sync-fade"><ellipse cx="340" cy="370" rx="390" ry="164" fill="url(#sync-fall)"/></mask>\n        <filter id="sync-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4"/></filter>\n        <linearGradient id="sync-face" x2="1" y2="1"><stop stop-color="#4275bc"/><stop offset="1" stop-color="#14274f"/></linearGradient>\n        <linearGradient id="sync-disk"><stop stop-color="#21345b"/><stop offset=".45" stop-color="#456ead"/><stop offset="1" stop-color="#152440"/></linearGradient>\n        <g id="sync-base" stroke="currentColor" fill="none">\n          <ellipse rx="116" ry="52" opacity=".65"/>\n          <ellipse rx="129" ry="58" opacity=".43"/>\n          <ellipse rx="142" ry="64" opacity=".21" stroke-dasharray="3 6"/>\n          <ellipse rx="105" ry="48" fill="currentColor" opacity=".18" filter="url(#sync-glow)"/>\n        </g>\n        <path id="sync-line" d="M211 257h57l44-39h53l44 39h59"/>\n        <g id="sync-page" transform="skewY(16)">\n          <path d="M0 0h99l34 32v135H0Z" fill="url(#sync-face)" stroke="#acd6ff" stroke-width="1.6"/>\n          <path d="M99 0v32h34" fill="#203e73" stroke="#acd6ff"/>\n          <path d="M19 54h94" stroke="#a9cdff" stroke-width="6"/>\n          <path d="M19 70h68M19 86h94M19 102h68M19 118h94M19 134h68" stroke="#a9cdff" stroke-width="3" opacity=".65"/>\n        </g>\n        <g id="sync-drive">\n          <path d="M-87 0v38a87 35 0 0 0 174 0V0" fill="url(#sync-disk)" stroke="#6a98d3"/>\n          <ellipse rx="87" ry="35" fill="#21395e" stroke="#8abaff" stroke-width="2"/>\n          <ellipse rx="71" ry="26" stroke="#70a2d7" fill="#14274a"/>\n          <path d="M-83 26a83 32 0 0 0 166 0" fill="none" stroke="currentColor" stroke-width="2"/>\n          <circle cx="44" cy="44" r="3" fill="currentColor"/>\n        </g>\n      </defs>\n      <rect width="680" height="510" fill="url(#sync-grid)" mask="url(#sync-fade)"/>\n      <use href="#sync-base" x="168" y="326"/>\n      <use href="#sync-base" x="512" y="326"/>\n      <g fill="none" stroke="currentColor">\n        <g class="sync-lines" opacity=".45">\n          <use href="#sync-line"/><use href="#sync-line" y="16"/><use href="#sync-line" y="32"/>\n        </g>\n        <g class="sync-stream" stroke-width="3" stroke-dasharray="13 280">\n          <use href="#sync-line"/><use href="#sync-line" y="16"/><use href="#sync-line" y="32"/>\n        </g>\n      </g>\n      <g class="sync-sheets">\n        <use href="#sync-page" x="65" y="124"/><use href="#sync-page" x="77" y="136"/>\n        <use href="#sync-page" x="89" y="148"/><use href="#sync-page" x="101" y="160"/>\n      </g>\n      <g transform="translate(512 0)">\n        <use href="#sync-drive" y="267"/><use href="#sync-drive" y="220"/><use href="#sync-drive" y="173"/>\n        <g stroke="currentColor" fill="none">\n          <ellipse cy="172" rx="24" ry="8"/><ellipse cy="172" rx="39" ry="14" opacity=".72"/>\n          <ellipse cy="172" rx="54" ry="20" opacity=".44"/>\n        </g>\n        <circle cy="172" r="5" fill="currentColor"/>\n      </g>\n      <g text-anchor="middle" fill="var(--text)">\n        <text x="168" y="430">AGH \u672C\u5730</text>\n        <text x="512" y="430">SSH \u5DE5\u4F5C\u533A</text>\n        <text x="340" y="181" fill="currentColor" data-transfer></text>\n      </g>\n    </svg>\n    <p class="muted" data-hint></p>\n  </section>\n  <aside class="studio-pane" aria-labelledby="datasets-title">\n    <header class="dataset-heading">\n      <h2 id="datasets-title">\u672C\u5730\u6570\u636E\u96C6</h2>\n      <span class="muted" data-total></span>\n    </header>\n    <p role="status" data-status hidden></p>\n    <div data-list></div>\n    <div class="dataset-detail" hidden>\n      <div class="dataset-heading">\n        <h3>\u90E8\u7F72\u5230\u5DE5\u4F5C\u533A</h3>\n        <span class="studio-badge" data-copy></span>\n      </div>\n      <p class="muted" data-workspace translate="no"></p>\n      <code class="muted" data-digest translate="no"></code>\n      <p class="muted" data-scope></p>\n      <p class="muted" id="datasets-retention" hidden>\u79FB\u9664\u4EC5\u5220\u9664\u5F53\u524D AGH \u914D\u7F6E\u4E2D\u7684\u4E0A\u4F20\u6570\u636E\uFF0C\u670D\u52A1\u5668\u526F\u672C\u548C\u5DF2\u6709\u4EFB\u52A1\u5747\u4FDD\u7559\u3002</p>\n    </div>\n    <div class="dataset-actions">\n      <button type="button" class="text-button" data-remove aria-describedby="dataset-name datasets-retention" hidden>\u79FB\u9664\u672C\u5730\u6570\u636E</button>\n      <button type="button" class="primary" data-deploy aria-describedby="dataset-name" disabled>\u4E00\u952E\u90E8\u7F72</button>\n      <button type="button" class="secondary" data-next></button>\n    </div>\n    <p role="status" class="notice" data-message hidden></p>\n  </aside>\n</div>\n<dialog class="studio-detail dataset-upload" aria-labelledby="upload-title">\n  <header class="dataset-heading">\n    <h2 id="upload-title">\u4E0A\u4F20\u4E1A\u52A1\u8BF7\u6C42</h2>\n    <button class="text-button" type="button" data-close aria-label="\u5173\u95ED\u4E0A\u4F20\u9762\u677F">\n      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>\n    </button>\n  </header>\n  <section>\n    <p class="muted" id="upload-help">\u4E1A\u52A1\u8BF7\u6C42\u4EC5\u7528\u4E8E L1 / L2 \u541E\u5410\u6D4B\u91CF\uFF0C\u4E0D\u8BC4\u4F30\u7B54\u6848\u8D28\u91CF\u3002L3 \u4ECD\u4F7F\u7528\u6807\u51C6 GSM8K\u3002</p>\n    <label class="dataset-picker">\n      <input type="file" accept=".json,.jsonl" aria-label="\u9009\u62E9 JSON \u6216 JSONL \u6587\u4EF6" aria-describedby="upload-help upload-limits upload-privacy">\n      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>\n      <span data-file-name>\u9009\u62E9 JSON \u6216 JSONL \u6587\u4EF6</span>\n      <span class="muted" data-file-size hidden></span>\n    </label>\n    <p class="muted" id="upload-limits">UTF-8 \u7F16\u7801\uFF0C\u539F\u6587\u4EF6\u4E0D\u8D85\u8FC7 4 MiB\u3001\u6700\u591A 10,000 \u6761\u3002gzip \u538B\u7F29\u540E\u4E0A\u9650\u4E3A 512 KiB\uFF0C\u8D85\u8FC7 40 KiB \u9700\u9010\u7247\u6388\u6743\u3002</p>\n    <p id="upload-privacy"><strong>\u8BF7\u4EC5\u4E0A\u4F20\u5DF2\u8131\u654F\u7684\u6570\u636E\u3002</strong>\u5BA1\u6279\u540E\u4FDD\u5B58\u5230\u5F53\u524D AGH \u914D\u7F6E\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u53D1\u9001\u5230\u670D\u52A1\u5668\u3002</p>\n    <details>\n      <summary>\u6587\u4EF6\u683C\u5F0F\u4E0E\u793A\u4F8B</summary>\n      <p>\u6BCF\u6761\u8BF7\u6C42\u53EA\u9009 prompt\u3001question \u6216 messages \u4E2D\u7684\u4E00\u79CD\u3002\u53EF\u9644\u5E26 answer\uFF0C\u4F46\u8C03\u4F18\u4F1A\u5FFD\u7565\u5B83\u3002messages \u4E2D\u7684\u89D2\u8272\u9650 system\u3001user\u3001assistant\uFF0C\u6700\u540E\u4E00\u6761\u5FC5\u987B\u662F user\u3002</p>\n      <p class="muted">JSON \xB7 \u4E00\u4E2A\u6570\u7EC4</p>\n      <pre>[\n  {"prompt":"\u7528\u4E00\u53E5\u8BDD\u4ECB\u7ECD\u676D\u5DDE\u3002"},\n  {"question":"\u5982\u4F55\u7533\u8BF7\u9000\u8D27\uFF1F","answer":"\u5728\u8BA2\u5355\u9875\u63D0\u4EA4\u7533\u8BF7\u3002"}\n]</pre>\n      <p class="muted">JSONL \xB7 \u6BCF\u884C\u4E00\u4E2A\u5BF9\u8C61</p>\n      <pre>{"prompt":"\u628A\u8FD9\u53E5\u8BDD\u8BD1\u6210\u82F1\u6587\uFF1A\u660E\u5929\u89C1\u3002"}\n{"messages":[{"role":"system","content":"\u4F60\u662F\u5BA2\u670D\u3002"},{"role":"user","content":"\u8BA2\u5355\u53D1\u8D27\u4E86\u5417\uFF1F"}]}</pre>\n    </details>\n  </section>\n  <footer>\n    <div class="studio-ops">\n      <button type="button" class="secondary" data-close>\u53D6\u6D88</button>\n      <button type="button" class="primary" data-upload disabled>\u4E0A\u4F20\u5230 AGH</button>\n    </div>\n  </footer>\n</dialog>\n<template>\n  <article>\n    <button type="button" data-pick>\n      <span class="dataset-symbol" aria-hidden="true">\n        <svg class="icon" viewBox="0 0 24 24">\n          <g class="dataset-builtin"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></g>\n          <path class="dataset-file" d="M6 2h8l5 5v14H5V2Zm8 0v6h5M9 12h6m-6 4h4"/>\n        </svg>\n      </span>\n      <span class="dataset-summary">\n        <strong translate="no"></strong>\n        <span class="muted" data-size></span>\n      </span>\n      <span class="studio-badge" data-state></span>\n    </button>\n  </article>\n</template>\n';
 
 // src/dataset-format.js
 var maxSource = 4 * 1024 * 1024;
@@ -9885,18 +10179,25 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
   panel.innerHTML = datasets_view_default2;
   const get = (selector) => panel.querySelector(selector);
   const list = get("[data-list]"), file = get("input"), upload = get("[data-upload]"), refresh = get("[data-refresh]");
+  const drawer = get("dialog"), openUpload = get("[data-open-upload]"), actions = get(".dataset-actions");
+  const deploy = get("[data-deploy]"), remove = get("[data-remove]"), next = get("[data-next]");
+  const art = get(".studio-art"), detail = get(".dataset-detail");
   const fileName = get("[data-file-name]"), fileSize = get("[data-file-size]");
   const pickerLabel = "\u9009\u62E9 JSON \u6216 JSONL \u6587\u4EF6";
   const message = get("[data-message]"), status = get("[data-status]");
   const config = settings();
   const managed = config.managed && config.ready !== false && !config.paused;
   if (managed) get("[data-target]").translate = false;
-  get("[data-target]").textContent = managed ? `SSH \xB7 ${config.user ? config.user + "@" : ""}${config.host}:${config.port} \xB7 ${config.workspace}` : config.paused ? "SSH \u5DF2\u65AD\u5F00\u3002\u53EF\u79BB\u7EBF\u7BA1\u7406\u6570\u636E\uFF0C\u91CD\u65B0\u8FDE\u63A5\u540E\u518D\u90E8\u7F72\u5230\u5DE5\u4F5C\u533A\u3002" : "\u53EF\u79BB\u7EBF\u7BA1\u7406\u6570\u636E\u3002\u90E8\u7F72\u524D\uFF0C\u8BF7\u5728\u670D\u52A1\u5668\u73AF\u5883\u4E2D\u521D\u59CB\u5316 SSH \u5DE5\u4F5C\u533A\u3002";
-  get("[data-next]").textContent = managed ? "\u8FDB\u5165\u53C2\u6570\u8C03\u4F18" : config.paused ? "\u524D\u5F80\u670D\u52A1\u5668\u73AF\u5883" : "\u914D\u7F6E\u670D\u52A1\u5668\u73AF\u5883";
-  get("[data-next]").onclick = managed ? openTune : openSetup;
-  if (!managed) refresh.textContent = "\u5237\u65B0\u6570\u636E\u96C6";
-  let epoch = 0, busy = false, loading = false, checked = false, items;
-  const deployed = /* @__PURE__ */ new Set();
+  get("[data-target]").textContent = managed ? `SSH \xB7 ${config.user ? config.user + "@" : ""}${config.host}:${config.port}` : config.paused ? "SSH \u5DF2\u65AD\u5F00\u3002\u53EF\u79BB\u7EBF\u7BA1\u7406\u6570\u636E\uFF0C\u91CD\u65B0\u8FDE\u63A5\u540E\u518D\u90E8\u7F72\u5230\u5DE5\u4F5C\u533A\u3002" : "\u53EF\u79BB\u7EBF\u7BA1\u7406\u6570\u636E\u3002\u90E8\u7F72\u524D\uFF0C\u8BF7\u5728\u670D\u52A1\u5668\u73AF\u5883\u4E2D\u521D\u59CB\u5316 SSH \u5DE5\u4F5C\u533A\u3002";
+  if (managed) get("[data-workspace]").textContent = config.workspace;
+  else {
+    refresh.querySelector("span").textContent = "\u5237\u65B0\u6570\u636E\u96C6";
+    deploy.className = "secondary";
+  }
+  next.textContent = managed ? "\u8FDB\u5165\u53C2\u6570\u8C03\u4F18" : config.paused ? "\u524D\u5F80\u670D\u52A1\u5668\u73AF\u5883" : "\u914D\u7F6E\u670D\u52A1\u5668\u73AF\u5883";
+  next.onclick = managed ? openTune : openSetup;
+  let epoch = 0, pending2 = "", loading = false, items, selected;
+  const copies = /* @__PURE__ */ new Map();
   const current = (token) => token === epoch && !signal.aborted && isVisible();
   function notice(node, text2 = "", error = false) {
     node.textContent = text2;
@@ -9908,59 +10209,101 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
     message.prepend(raw(name), " \xB7 ");
   }
   function showFile() {
-    const selected = file.files[0];
-    fileName.replaceChildren(selected ? raw(selected.name) : pickerLabel);
-    fileSize.hidden = !selected;
-    fileSize.textContent = selected ? `${size(selected.size)} \xB7 \u91CD\u65B0\u9009\u62E9` : "";
+    const selected2 = file.files[0];
+    fileName.replaceChildren(selected2 ? raw(selected2.name) : pickerLabel);
+    fileSize.hidden = !selected2;
+    fileSize.textContent = selected2 ? `${size(selected2.size)} \xB7 \u91CD\u65B0\u9009\u62E9` : "";
+  }
+  function copyState(id) {
+    if (!managed) return "\u672A\u8FDE\u63A5\u5DE5\u4F5C\u533A";
+    if (pending2 === "deploy" && id === selected.id) return "\u7B49\u5F85\u56DE\u6267";
+    if (loading) return "\u6821\u9A8C\u4E2D";
+    if (!copies.has(id)) return "\u72B6\u6001\u672A\u77E5";
+    return copies.get(id) ? "\u5DF2\u90E8\u7F72 \xB7 \u5DF2\u6821\u9A8C" : "\u672A\u90E8\u7F72";
+  }
+  function badge(node, id) {
+    node.textContent = copyState(id);
+    node.dataset.tone = copies.get(id) ? "ready" : managed ? "live" : "";
   }
   function controls() {
+    const busy = Boolean(pending2);
     file.disabled = busy;
-    upload.disabled = busy || !items || !file.files.length;
+    openUpload.disabled = busy || !items;
+    upload.disabled = openUpload.disabled || !file.files.length;
+    for (const close of drawer.querySelectorAll("[data-close]")) close.disabled = busy;
     refresh.disabled = busy || loading;
-    get("[data-next]").disabled = busy;
+    next.disabled = remove.disabled = busy;
+    message.toggleAttribute("data-pending", busy);
     for (const row of list.children) {
-      const ready = deployed.has(row.dataset.id);
-      const state2 = row.querySelector("[data-state]");
-      state2.textContent = !managed ? "\u672A\u8FDE\u63A5\u5DE5\u4F5C\u533A" : ready ? "\u5DF2\u90E8\u7F72 \xB7 \u5DF2\u6821\u9A8C" : loading ? "\u6821\u9A8C\u4E2D" : checked ? "\u672A\u90E8\u7F72" : "\u72B6\u6001\u672A\u77E5";
-      state2.dataset.ready = String(ready);
-      row.querySelector("[data-deploy]").disabled = busy || loading || !managed || ready;
-      row.querySelector("[data-remove]").disabled = busy;
+      row.querySelector("[data-pick]").disabled = busy;
+      badge(row.querySelector("[data-state]"), row.dataset.id);
+    }
+    showCopy(busy);
+  }
+  function showCopy(busy = false) {
+    const ready = selected && copies.get(selected.id);
+    art.toggleAttribute("data-waiting", pending2 === "deploy");
+    detail.hidden = !selected;
+    deploy.hidden = !selected || ready;
+    deploy.disabled = busy || loading || !managed || !selected || ready;
+    remove.hidden = !selected || selected.builtin;
+    next.className = ready || !managed ? "primary" : "text-button";
+    art.dataset.tone = ready ? "ready" : managed && selected ? "live" : "";
+    get("[data-transfer]").textContent = !selected ? "" : ready ? "\u526F\u672C\u5DF2\u6821\u9A8C" : !managed ? "\u79BB\u7EBF" : copyState(selected.id);
+    get("[data-hint]").textContent = !selected ? "" : ready ? "\u5185\u5BB9\u76F8\u540C\u7684\u526F\u672C\u53EF\u590D\u7528\uFF0C\u4E0D\u4F1A\u8986\u76D6\u5176\u4ED6\u7248\u672C\u3002" : managed ? "\u7ECF AGH \u5BA1\u6279\u540E\uFF0C\u901A\u8FC7 SSH \u540C\u6B65\u5230\u6307\u5B9A\u5DE5\u4F5C\u533A\u3002" : "\u53EF\u79BB\u7EBF\u7BA1\u7406\u672C\u5730\u6570\u636E\u96C6\u3002";
+    if (selected) badge(get("[data-copy]"), selected.id);
+  }
+  function select(item) {
+    selected = item;
+    get("#dataset-name").textContent = item?.name ?? "";
+    const origin = get("[data-origin]");
+    origin.replaceChildren();
+    if (item) {
+      origin.append(`${item.count} \u6761`, " \xB7 ", item.builtin ? "\u5185\u7F6E \xB7 OpenAI GSM8K \xB7 MIT \u8BB8\u53EF \xB7 \u79BB\u7EBF\u53EF\u7528 \xB7 L1 / L2 / L3" : "\u7528\u6237\u4E0A\u4F20 \xB7 \u4EC5 L1 / L2");
+      get("[data-digest]").textContent = `SHA-256 \xB7 ${item.id}`;
+      get("[data-scope]").textContent = item.builtin ? "L3 \u59CB\u7EC8\u4F7F\u7528\u6807\u51C6 GSM8K\u3002" : "\u4E1A\u52A1\u8BF7\u6C42\u4EC5\u7528\u4E8E\u541E\u5410\u6D4B\u91CF\uFF0C\u4E0D\u8BC4\u4F30\u7B54\u6848\u8D28\u91CF\u3002";
+      get("#datasets-retention").hidden = item.builtin;
     }
   }
-  function render() {
-    get("#datasets-retention").hidden = !items.some((item) => !item.builtin);
+  function render(id) {
+    const chosen = items.find((item) => item.id === id) ?? items[0];
+    get("[data-total]").textContent = `\u5171 ${items.length} \u4EFD`;
+    const template2 = get("template").content.firstElementChild;
     list.replaceChildren(...items.map((item) => {
-      const row = get("template").content.firstElementChild.cloneNode(true);
+      const row = template2.cloneNode(true);
       row.dataset.id = item.id;
       row.toggleAttribute("data-builtin", item.builtin);
-      const title = row.querySelector("h3");
+      const title = row.querySelector("strong");
       title.id = `dataset-${item.id}`;
       title.textContent = item.name;
       row.setAttribute("aria-labelledby", title.id);
-      row.querySelector("[data-origin]").textContent = item.builtin ? "\u5185\u7F6E \xB7 OpenAI GSM8K \xB7 MIT \u8BB8\u53EF \xB7 \u79BB\u7EBF\u53EF\u7528 \xB7 L1 / L2 / L3" : "\u7528\u6237\u4E0A\u4F20 \xB7 \u4EC5 L1 / L2";
       row.querySelector("[data-size]").textContent = `${item.count} \u6761 \xB7 ${size(item.bytes)}`;
-      row.querySelector("code").textContent = `SHA-256 \xB7 ${item.id}`;
-      const deploy = row.querySelector("[data-deploy]");
-      deploy.setAttribute("aria-describedby", title.id);
-      deploy.onclick = () => effect("deploy", item);
-      if (!item.builtin) {
-        const remove = row.querySelector("[data-remove]");
-        remove.hidden = false;
-        remove.setAttribute("aria-describedby", `${title.id} datasets-retention`);
-        remove.onclick = () => effect("remove", item);
-      }
+      const pick = row.querySelector("[data-pick]");
+      pick.setAttribute("aria-pressed", String(item === chosen));
+      pick.onclick = () => {
+        if (selected === item) return;
+        list.querySelector("[aria-pressed=true]").setAttribute("aria-pressed", "false");
+        pick.setAttribute("aria-pressed", "true");
+        notice(message);
+        select(item);
+        showCopy();
+      };
       return row;
     }));
+    select(chosen);
     controls();
+    list.scrollTop = chosen === items[0] ? 0 : list.querySelector("[aria-pressed=true]").offsetTop;
   }
   async function show() {
     const token = ++epoch;
+    const previous = selected?.id;
     items = void 0;
-    busy = checked = false;
+    pending2 = "";
     loading = true;
-    deployed.clear();
+    copies.clear();
     list.replaceChildren();
-    get("#datasets-retention").hidden = true;
+    get("[data-total]").textContent = "";
+    select();
     controls();
     notice(message);
     notice(status, "\u6B63\u5728\u8BFB\u53D6\u672C\u5730\u6570\u636E\u96C6\u2026");
@@ -9968,13 +10311,13 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
       const data = await request("/datasets");
       if (!current(token)) return;
       items = data.items;
-      render();
+      render(previous);
       notice(status);
       if (managed) {
         const { ids } = await request("/datasets/status");
         if (!current(token)) return;
-        for (const id of ids) deployed.add(id);
-        checked = true;
+        for (const item of data.items) copies.set(item.id, false);
+        for (const id of ids) copies.set(id, true);
       }
     } catch (error) {
       if (current(token)) notice(status, `${items ? "\u65E0\u6CD5\u6821\u9A8C\u90E8\u7F72\u72B6\u6001" : "\u65E0\u6CD5\u8BFB\u53D6\u6570\u636E\u96C6"}\uFF1A${error.message}`, true);
@@ -9987,30 +10330,29 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
   }
   async function effect(action2, item) {
     const token = epoch;
-    busy = true;
+    pending2 = action2;
     controls();
-    if (action2 === "upload") upload.after(message);
-    else list.after(message);
-    notice(message, action2 === "upload" ? "\u6B63\u5728\u51C6\u5907\u4E0A\u4F20\u2026" : "\u6B63\u5728\u7B49\u5F85 AGH \u5BA1\u6279\u2026");
+    notice(message, action2 === "upload" ? "\u6B63\u5728\u51C6\u5907\u4E0A\u4F20\u2026" : action2 === "deploy" ? "\u6B63\u5728\u7B49\u5F85\u90E8\u7F72\u5BA1\u6279\u4E0E\u6821\u9A8C\u56DE\u6267\u2026" : "\u6B63\u5728\u7B49\u5F85 AGH \u5BA1\u6279\u2026");
     try {
       if (action2 === "upload") {
         const body = await prepareUpload(file.files[0], request, (part, total) => {
           if (!current(token)) throw new DOMException("\u5DF2\u79BB\u5F00\u8BC4\u6D4B\u6570\u636E\u9875", "AbortError");
+          if (drawer.open) closeDrawer();
           notice(message, `\u4E0A\u4F20\u7B2C ${part} / ${total} \u7247 \xB7 \u8BF7\u5728 AGH \u4E2D\u9010\u6B21\u6388\u6743\u3002`);
         });
         if (!current(token)) return;
         const result = await request("/datasets/upload", { method: "POST", body });
         if (!current(token)) return;
-        if (!items.some((row) => row.id === result.item.id)) items.push(result.item);
+        if (!items.some((row) => row.id === result.item.id)) items = [result.item, ...items];
         file.value = "";
         showFile();
-        render();
+        render(result.item.id);
         receipt(result.item.name, result.reused ? "\u5185\u5BB9\u76F8\u540C\uFF0C\u5DF2\u590D\u7528\u672C\u5730\u6570\u636E\u3002" : "\u5DF2\u4FDD\u5B58\u5230\u5F53\u524D AGH \u914D\u7F6E\u3002");
       } else {
         const result = await request(`/datasets/${action2}`, { method: "POST", body: { datasetId: item.id } });
         if (!current(token)) return;
         if (action2 === "deploy") {
-          deployed.add(result.id);
+          copies.set(result.id, true);
           receipt(item.name, result.reused ? "\u5DF2\u6821\u9A8C\u5E76\u590D\u7528\u670D\u52A1\u5668\u526F\u672C\u3002" : "\u5DF2\u90E8\u7F72\u5230\u5F53\u524D\u5DE5\u4F5C\u533A\u3002");
         } else {
           items = items.filter((row) => row.id !== item.id);
@@ -10022,15 +10364,40 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
       if (current(token)) notice(message, error.message, true);
     } finally {
       if (current(token)) {
-        busy = false;
+        pending2 = "";
         controls();
       }
     }
   }
+  function closeDrawer() {
+    drawer.close();
+    actions.after(message);
+  }
+  function cancelUpload() {
+    if (pending2) return;
+    file.value = "";
+    showFile();
+    notice(message);
+    closeDrawer();
+    upload.disabled = true;
+  }
+  openUpload.onclick = () => {
+    notice(message);
+    drawer.querySelector("footer").prepend(message);
+    drawer.showModal();
+  };
+  drawer.oncancel = (event) => {
+    event.preventDefault();
+    cancelUpload();
+  };
+  for (const close of drawer.querySelectorAll("[data-close]")) close.onclick = cancelUpload;
+  signal.addEventListener("abort", () => drawer.close(), { once: true });
+  deploy.onclick = () => effect("deploy", selected);
+  remove.onclick = () => effect("remove", selected);
   file.onchange = () => {
     showFile();
     notice(message);
-    controls();
+    upload.disabled = !file.files.length;
   };
   upload.onclick = () => effect("upload");
   refresh.onclick = show;
@@ -10096,14 +10463,13 @@ function mountWorkbench(root, services, signal) {
     let previous;
     while (true) {
       if (!job || runtime?.job !== job) throw invalidRuntime();
-      const installing = runtime.phase === "install";
-      const percent2 = installing ? null : Math.floor(100 * runtime.received / runtime.bytes);
-      const label2 = installing ? `\u6B63\u5728\u4E3A AGH \u4E3B\u673A\u5B89\u88C5 Python \u8FD0\u884C\u65F6 \xB7 ${runtime.platform}` : `\u6B63\u5728\u4E3A AGH \u4E3B\u673A\u4E0B\u8F7D Python \u8FD0\u884C\u65F6 \xB7 ${runtime.platform} \xB7 ${percent2}%`;
+      const percent = runtime.phase === "download" ? Math.floor(100 * runtime.received / runtime.bytes) : null;
+      const label2 = runtime.phase === "check" ? "\u6B63\u5728\u68C0\u6D4B\u672C\u5730 Python \u8FD0\u884C\u65F6\u2026" : percent === null ? `\u6B63\u5728\u4E3A AGH \u4E3B\u673A\u5B89\u88C5 Python \u8FD0\u884C\u65F6 \xB7 ${runtime.platform}` : `\u6B63\u5728\u4E3A AGH \u4E3B\u673A\u4E0B\u8F7D Python \u8FD0\u884C\u65F6 \xB7 ${runtime.platform} \xB7 ${percent}%`;
       if (label2 !== previous) {
         previous = label2;
         phase.textContent = label2;
-        if (installing) meter.removeAttribute("value");
-        else meter.value = percent2;
+        if (percent === null) meter.removeAttribute("value");
+        else meter.value = percent;
         progress.hidden = false;
       }
       await new Promise((resolve) => setTimeout(resolve, 1e3));
@@ -10118,6 +10484,7 @@ function mountWorkbench(root, services, signal) {
     signal.throwIfAborted();
     const previous = config?.revision;
     const previousScope = scope;
+    const ticket = navigation;
     const revision = path === "/settings" ? void 0 : previous;
     let result, runtimeFailure = false;
     if (options) {
@@ -10151,29 +10518,28 @@ function mountWorkbench(root, services, signal) {
         if (syncPending) void syncSettings();
       }
     } else {
-      const ticket = navigation;
       result = await query(services, path, revision);
-      if (result.status === 202 && result.data?.runtime) {
-        const checkCurrent = () => {
-          signal.throwIfAborted();
-          if (ticket !== navigation || scope !== previousScope) throw Error("\u914D\u7F6E\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u3002");
-        };
-        checkCurrent();
-        const { runtime } = result.data;
-        if (!runtimeJob || runtimeJob.job !== runtime.job) {
-          const done = pollRuntime(runtime, checkCurrent).finally(() => {
-            if (runtimeJob?.done === done) clearRuntime();
-          });
-          runtimeJob = { job: runtime.job, done };
-        }
-        result = await runtimeJob.done;
-        checkCurrent();
-        if (result.status >= 400) runtimeFailure = true;
-        else {
-          if (result.status !== 200 || result.data?.ready !== true) throw invalidRuntime();
-          result = await query(services, path, revision);
-          if (result.status === 202 && result.data?.runtime) throw invalidRuntime();
-        }
+    }
+    if ((!options || path === "/runtime/install") && result.status === 202 && result.data?.runtime) {
+      const checkCurrent = () => {
+        signal.throwIfAborted();
+        if (ticket !== navigation || previous !== config?.revision || scope !== previousScope) throw Error("\u914D\u7F6E\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u3002");
+      };
+      checkCurrent();
+      const { runtime } = result.data;
+      if (!runtimeJob || runtimeJob.job !== runtime.job) {
+        const done = pollRuntime(runtime, checkCurrent).finally(() => {
+          if (runtimeJob?.done === done) clearRuntime();
+        });
+        runtimeJob = { job: runtime.job, done };
+      }
+      result = await runtimeJob.done;
+      checkCurrent();
+      if (result.status >= 400) runtimeFailure = true;
+      else {
+        if (result.status !== 200 || result.data?.ready !== true) throw invalidRuntime();
+        result = await query(services, options ? "/runtime/info" : path, revision);
+        if (result.status === 202 && result.data?.runtime) throw invalidRuntime();
       }
     }
     signal.throwIfAborted();
@@ -10225,7 +10591,6 @@ function mountWorkbench(root, services, signal) {
     }
     if (blocked(page)) page = "setup";
     active2 = page;
-    root.classList.toggle("canvas-active", page === "tune" || page === "experiments");
     notice();
     for (const tab of tabs2) {
       const selected = tab.dataset.page === page;
@@ -10268,7 +10633,7 @@ function mountWorkbench(root, services, signal) {
     openAgent: () => show("setup", "agent"),
     openServer: () => show("server"),
     openResources: () => show("resources"),
-    openSetup: () => show("setup"),
+    openSetup: () => show("setup", "login"),
     openKB: () => show("knowledge"),
     openTune: () => show("tune"),
     openDatasets: () => show("datasets"),
@@ -10282,7 +10647,7 @@ function mountWorkbench(root, services, signal) {
     }
   };
   pages.server = mountServer(find("server"), common);
-  pages.setup = mountSetup(find("setup"), { ...common, isVisible: () => active2 === "setup" });
+  pages.setup = mountSetup(find("setup"), { ...common, connectionLabels, isVisible: () => active2 === "setup" });
   pages.knowledge = mountKnowledge(find("knowledge"), { ...common, isVisible: () => active2 === "knowledge" });
   function bind(value, resetConnection = false) {
     const reset = resetConnection || Boolean(config?.paused) !== Boolean(value.paused) || value.mode === "none" && config?.mode !== "none";
@@ -10352,13 +10717,15 @@ function mountWorkbench(root, services, signal) {
 // src/client.js
 var styles = [
   console_default2,
+  canvas_default,
+  studio_default,
   server_view_default,
   resources_default,
   task_view_default,
   setup_view_default,
+  setup_rack_default,
   knowledge_view_default,
   datasets_view_default,
-  canvas_default,
   tune_view_default,
   experiment_canvas_default
 ].join("\n");

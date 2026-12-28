@@ -1,0 +1,16 @@
+export default {
+  'AGH 本地': 'Local AGH',
+  'SSH 工作区': 'SSH workspace',
+  '离线': 'Offline',
+  '等待回执': 'Awaiting receipt',
+  '副本已校验': 'Copy verified',
+  '共 {0} 份': 'Total: {0}',
+  '部署到工作区': 'Deploy to workspace',
+  '内容相同的副本可复用，不会覆盖其他版本。': 'Identical copies can be reused. Other versions are never overwritten.',
+  '经 AGH 审批后，通过 SSH 同步到指定工作区。': 'After approval in AGH, the dataset syncs over SSH to the specified workspace.',
+  '可离线管理本地数据集。': 'You can manage local datasets offline.',
+  'L3 始终使用标准 GSM8K。': 'L3 always uses standard GSM8K.',
+  '业务请求仅用于吞吐测量，不评估答案质量。': 'Production requests measure throughput only, not answer quality.',
+  '正在等待部署审批与校验回执…': 'Waiting for deployment approval and verification…',
+  '关闭上传面板': 'Close upload panel',
+}

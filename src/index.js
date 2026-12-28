@@ -14,7 +14,7 @@ const english = messages(bridge)
 const runs = '/v1/paa/runs'
 const tasks = '/v1/tasks'
 const reads = new Set(['/settings', '/agent/models', '/ai/key', '/datasets', '/datasets/key', '/datasets/status', '/l3/resources', '/l3/status',
-  '/v1/health', '/v1/gpus', '/v1/models', tasks, runs])
+  '/runtime/info', '/v1/health', '/v1/gpus', '/v1/models', tasks, runs])
 const settingsActions = {
   ...connectionActions,
   '/settings/connect': '测试 SSH 连接',
@@ -92,6 +92,7 @@ function route({ path, method = 'GET', key, body }) {
     if (run && !run[2]) return '从控制台删除任务（保留实验文件）'
     if (task && !task[1]) return '取消任务'
   } else if (method === 'POST') {
+    if (path === '/runtime/install' && key === undefined && body === undefined) return '准备 AGH 本地 Python 运行时'
     if (!key && Object.hasOwn(actions, path)) {
       if (path.startsWith('/agent/')) validateAgent(path, body)
       else validateAction(path, body)
@@ -238,6 +239,7 @@ function presentation(title, input, config, dataset) {
   const localData = input.path.startsWith('/ai/') || ['/agent/test', '/agent/save', '/datasets/upload', '/datasets/remove'].includes(input.path)
   const reviewFields = [
     { label: '内置 PAA 请求', value: `${input.method} ${input.path}` },
+    input.path === '/runtime/install' ? { label: '保存位置', value: 'AGH 主机 · 插件运行时缓存' } :
     localData ? { label: '保存位置', value: 'AGH 本机 · 当前用户' } :
     // AGH re-prepares pending approvals. A competing save must reach the revision
     // check, not change the approved presentation and trigger an operation ID conflict.
@@ -245,6 +247,9 @@ function presentation(title, input, config, dataset) {
       ? { label: '原配置版本', value: input.revision.slice(0, 12) }
       : { label: '当前服务器', value: targetName(config) },
   ]
+  if (input.path === '/runtime/install') {
+    reviewFields.push({ label: '授权范围', value: '优先使用内置包，否则从 GitHub Releases 下载当前平台的 Python 运行时，校验后安装。不修改系统 Python 或远程服务器。' })
+  }
   if (Object.hasOwn(connectionActions, input.path)) {
     const remove = input.path === '/settings/delete'
     reviewFields.push(

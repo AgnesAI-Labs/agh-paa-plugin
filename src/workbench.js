@@ -72,14 +72,14 @@ export function mountWorkbench(root, services, signal) {
     let previous
     while (true) {
       if (!job || runtime?.job !== job) throw invalidRuntime()
-      const installing = runtime.phase === 'install'
-      const percent = installing ? null : Math.floor(100 * runtime.received / runtime.bytes)
-      const label = installing ? `正在为 AGH 主机安装 Python 运行时 · ${runtime.platform}`
-        : `正在为 AGH 主机下载 Python 运行时 · ${runtime.platform} · ${percent}%`
+      const percent = runtime.phase === 'download' ? Math.floor(100 * runtime.received / runtime.bytes) : null
+      const label = runtime.phase === 'check' ? '正在检测本地 Python 运行时…'
+        : percent === null ? `正在为 AGH 主机安装 Python 运行时 · ${runtime.platform}`
+          : `正在为 AGH 主机下载 Python 运行时 · ${runtime.platform} · ${percent}%`
       if (label !== previous) {
         previous = label
         phase.textContent = label
-        if (installing) meter.removeAttribute('value')
+        if (percent === null) meter.removeAttribute('value')
         else meter.value = percent
         progress.hidden = false
       }
@@ -96,6 +96,7 @@ export function mountWorkbench(root, services, signal) {
     signal.throwIfAborted()
     const previous = config?.revision
     const previousScope = scope
+    const ticket = navigation
     const revision = path === '/settings' ? undefined : previous
     let result, runtimeFailure = false
     if (options) {
@@ -130,29 +131,29 @@ export function mountWorkbench(root, services, signal) {
         if (syncPending) void syncSettings()
       }
     } else {
-      const ticket = navigation
       result = await query(services, path, revision)
-      if (result.status === 202 && result.data?.runtime) {
-        const checkCurrent = () => {
-          signal.throwIfAborted()
-          if (ticket !== navigation || scope !== previousScope) throw Error('配置已切换，请重新读取。')
-        }
-        checkCurrent()
-        const { runtime } = result.data
-        if (!runtimeJob || runtimeJob.job !== runtime.job) {
-          const done = pollRuntime(runtime, checkCurrent).finally(() => {
-            if (runtimeJob?.done === done) clearRuntime()
-          })
-          runtimeJob = { job: runtime.job, done }
-        }
-        result = await runtimeJob.done
-        checkCurrent()
-        if (result.status >= 400) runtimeFailure = true
-        else {
-          if (result.status !== 200 || result.data?.ready !== true) throw invalidRuntime()
-          result = await query(services, path, revision)
-          if (result.status === 202 && result.data?.runtime) throw invalidRuntime()
-        }
+    }
+    if ((!options || path === '/runtime/install') && result.status === 202 && result.data?.runtime) {
+      const checkCurrent = () => {
+        signal.throwIfAborted()
+        if (ticket !== navigation || previous !== config?.revision || scope !== previousScope) throw Error('配置已切换，请重新读取。')
+      }
+      checkCurrent()
+      const { runtime } = result.data
+      if (!runtimeJob || runtimeJob.job !== runtime.job) {
+        const done = pollRuntime(runtime, checkCurrent).finally(() => {
+          if (runtimeJob?.done === done) clearRuntime()
+        })
+        runtimeJob = { job: runtime.job, done }
+      }
+      result = await runtimeJob.done
+      checkCurrent()
+      if (result.status >= 400) runtimeFailure = true
+      else {
+        if (result.status !== 200 || result.data?.ready !== true) throw invalidRuntime()
+        // Re-read the installed state after a manual install; never replay the POST.
+        result = await query(services, options ? '/runtime/info' : path, revision)
+        if (result.status === 202 && result.data?.runtime) throw invalidRuntime()
       }
     }
     signal.throwIfAborted()
@@ -208,7 +209,6 @@ export function mountWorkbench(root, services, signal) {
     }
     if (blocked(page)) page = 'setup'
     active = page
-    root.classList.toggle('canvas-active', page === 'tune' || page === 'experiments')
     notice()
     for (const tab of tabs) {
       const selected = tab.dataset.page === page
@@ -251,7 +251,7 @@ export function mountWorkbench(root, services, signal) {
     },
     openAgent: () => show('setup', 'agent'),
     openServer: () => show('server'), openResources: () => show('resources'),
-    openSetup: () => show('setup'), openKB: () => show('knowledge'), openTune: () => show('tune'),
+    openSetup: () => show('setup', 'login'), openKB: () => show('knowledge'), openTune: () => show('tune'),
     openDatasets: () => show('datasets'),
     openWorkspace: () => show('setup', 'workspace'), openL3: () => show('setup', 'l3'),
     reloadExperiments: () => show('experiments', undefined, true),
@@ -259,7 +259,7 @@ export function mountWorkbench(root, services, signal) {
     newRun: id => { show('experiments'); if (active === 'experiments') void pages.experiments.create(id) },
   }
   pages.server = mountServer(find('server'), common)
-  pages.setup = mountSetup(find('setup'), { ...common, isVisible: () => active === 'setup' })
+  pages.setup = mountSetup(find('setup'), { ...common, connectionLabels, isVisible: () => active === 'setup' })
   pages.knowledge = mountKnowledge(find('knowledge'), { ...common, isVisible: () => active === 'knowledge' })
 
   function bind(value, resetConnection = false) {

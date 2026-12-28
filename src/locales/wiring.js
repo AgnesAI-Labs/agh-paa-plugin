@@ -1,0 +1,17 @@
+export default {
+  '仅用于已有实验环境。助手账户在「服务器环境」中单独管理。': 'For existing experiment environments only. Manage assistant accounts separately in Server setup.',
+  '启动环境': 'Startup environment',
+  '继承': 'Inherited',
+  '实验环境': 'Environment',
+  '待测试': 'Not tested',
+  '检查中': 'Checking',
+  '可选项未通过': 'Optional check failed',
+  '测试和检查只针对草稿，保存后才切换环境。': 'Tests and checks use your draft. The environment switches only when you save.',
+  '返回连接方式': 'Back to connection method',
+  '远程实验环境': 'Remote environment',
+  '私钥只填写 AGH 主机上的路径。实验驱动、站点配置、S0 和任务根目录使用服务器绝对路径。': 'Enter only the private key path on the AGH host. Use absolute server paths for the driver, site configuration, S0 and task root.',
+  '检查未通过。保存配置不会解决检查中发现的问题。': 'A check failed. Saving settings will not resolve the reported issues.',
+  '使用远程 Linux 服务器上以 / 开头的绝对路径，不支持 ~ 或环境变量。': 'Use absolute paths starting with / on the remote Linux server. Do not use ~ or environment variables.',
+  '远程环境要求': 'Remote environment requirements',
+  '保留草稿': 'Keep draft',
+}

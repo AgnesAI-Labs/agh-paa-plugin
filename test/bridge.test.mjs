@@ -36,6 +36,17 @@ test('rejects off-service, traversal and unapproved calls before accessing PAA',
   await assert.rejects(effect.prepare({ method: 'POST', path, body: { model: 'Qwen', gpu_num: 1, objective: 'tpot' } }, operator), /ROUTE/)
 })
 
+test('the local runtime installer requires approval and cannot accept a source or path override', async () => {
+  const input = { method: 'POST', path: '/runtime/install' }
+  await assert.rejects(read.handler({ path: input.path }, operator), /ROUTE/)
+  for (const body of [{ url: 'https://example.org/archive' }, { path: '/tmp/python' }, { platform: 'linux-x64' }]) {
+    await assert.rejects(effect.prepare({ ...input, body }, operator), /ROUTE/)
+  }
+  const prepared = await effect.prepare(input, operator)
+  assert.match(prepared.presentation.title.en, /local Python runtime/)
+  await assert.rejects(effect.handler(input, { ...operator, admission: { prepared } }), /ADMISSION/)
+})
+
 test('server settings only accept typed SSH fields, never shell input, credentials or local programs', async () => {
   const body = { host: 'gpu-1', user: 'worker', port: 22, key: '' }
   const prepare = draft => effect.prepare({ path: '/settings/connect', method: 'POST', body: draft }, operator)
