@@ -121,6 +121,7 @@ export default {
   '只加载本地 safetensors，不执行模型自定义代码，不更改在线服务。仅比较吞吐量，上线前请另行验证输出质量。': 'Only local safetensors are loaded. Custom model code is not run, and live services stay unchanged. This compares throughput only. Verify output quality separately before deployment.',
 
   '调优详情': 'Tuning details',
+  '查看脱敏诊断': 'View redacted diagnostics',
   '最近调优任务': 'Recent tuning tasks',
   '单卡离线基准': 'Single-GPU offline benchmark',
   '仅测吞吐': 'Throughput only',

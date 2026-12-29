@@ -30,7 +30,7 @@ The **AGH host** runs the AGH daemon. It may be a different machine from the one
 **Git installation** (requires Git). Run on the AGH host:
 
 ```sh
-agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.27.0'
+agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.27.1'
 ```
 
 The first request that needs the local engine downloads only the host's [Python 3.12 runtime](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/tag/runtime-v1). The workbench shows progress. The plugin checks the size and SHA-256 against [pinned values](./runtime-lock.json) before extraction and checks the interpreter before use. The cache under `AGH_HOME/data/paa/python/` (`py/` on Windows) survives plugin upgrades with the same runtime digest. This does not install Python on your GPU server.
@@ -39,10 +39,10 @@ To prepare Python before connecting to a GPU server, open **Server setup → Loc
 
 If the download fails, check HTTPS access to `github.com`, `release-assets.githubusercontent.com` and `objects.githubusercontent.com`, then refresh the affected view. Only reads resume automatically. If a submission was blocked during setup, submit it again after setup completes.
 
-**Offline installation**. Download [the full plugin package](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.27.0/agh-paa-plugin-0.27.0.tgz) and compare its SHA-256 with `SHA256SUMS` on the same release. Transfer it to the AGH host. In **Plugins**, choose **Local file** (not **Folder or archive path**) or run:
+**Offline installation**. Download [the full plugin package](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.27.1/agh-paa-plugin-0.27.1.tgz) and compare its SHA-256 with `SHA256SUMS` on the same release. Transfer it to the AGH host. In **Plugins**, choose **Local file** (not **Folder or archive path**) or run:
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.27.0.tgz
+agh plugins add ./agh-paa-plugin-0.27.1.tgz
 ```
 
 The full package includes all three host runtimes. GitHub's automatic source archives and the individual runtime archives are not offline plugin packages. SSH, model calls and optional OpenCode installation still require access to their respective endpoints.
@@ -89,6 +89,8 @@ After preparation, verify the paths, model and GPU, then select **Initialize wor
 Open **Auto tuning**, select your model, one idle GPU, **L1** and **Synthetic requests (default)**, then start the run. The workbench compares the median total throughput of three measurements per configuration. Keep the default if none of the alternatives beats it.
 
 L1 and L2 measure **throughput, not answer quality**. Validate the recommended flags on your own workload before deployment.
+
+Dataset replay uses a private, short-lived directory under `/tmp` on the GPU server for SGLang communication. If a benchmark fails, open the failed configuration and select **View redacted diagnostics**. When available, the record contains the process exit code or signal, recognized error types and selected stack locations, not raw logs or prompts.
 
 In **GPUs & models**, select a board to inspect the last reported memory use, utilization and allocation state. Refresh the inventory for new readings. Selecting a board only inspects it; it does not reserve hardware. Open a model’s details to start preflight for a supported preset.
 

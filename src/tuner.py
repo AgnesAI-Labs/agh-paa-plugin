@@ -1,5 +1,5 @@
 """AGH single-GPU tuning. SSH calls handle(); the installed runner owns the worker."""
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import hashlib
 import heapq
 import json
@@ -38,6 +38,12 @@ _CANDIDATES = {
 
 class _Problem(ValueError):
     """Only these messages may be returned to the client."""
+
+
+class _BenchmarkFailure(_Problem):
+    def __init__(self, output, returncode):
+        super().__init__(_failure(output))
+        self.diagnostic = _diagnostic(output, returncode)
 
 
 def _absolute(value):
@@ -258,14 +264,73 @@ def _replay_score(data, replay):
     return rate
 
 
+_IPC_LIMIT = 107  # Linux sockaddr_un.sun_path, excluding the terminating NUL.
+_IPC_ERROR = 'SGLang 进程间通信路径过长（Linux 最多 107 字节）。请检查远端 /tmp 是否可用。'
+
+
+@contextmanager
+def _ipc_directory():
+    # SGLang creates filesystem-backed ZeroMQ endpoints via NamedTemporaryFile.
+    # Never fall back to a long job path or a shared, user-controlled TMPDIR.
+    try:
+        directory = tempfile.TemporaryDirectory(dir='/tmp', prefix='paa-')
+    except OSError:
+        raise _Problem('无法在远端 /tmp 创建私有通信目录，请检查权限和剩余空间。') from None
+    with directory as path:
+        try:
+            with tempfile.NamedTemporaryFile(dir=path) as probe:
+                if len(os.fsencode(probe.name)) > _IPC_LIMIT:
+                    raise _Problem(_IPC_ERROR)
+        except OSError:
+            raise _Problem('无法在远端 /tmp 创建私有通信目录，请检查权限和剩余空间。') from None
+        yield path
+
+
+# Log messages, paths, and even source lines may contain prompts or credentials.
+# Retain only recognized exception types, fixed fragments and known frame locations.
+_EXCEPTION = re.compile(rb'\b(ZMQError|RuntimeError|ValueError|TypeError|AssertionError|KeyError|'
+                        rb'AttributeError|ImportError|ModuleNotFoundError|OSError|FileNotFoundError|'
+                        rb'PermissionError|OutOfMemoryError|NotImplementedError|CalledProcessError|'
+                        rb'TimeoutError|ChildProcessError|MemoryError|ConnectionError)(?=:|$)', re.M)
+_FRAME = re.compile(rb'File "[^"\r\n]*/(engine|server_args|network|tokenizer_manager|scheduler|'
+                    rb'model_runner|model_config|detokenizer_manager|socket|one_batch|bench_one_batch)'
+                    rb'\.py", line ([1-9]\d{0,5})\b')
+
+
+def _diagnostic(output, returncode):
+    summary = [f'exit {returncode}' if returncode > 0 else f'signal {-returncode}']
+    types = list(dict.fromkeys(_EXCEPTION.findall(output)))
+    summary.extend(item.decode('ascii') for item in types[-3:])
+    for fragment in (b'sockaddr_un.sun_path', b'IPC_PATH_MAX_LEN', b'CUDA out of memory',
+                     b'CUDA error: invalid device ordinal', b'no kernel image is available',
+                     b'No space left on device', b'Permission denied', b'undefined symbol',
+                     b'No module named', b'unrecognized arguments', b'AGH_REPLAY_CONTEXT',
+                     b'AGH_REPLAY_TOKENS', b'AGH_REPLAY_RESULT'):
+        if fragment in output:
+            summary.append(fragment.decode('ascii'))
+            break
+    frames = _FRAME.findall(output)[-3:]
+    summary.extend(f'{file.decode("ascii")}.py:{line.decode("ascii")}' for file, line in frames)
+    return ' · '.join(summary)
+
+
 def _failure(output):
     text = output.lower()
+    if b'sockaddr_un.sun_path' in text or b'ipc_path_max_len' in text or (
+            b'ipc path' in text and b'is longer than' in text):
+        return _IPC_ERROR
     if b'agh_replay_context' in text:
         return '无法确认模型上下文长度，或样本加输出超过上下文限制。未截断输入。'
     if b'agh_replay_tokens' in text:
         return '本地分词器或对话模板无法处理所选样本。'
     if b'agh_replay_result' in text:
         return '回放请求未完整执行、命中前缀缓存或返回的令牌数不符。'
+    if b'no space left on device' in text:
+        return '服务器空间不足，请检查工作区、/tmp 和共享内存的剩余空间。'
+    if b'no kernel image is available' in text:
+        return 'CUDA 内核不支持当前显卡架构，请检查 PyTorch 和 SGLang 内核版本。'
+    if b'undefined symbol' in text:
+        return '无法加载原生扩展，请检查推理环境中 PyTorch、CUDA 和扩展包的版本是否匹配。'
     if b'out of memory' in text or b'not enough memory' in text:
         return '显存不足，请选择较小模型或更大显存的空闲 GPU。'
     if b'no module named' in text or b'importerror' in text:
@@ -415,10 +480,14 @@ def _engine_options(flags):
 
 def _benchmark(job, scratch, python, uuid, model, flags, source=None, replay=None):
     env = {'PATH': _inference_path(python), 'HOME': scratch,
-           'TMPDIR': scratch, 'CUDA_VISIBLE_DEVICES': uuid, 'HF_HUB_OFFLINE': '1',
+           'CUDA_VISIBLE_DEVICES': uuid, 'HF_HUB_OFFLINE': '1',
            'TRANSFORMERS_OFFLINE': '1', 'HF_HUB_DISABLE_TELEMETRY': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
-    with tempfile.TemporaryDirectory(dir=scratch) as cwd, (
-            tempfile.TemporaryFile(dir=cwd) if replay else nullcontext(subprocess.DEVNULL)) as stdin:
+    with (
+        (_ipc_directory() if replay else nullcontext(scratch)) as tmpdir,
+        tempfile.TemporaryDirectory(dir=scratch) as cwd,
+        (tempfile.TemporaryFile(dir=cwd) if replay else nullcontext(subprocess.DEVNULL)) as stdin,
+    ):
+        env['TMPDIR'] = tmpdir
         result = Path(cwd) / 'result.jsonl'
         command = [python, '-I', '-B']
         program = _REPLAY if replay else _BENCH
@@ -468,7 +537,7 @@ def _benchmark(job, scratch, python, uuid, model, flags, source=None, replay=Non
                     except ProcessLookupError:
                         pass
             if proc.returncode:
-                raise _Problem(_failure(tail))
+                raise _BenchmarkFailure(tail, proc.returncode)
         if not result.is_file():
             raise _Problem('SGLang 未生成基准结果，请检查版本。')
         with _regular(result) as f:
@@ -519,6 +588,8 @@ def _worker(directory, python, uuid):
                 except _Problem as error:
                     rate = None
                     trial['error'] = str(error)
+                    if isinstance(error, _BenchmarkFailure):
+                        trial['diagnostic'] = error.diagnostic
                 if source:
                     _source(state, job.parent.parent, Path(state['model']))
                 trial['throughput'] = rate

@@ -87,6 +87,33 @@ class BenchmarkTest(unittest.TestCase):
         for output in [b'ImportError', b'CUDA out of memory', b'unrecognized arguments', b'unknown failure']:
             self.assertNotIn('PRIVATE', tuner._failure(output + b' token=PRIVATE'))
 
+    def test_ipc_trace_keeps_only_recognized_failure_and_location(self):
+        output = (b'  File "/PRIVATE/network.py", line 134, in get_zmq_socket\n'
+                  b'zmq.error.ZMQError: ipc path "PRIVATE" is longer than 107 characters '
+                  b'(sizeof(sockaddr_un.sun_path))\ntoken=PRIVATE\n')
+        failure = tuner._BenchmarkFailure(output, 1)
+        self.assertIn('107', str(failure))
+        self.assertIn('ZMQError', failure.diagnostic)
+        self.assertIn('network.py:134', failure.diagnostic)
+        self.assertNotIn('PRIVATE', str(failure) + failure.diagnostic)
+        self.assertEqual(tuner._diagnostic(b'PRIVATE', -9), 'signal 9')
+
+    def test_ipc_preflight_counts_bytes_and_fails_before_launch(self):
+        with patch.object(tuner.tempfile, 'NamedTemporaryFile') as probe, patch.object(tuner.subprocess, 'Popen') as launch:
+            probe.return_value.__enter__.return_value.name = '/' + '界' * 35 + 'x'
+            with tuner._ipc_directory() as directory:
+                self.assertEqual(os.stat(directory).st_mode & 0o777, 0o700)
+            self.assertFalse(os.path.exists(directory))
+            probe.return_value.__enter__.return_value.name += 'x'
+            with self.assertRaisesRegex(tuner._Problem, '107'):
+                tuner._benchmark(None, None, '/python', 'gpu', '/model', [], replay={'samples': 1})
+            launch.assert_not_called()
+            self.assertFalse(os.path.exists(probe.call_args.kwargs['dir']))
+        with patch.object(tuner.tempfile, 'TemporaryDirectory', side_effect=PermissionError):
+            with self.assertRaisesRegex(tuner._Problem, '/tmp'):
+                with tuner._ipc_directory():
+                    self.fail('must not fall back to a shared directory')
+
 
 class SourceBenchmarkTest(unittest.TestCase):
     def setUp(self):
@@ -95,7 +122,8 @@ class SourceBenchmarkTest(unittest.TestCase):
         self.root = Path(temp.name).resolve()
         self.workspace = self.root / 'workspace'
         self.job = self.workspace / 'tuning' / ('a' * 32)
-        self.job.mkdir(mode=0o700, parents=True)
+        self.job.parent.mkdir(mode=0o700, parents=True)
+        self.job.mkdir(mode=0o700)
         self.model = self.root / 'model files'
         self.model.mkdir()
         self.repo = self.root / "SGLang user's checkout"
@@ -198,6 +226,16 @@ class Engine:
                            {"max_running_requests": 8}, {"disable_cuda_graph": True},
                            {"attention_backend": "triton"}, {"attention_backend": "flashinfer"})
         self.model = Path(model_path)
+        import os, socket, tempfile
+        tmp = Path(os.environ["TMPDIR"])
+        assert tmp.stat().st_mode & 0o777 == 0o700
+        assert tmp != Path.home()
+        with tempfile.NamedTemporaryFile(delete=False) as endpoint:
+            name = endpoint.name
+        assert Path(name).parent.resolve() == tmp.resolve()
+        with socket.socket(socket.AF_UNIX) as channel:
+            channel.bind(name + ".s")
+        (self.model / "ipc").write_text(str(tmp))
         self.mode = (self.model / "mode").read_text()
         context = {"overflow": 66, "unknown": None}.get(self.mode, 67)
         self.tokenizer_manager = SimpleNamespace(model_config=SimpleNamespace(context_len=context))
@@ -257,9 +295,24 @@ class Engine:
         self.assertEqual(result['samples'], 5)
         self.assertGreater(result['best']['throughput'], 0)
         self.assertNotIn('PRIVATE', json.dumps(result))
+        self.assertFalse(Path((self.model / 'ipc').read_text()).exists())
         self.assertEqual((self.model / 'shutdown').read_text().splitlines(), [
             "(7, {})", "(7, {'mem_fraction_static': 0.75})", "(7, {'mem_fraction_static': 0.85})",
             "(7, {'max_running_requests': 8})"])
+
+    def test_replay_failure_persists_redacted_diagnostic_only(self):
+        python = self.replay_python(False)
+        (self.model / 'mode').write_text('exception')
+        ident = deploy(self.workspace, self.rows)
+        tuner._save(self.job, dict(id=self.job.name, status='queued', model=str(self.model),
+                                   gpu=0, level='L2', trials=[], best=None, reason='', datasetId=ident, samples=5))
+        with patch.object(tuner, '_idle_gpu', return_value='GPU-test'):
+            tuner._worker(str(self.job), python, 'GPU-test')
+        state = tuner.handle(dict(action='list', workspace=str(self.workspace)))['jobs'][0]
+        self.assertEqual(state['status'], 'failed')
+        self.assertIn('ValueError', state['trials'][0]['diagnostic'])
+        self.assertNotIn('PRIVATE', json.dumps(state))
+        self.assertFalse(Path((self.model / 'ipc').read_text()).exists())
 
     def test_installed_engine_fails_closed_and_releases_gpu_on_replay_errors(self):
         python = self.replay_python(False)

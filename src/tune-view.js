@@ -11,6 +11,14 @@ function showFlags(parent, trial) {
   el(parent, 'code', flags(trial)).translate = !trial.flags.length
 }
 
+function showFailure(parent, trial) {
+  el(parent, 'span', trial.error, 'tune-error')
+  if (!trial.diagnostic) return
+  const details = el(parent, 'details', null, 'tune-diagnostic')
+  el(details, 'summary', '查看脱敏诊断')
+  el(details, 'code', trial.diagnostic).translate = false
+}
+
 function report(job, cancel, compare) {
   const card = document.createElement('article')
   card.className = 'tune-box tune-job'
@@ -46,8 +54,10 @@ function report(job, cancel, compare) {
       meter.value = trial.throughput
       meter.setAttribute('aria-valuetext', rate(trial))
       el(row, 'span', rate(trial), 'tune-rate')
+    } else if (trial.error) {
+      showFailure(row, trial)
     } else {
-      el(row, 'span', trial.error || (measuring(job, trial) ? '测量中' : '无结果'), trial.error ? 'tune-error' : 'muted')
+      el(row, 'span', measuring(job, trial) ? '测量中' : '无结果', 'muted')
     }
   }
   if (job.reason) el(card, 'p', job.reason, job.status === 'failed' ? 'tune-error' : 'muted')
@@ -60,7 +70,7 @@ function unchanged(job, previous) {
   if (job.id !== previous.id || job.status !== previous.status || job.reason !== previous.reason ||
       job.trials.length !== previous.trials.length) return false
   const last = job.trials.at(-1), before = previous.trials.at(-1)
-  return last?.throughput === before?.throughput && last?.error === before?.error
+  return last?.throughput === before?.throughput && last?.error === before?.error && last?.diagnostic === before?.diagnostic
 }
 
 function fill(select, options) {
@@ -257,7 +267,7 @@ export function mountTune(panel, { signal, request, settings, openSetup, openDat
         el(box, 'p', `相对默认基准 ${rate(plan[0])}：${gain}`, trial.throughput < plan[0].throughput ? 'tune-error' : 'tune-ok')
       }
       if (job.best?.label === trial.label) el(box, 'p', index ? '该组吞吐量最高，建议使用以上启动参数。' : '候选没有超过默认基准，建议保留默认参数。', 'tune-result')
-    } else if (trial.error) el(box, 'p', trial.error, 'tune-error')
+    } else if (trial.error) showFailure(box, trial)
     else el(box, 'p', measuring(job, trial) ? '正在测量本组吞吐量。' : job && !live(job) ? '本组没有测量结果。' : '尚未测量。', 'muted')
     const context = get('[data-context]')
     if (job) context.replaceChildren(raw(`${job.model} · GPU ${job.gpu} · ${job.level}`), ' · ', ...requestInfo(job))

@@ -168,6 +168,8 @@
 }
 .tune-trial code, .tune-trial progress, .tune-trial > span { grid-column: 1 / -1; }
 .tune-trial code { user-select: all; }
+.tune-diagnostic { grid-column: 1 / -1; min-width: 0; color: var(--soft); }
+.tune-diagnostic code { display: block; margin-top: 5px; overflow-wrap: anywhere; user-select: text; }
 .tune-trial > .tune-rate { grid-column: 2; grid-row: 1; font-weight: 600; }
 .tune-trial progress { width: 100%; height: 7px; accent-color: var(--blue); }
 .tune-best :is(strong, progress, .tune-rate) { color: var(--green); accent-color: var(--green); }

@@ -30,7 +30,7 @@ AGH PAA 是 [Agnes Harness（AGH）](https://github.com/AgnesAI-Labs/agnes-harne
 **Git 安装**（需要 Git）。在 AGH 主机上执行：
 
 ```sh
-agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.27.0'
+agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.27.1'
 ```
 
 首次调用本地引擎时，插件只下载 AGH 主机对应的 [Python 3.12 运行时](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/tag/runtime-v1)，工作台显示进度。插件按[内置清单](./runtime-lock.json)核对大小和 SHA-256 后再解压，使用前还会校验解释器。缓存位于 `AGH_HOME/data/paa/python/`（Windows 为 `py/`），升级插件时只要运行时摘要不变就可复用。这个过程不会在 GPU 服务器上安装 Python。
@@ -39,10 +39,10 @@ agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.27.0'
 
 下载失败时，请检查 AGH 主机能否通过 HTTPS 访问 `github.com`、`release-assets.githubusercontent.com` 和 `objects.githubusercontent.com`，然后刷新对应页面重试。只有查询会自动继续。如果提交操作因运行时尚未就绪而被拦截，请等待准备完成后重新提交。
 
-**离线安装**。下载[完整插件包](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.27.0/agh-paa-plugin-0.27.0.tgz)，按同一发布页的 `SHA256SUMS` 核对文件摘要，传到 AGH 主机。在 **插件 → 安装或创建 → 从本地或链接安装插件** 中选择 **本地文件**（不是“文件夹或归档路径”），或执行：
+**离线安装**。下载[完整插件包](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.27.1/agh-paa-plugin-0.27.1.tgz)，按同一发布页的 `SHA256SUMS` 核对文件摘要，传到 AGH 主机。在 **插件 → 安装或创建 → 从本地或链接安装插件** 中选择 **本地文件**（不是“文件夹或归档路径”），或执行：
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.27.0.tgz
+agh plugins add ./agh-paa-plugin-0.27.1.tgz
 ```
 
 完整包内置三个平台的运行时。GitHub 自动生成的源码压缩包和单独的运行时压缩包都不是离线插件包。SSH、模型调用以及可选的 OpenCode 安装仍需访问各自的服务。
@@ -89,6 +89,8 @@ GPU 服务器不能访问外网时，选择 **AGH 主机下载后通过 SSH 上�
 打开 **自动调优**，选择模型、一张空闲显卡、**L1** 和 **模拟请求（默认）**，然后启动任务。每组配置测量三次，取总吞吐量的中位数进行比较。若候选均未超过默认基准，建议保留默认参数。
 
 L1 和 L2 **只测吞吐量，不评判回答质量**。上线前请用实际业务负载验证推荐参数。
+
+数据集回放会在 GPU 服务器的 `/tmp` 下创建独立的短路径通信目录，用完自动清理。若基准失败，可打开失败的配置，选择 **查看脱敏诊断**。任务记录只保留可用的退出码或信号、识别出的异常类型及部分堆栈位置，不保存原始日志和请求正文。
 
 在 **GPU 与模型** 中选择板卡，可查看最近一次读取的显存、利用率和分配状态。需要最新读数时请刷新清单。选择板卡不会预留显卡。打开模型详情后，可对支持的预设发起预检。
 

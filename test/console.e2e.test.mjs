@@ -1756,7 +1756,8 @@ test('SGLang setup invalidates stale drafts, enables tuning without a reference 
       jobs.push({ ...body, id: 'a'.repeat(32), status: 'succeeded', best, trials: [
         { label: '默认基准', flags: [], throughput: 100 }, best,
         { label: 'Triton 注意力', flags: ['--attention-backend', 'triton'], throughput: 92.5 },
-        { label: 'FlashInfer 注意力', flags: ['--attention-backend', 'flashinfer'], throughput: null, error: '显存不足' },
+        { label: 'FlashInfer 注意力', flags: ['--attention-backend', 'flashinfer'], throughput: null,
+          error: '显存不足，请选择较小模型或更大显存的空闲 GPU。', diagnostic: 'exit 1 · OutOfMemoryError · CUDA out of memory · model_runner.py:512' },
       ] })
       return { status: 200, data: jobs[0] }
     },
@@ -1875,6 +1876,7 @@ test('SGLang setup invalidates stale drafts, enables tuning without a reference 
   await switchLanguage(page, 'en')
   await expect(page.locator('#tune [data-trial="3"]')).not.toHaveText(/\p{Script=Han}/u)
   await expect(page.locator('#tune article')).toContainText('+10.00%')
+  await expect(page.locator('#tune article summary')).toHaveText('View redacted diagnostics')
   if (process.env.PAA_SCREENSHOTS) await page.screenshot({ path: `${process.env.PAA_SCREENSHOTS}/tune-en.png` })
   await englishPanel(page, '#tune')
   await switchLanguage(page, 'zh-CN')
@@ -1890,6 +1892,12 @@ test('SGLang setup invalidates stale drafts, enables tuning without a reference 
   await page.locator('#tune [data-trial="3"]').click()
   await expect(score).toContainText('显存不足')
   await expect(score).not.toContainText('--disable-cuda-graph')
+  await score.locator('summary').click()
+  await expect(score.locator('details code')).toContainText('OutOfMemoryError')
+  await shot('tune-diagnostic')
+  await page.locator('#tune [data-more]').click()
+  await page.locator('#tune article summary').click()
+  await expect(page.locator('#tune article details code')).toContainText('model_runner.py:512')
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('mobile-tune')

@@ -5736,7 +5736,7 @@ def handle(req):
 
 // src/tuner.py
 var tuner_default = `"""AGH single-GPU tuning. SSH calls handle(); the installed runner owns the worker."""
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import hashlib
 import heapq
 import json
@@ -5775,6 +5775,12 @@ _CANDIDATES = {
 
 class _Problem(ValueError):
     """Only these messages may be returned to the client."""
+
+
+class _BenchmarkFailure(_Problem):
+    def __init__(self, output, returncode):
+        super().__init__(_failure(output))
+        self.diagnostic = _diagnostic(output, returncode)
 
 
 def _absolute(value):
@@ -5995,14 +6001,73 @@ def _replay_score(data, replay):
     return rate
 
 
+_IPC_LIMIT = 107  # Linux sockaddr_un.sun_path, excluding the terminating NUL.
+_IPC_ERROR = 'SGLang \u8FDB\u7A0B\u95F4\u901A\u4FE1\u8DEF\u5F84\u8FC7\u957F\uFF08Linux \u6700\u591A 107 \u5B57\u8282\uFF09\u3002\u8BF7\u68C0\u67E5\u8FDC\u7AEF /tmp \u662F\u5426\u53EF\u7528\u3002'
+
+
+@contextmanager
+def _ipc_directory():
+    # SGLang creates filesystem-backed ZeroMQ endpoints via NamedTemporaryFile.
+    # Never fall back to a long job path or a shared, user-controlled TMPDIR.
+    try:
+        directory = tempfile.TemporaryDirectory(dir='/tmp', prefix='paa-')
+    except OSError:
+        raise _Problem('\u65E0\u6CD5\u5728\u8FDC\u7AEF /tmp \u521B\u5EFA\u79C1\u6709\u901A\u4FE1\u76EE\u5F55\uFF0C\u8BF7\u68C0\u67E5\u6743\u9650\u548C\u5269\u4F59\u7A7A\u95F4\u3002') from None
+    with directory as path:
+        try:
+            with tempfile.NamedTemporaryFile(dir=path) as probe:
+                if len(os.fsencode(probe.name)) > _IPC_LIMIT:
+                    raise _Problem(_IPC_ERROR)
+        except OSError:
+            raise _Problem('\u65E0\u6CD5\u5728\u8FDC\u7AEF /tmp \u521B\u5EFA\u79C1\u6709\u901A\u4FE1\u76EE\u5F55\uFF0C\u8BF7\u68C0\u67E5\u6743\u9650\u548C\u5269\u4F59\u7A7A\u95F4\u3002') from None
+        yield path
+
+
+# Log messages, paths, and even source lines may contain prompts or credentials.
+# Retain only recognized exception types, fixed fragments and known frame locations.
+_EXCEPTION = re.compile(rb'\\b(ZMQError|RuntimeError|ValueError|TypeError|AssertionError|KeyError|'
+                        rb'AttributeError|ImportError|ModuleNotFoundError|OSError|FileNotFoundError|'
+                        rb'PermissionError|OutOfMemoryError|NotImplementedError|CalledProcessError|'
+                        rb'TimeoutError|ChildProcessError|MemoryError|ConnectionError)(?=:|$)', re.M)
+_FRAME = re.compile(rb'File "[^"\\r\\n]*/(engine|server_args|network|tokenizer_manager|scheduler|'
+                    rb'model_runner|model_config|detokenizer_manager|socket|one_batch|bench_one_batch)'
+                    rb'\\.py", line ([1-9]\\d{0,5})\\b')
+
+
+def _diagnostic(output, returncode):
+    summary = [f'exit {returncode}' if returncode > 0 else f'signal {-returncode}']
+    types = list(dict.fromkeys(_EXCEPTION.findall(output)))
+    summary.extend(item.decode('ascii') for item in types[-3:])
+    for fragment in (b'sockaddr_un.sun_path', b'IPC_PATH_MAX_LEN', b'CUDA out of memory',
+                     b'CUDA error: invalid device ordinal', b'no kernel image is available',
+                     b'No space left on device', b'Permission denied', b'undefined symbol',
+                     b'No module named', b'unrecognized arguments', b'AGH_REPLAY_CONTEXT',
+                     b'AGH_REPLAY_TOKENS', b'AGH_REPLAY_RESULT'):
+        if fragment in output:
+            summary.append(fragment.decode('ascii'))
+            break
+    frames = _FRAME.findall(output)[-3:]
+    summary.extend(f'{file.decode("ascii")}.py:{line.decode("ascii")}' for file, line in frames)
+    return ' \xB7 '.join(summary)
+
+
 def _failure(output):
     text = output.lower()
+    if b'sockaddr_un.sun_path' in text or b'ipc_path_max_len' in text or (
+            b'ipc path' in text and b'is longer than' in text):
+        return _IPC_ERROR
     if b'agh_replay_context' in text:
         return '\u65E0\u6CD5\u786E\u8BA4\u6A21\u578B\u4E0A\u4E0B\u6587\u957F\u5EA6\uFF0C\u6216\u6837\u672C\u52A0\u8F93\u51FA\u8D85\u8FC7\u4E0A\u4E0B\u6587\u9650\u5236\u3002\u672A\u622A\u65AD\u8F93\u5165\u3002'
     if b'agh_replay_tokens' in text:
         return '\u672C\u5730\u5206\u8BCD\u5668\u6216\u5BF9\u8BDD\u6A21\u677F\u65E0\u6CD5\u5904\u7406\u6240\u9009\u6837\u672C\u3002'
     if b'agh_replay_result' in text:
         return '\u56DE\u653E\u8BF7\u6C42\u672A\u5B8C\u6574\u6267\u884C\u3001\u547D\u4E2D\u524D\u7F00\u7F13\u5B58\u6216\u8FD4\u56DE\u7684\u4EE4\u724C\u6570\u4E0D\u7B26\u3002'
+    if b'no space left on device' in text:
+        return '\u670D\u52A1\u5668\u7A7A\u95F4\u4E0D\u8DB3\uFF0C\u8BF7\u68C0\u67E5\u5DE5\u4F5C\u533A\u3001/tmp \u548C\u5171\u4EAB\u5185\u5B58\u7684\u5269\u4F59\u7A7A\u95F4\u3002'
+    if b'no kernel image is available' in text:
+        return 'CUDA \u5185\u6838\u4E0D\u652F\u6301\u5F53\u524D\u663E\u5361\u67B6\u6784\uFF0C\u8BF7\u68C0\u67E5 PyTorch \u548C SGLang \u5185\u6838\u7248\u672C\u3002'
+    if b'undefined symbol' in text:
+        return '\u65E0\u6CD5\u52A0\u8F7D\u539F\u751F\u6269\u5C55\uFF0C\u8BF7\u68C0\u67E5\u63A8\u7406\u73AF\u5883\u4E2D PyTorch\u3001CUDA \u548C\u6269\u5C55\u5305\u7684\u7248\u672C\u662F\u5426\u5339\u914D\u3002'
     if b'out of memory' in text or b'not enough memory' in text:
         return '\u663E\u5B58\u4E0D\u8DB3\uFF0C\u8BF7\u9009\u62E9\u8F83\u5C0F\u6A21\u578B\u6216\u66F4\u5927\u663E\u5B58\u7684\u7A7A\u95F2 GPU\u3002'
     if b'no module named' in text or b'importerror' in text:
@@ -6152,10 +6217,14 @@ def _engine_options(flags):
 
 def _benchmark(job, scratch, python, uuid, model, flags, source=None, replay=None):
     env = {'PATH': _inference_path(python), 'HOME': scratch,
-           'TMPDIR': scratch, 'CUDA_VISIBLE_DEVICES': uuid, 'HF_HUB_OFFLINE': '1',
+           'CUDA_VISIBLE_DEVICES': uuid, 'HF_HUB_OFFLINE': '1',
            'TRANSFORMERS_OFFLINE': '1', 'HF_HUB_DISABLE_TELEMETRY': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
-    with tempfile.TemporaryDirectory(dir=scratch) as cwd, (
-            tempfile.TemporaryFile(dir=cwd) if replay else nullcontext(subprocess.DEVNULL)) as stdin:
+    with (
+        (_ipc_directory() if replay else nullcontext(scratch)) as tmpdir,
+        tempfile.TemporaryDirectory(dir=scratch) as cwd,
+        (tempfile.TemporaryFile(dir=cwd) if replay else nullcontext(subprocess.DEVNULL)) as stdin,
+    ):
+        env['TMPDIR'] = tmpdir
         result = Path(cwd) / 'result.jsonl'
         command = [python, '-I', '-B']
         program = _REPLAY if replay else _BENCH
@@ -6205,7 +6274,7 @@ def _benchmark(job, scratch, python, uuid, model, flags, source=None, replay=Non
                     except ProcessLookupError:
                         pass
             if proc.returncode:
-                raise _Problem(_failure(tail))
+                raise _BenchmarkFailure(tail, proc.returncode)
         if not result.is_file():
             raise _Problem('SGLang \u672A\u751F\u6210\u57FA\u51C6\u7ED3\u679C\uFF0C\u8BF7\u68C0\u67E5\u7248\u672C\u3002')
         with _regular(result) as f:
@@ -6256,6 +6325,8 @@ def _worker(directory, python, uuid):
                 except _Problem as error:
                     rate = None
                     trial['error'] = str(error)
+                    if isinstance(error, _BenchmarkFailure):
+                        trial['diagnostic'] = error.diagnostic
                 if source:
                     _source(state, job.parent.parent, Path(state['model']))
                 trial['throughput'] = rate
