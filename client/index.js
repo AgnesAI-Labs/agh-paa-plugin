@@ -197,7 +197,7 @@ var task_view_default = `.task-view {
 var resources_default = ".resource-heading, .resource-pager, .resource-open { display: flex; align-items: center; gap: 6px 12px; }\n.resource-heading { flex-wrap: wrap; }\n.resource-heading :is(h2,h3), .resource-open strong { margin-inline-end: auto; }\n.resource-heading .text-button { min-height: 28px; padding: 3px; }\n.resource-heading [role=status] { font-size: 12px; }\n.resource-inventory { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 14px; width: 100%; }\n.resource-counts {\n  width: min(100%, 500px);\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  color: var(--soft);\n  font-size: 13px;\n}\n.resource-counts > div { padding-inline: 8px; }\n.resource-counts > div + div { border-inline-start: 1px solid var(--control); }\n.resource-counts strong { display: block; margin-top: 5px; font: 600 26px/1.3 var(--mono); color: var(--text); }\n.resource-counts > div:last-child strong { color: var(--green); }\n.resource-inventory details { width: min(100%, 560px); }\n.resource-inventory summary { color: var(--accent); font-size: 13px; cursor: pointer; }\n.resource-inventory details p { margin-top: 14px; }\n.resource-stack { display: flex; flex-direction: column; align-items: center; width: min(98%, 680px, 76dvh); padding-block: 16px 6px; }\n.resource-board {\n  --board: var(--muted);\n  position: relative;\n  display: flex;\n  width: 95%;\n  align-items: center;\n  isolation: isolate;\n  color: var(--board);\n  transition: transform .38s cubic-bezier(.22,.8,.18,1), opacity .3s;\n}\n.resource-board + .resource-board { margin-top: -10%; }\n.resource-board:first-child { z-index: 4; }\n.resource-board:nth-child(2) { z-index: 3; }\n.resource-board:nth-child(3) { z-index: 2; }\n.resource-board[data-tone=ready] { --board: var(--green); }\n.resource-board[data-tone=busy] { --board: var(--gold); }\n.resource-board[data-tone=reserved] { --board: var(--violet); }\n.resource-board svg { width: 78%; height: auto; pointer-events: none; }\n.resource-board > span {\n  display: grid;\n  justify-items: start;\n  gap: 2px;\n  width: 22%;\n  padding: 7px 10px;\n  background: var(--glass);\n  border: 1px solid var(--board);\n  border-radius: 10px;\n  font: 600 14px var(--mono);\n}\n.resource-board b { color: var(--text); }\n.resource-board small { font: 500 12px/1.5 system-ui, sans-serif; }\n.resource-board[aria-pressed=false] svg { opacity: .72; }\n.resource-board:hover { transform: translate(-1%, -3%); }\n.resource-board[aria-pressed=true] { transform: translate(-3%, -6%); filter: drop-shadow(0 6px 11px color-mix(in srgb, var(--board) 24%, transparent)); }\n.resource-board[aria-pressed=true] > span { box-shadow: inset 0 0 0 1px var(--board); }\n.gpu-scan { opacity: 0; }\n.resource-board[aria-pressed=true] .gpu-scan { animation: gpu-scan 4s ease-in-out infinite; }\n@keyframes gpu-scan { 0%, 70%, 100% { opacity: 0; } 14%, 54% { opacity: .75; } 70%, 100% { transform: translateY(94px); } }\n#gpu-details:empty { display: none; }\n.resource-gpu { border-bottom: 1px solid var(--line); padding-bottom: 18px; }\n.resource-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin-top: 16px; }\n.resource-facts dt { font-size: 12px; color: var(--muted); }\n.resource-facts dd { font-size: 13px; font-weight: 550; margin-top: 2px; }\n.resource-id { margin-top: 8px; font: 12px/1.5 var(--mono); color: var(--muted); }\n.resource-index { color: var(--accent); font: 600 13px var(--mono); }\n.resource-state { color: var(--green); font-size: 13px; font-weight: 550; }\n.resource-state::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-inline-end: 6px; background: currentColor; vertical-align: 2px; }\n.resource-metrics { display: grid; gap: 12px; margin-top: 14px; }\n.resource-usage { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 13px; }\n.resource-usage strong { font: 600 13px var(--mono); color: var(--text); }\n.resource-usage progress { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 4px; background: var(--line); }\n.resource-usage progress::-webkit-progress-bar { background: transparent; }\n.resource-usage progress::-webkit-progress-value { background: linear-gradient(90deg, #4686ff, #59d9db); border-radius: 4px; }\n.resource-usage progress::-moz-progress-bar { background: var(--accent); border-radius: 4px; }\n.resource-warning { color: var(--gold); }\n.resource-gpu > .resource-warning { margin-top: 10px; font-size: 13px; }\n.resource-models { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }\n.resource-models .muted { margin-top: 6px; font-size: 12px; }\n.resource-open {\n  text-align: start;\n  width: 100%;\n  background: var(--card);\n  border: 1px solid var(--line);\n  border-radius: 11px;\n  padding: 11px;\n  font-size: 13px;\n}\n.resource-open:hover { background: var(--accent-soft); border-color: var(--blue); }\n.resource-open svg { color: var(--blue); flex: none; }\n.resource-open small { color: var(--soft); }\n.resource-detail :is(button, .muted) { margin-top: 22px; display: inline-flex; }\n@container paa (max-width: 1020px) {\n  .resource-board > span { font-size: 12px; padding: 5px; }\n  .resource-board small { font-size: 11px; }\n  .resource-counts strong { font-size: 21px; }\n}\n@container paa (max-width: 490px) {\n  .resource-board + .resource-board { margin-top: -5%; }\n  .resource-board svg { width: 72%; }\n  .resource-board > span { width: 28%; }\n}\n";
 
 // src/setup-view.css
-var setup_view_default = ".setup-view {\n  --studio-blue: var(--blue);\n  --studio-purple: var(--violet);\n  --studio-bg: var(--canvas);\n  --ease: cubic-bezier(.22,.75,.18,1);\n  --drawer: min(100%, clamp(390px, 33cqi, 484px));\n  position: relative;\n  isolation: isolate;\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  overflow: clip;\n  background: var(--canvas);\n}\n.setup-desk {\n  container: desk / inline-size;\n  position: relative;\n  isolation: isolate;\n  flex: 1;\n  min-width: 0;\n  overflow: auto;\n  scrollbar-width: thin;\n  background: radial-gradient(ellipse at 50% 46%, var(--glow), transparent 66%);\n  transition: margin-right .4s var(--ease);\n}\n.setup-desk::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  background: radial-gradient(var(--grid-line) .85px, transparent 1px) center/22px 22px;\n  mask-image: linear-gradient(transparent, black 30%, black 72%, transparent);\n}\n.setup-layout {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-height: 530px;\n  max-width: 1660px;\n  margin: auto;\n  padding: clamp(18px, 3.5vh, 38px) 3.5cqw clamp(16px, 3vh, 36px);\n}\n.setup-head, .setup-actions, .setup-row, .setup-view .node-head {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n}\n.setup-actions, .setup-row { flex-wrap: wrap; }\n.setup-head, .setup-view .node-head { justify-content: space-between; }\n.setup-identity { min-width: 0; }\n.setup-identity .setup-row { gap: 5px 12px; }\n.setup-identity h1 {\n  font-size: clamp(22px, 2.3cqw, 32px);\n  letter-spacing: -.02em;\n  max-width: 45cqw;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.setup-identity p { margin-top: 5px; }\n.setup-view [data-state-badge] {\n  font-size: 12px;\n  padding: 3px 10px;\n  border-radius: 20px;\n  background: color-mix(in srgb, currentColor 7%, transparent);\n  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);\n  color: var(--muted);\n}\n.setup-view [data-state-badge]::before, .node-head span::before {\n  content: '';\n  display: inline-block;\n  margin: 0 6px 2px 0;\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: currentColor;\n  box-shadow: 0 0 8px color-mix(in srgb,currentColor 45%,transparent);\n}\n.setup-view :is([data-state=connected], [data-state=ready], [data-ready=true]) { color: var(--green); }\n.setup-view :is([data-state=error], [data-error=true], [data-python-error], [data-connection-detail], [data-change=delete], [data-remove]) { color: var(--red); }\n.setup-view :is([data-state=bundled], [data-state=missing], [data-state=pending], [data-upgrade-hint]) { color: var(--gold); }\n.setup-view :is(.primary,.secondary) { min-height: 39px; border-radius: 9px; }\n.setup-view .primary { background: linear-gradient(112deg,#286de6,#505cec); box-shadow: 0 4px 16px #295bdf30, inset 0 1px #ffffff30; }\n.setup-view .primary:enabled:hover { filter: brightness(1.12); }\n.setup-view .secondary:hover:enabled { border-color: var(--blue); color: var(--blue); }\n.setup-notices { max-height: 92px; overflow: auto; scrollbar-width: thin; }\n.setup-notices:not(:empty) > p { margin-top: 8px; font-size: 13px; }\n.setup-stage {\n  container: scene / size;\n  position: relative;\n  flex: 1 0 300px;\n  width: 100%;\n  max-width: 1420px;\n  margin: auto;\n}\n.setup-view .assembly { position: absolute; inset: 0; margin: auto; height: min(100%,53cqw,750px); }\n.setup-view .label {\n  position: absolute;\n  left: 50%;\n  top: calc(min(52cqw,89cqh,640px) * .746);\n  translate: -50% 0;\n  max-width: 58%;\n  display: grid;\n  gap: 3px;\n  padding: 4px 9px;\n  border-radius: 8px;\n}\n.setup-view :is(.label,.node) strong { font-size: 16px; font-weight: 620; }\n.setup-view :is(.label,.node) strong::after {\n  content: '';\n  display: inline-block;\n  width: 6px;\n  height: 6px;\n  margin: 0 3px 2px 8px;\n  border: solid var(--muted);\n  border-width: 1.5px 1.5px 0 0;\n  transform: rotate(45deg);\n}\n.setup-view .label:hover { color: var(--blue); }\n.setup-view :is(.label,.node) small { color: var(--muted); font-size: 12px; }\n.setup-view .label > *, .setup-view .node small { max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.setup-view .node {\n  --node: var(--blue);\n  position: absolute;\n  top: 43%;\n  translate: 0 -50%;\n  width: clamp(172px, 20%, 246px);\n  display: grid;\n  grid-template-columns: minmax(0,1fr);\n  text-align: left;\n  padding: 19px 20px 17px;\n  border: 1px solid color-mix(in srgb,var(--node) 31%,var(--line));\n  border-radius: 17px;\n  background: linear-gradient(135deg,color-mix(in srgb,var(--node) 7%,var(--card)),var(--card) 85%);\n  box-shadow: var(--shadow);\n  transition: box-shadow .25s, border-color .25s, transform .25s var(--ease);\n}\n.setup-view .node.left { left: 3.5%; }\n.setup-view .node.right { right: 3.5%; --node: var(--violet); }\n.setup-view .node:is(:hover,.active) {\n  transform: translateY(-5px);\n  border-color: var(--node);\n  box-shadow: 0 14px 45px color-mix(in srgb,var(--node) 15%,transparent);\n}\n.setup-view .node-head { font-size: 12px; color: var(--muted); margin-bottom: 14px; }\n.setup-view .node-head .icon {\n  color: var(--node);\n  width: 42px;\n  height: 42px;\n  padding: 9px;\n  border-radius: 11px;\n  background: color-mix(in srgb, currentColor 12%, transparent);\n  border: 1px solid color-mix(in srgb, currentColor 23%, transparent);\n}\n.setup-view .node-head span { text-align: right; line-height: 1.35; }\n.setup-guide { margin: 0 auto; width: 100%; max-width: 1390px; }\n.setup-guide .setup-head { margin-bottom: 8px; }\n.setup-guide h2 { font-size: 14px; color: var(--soft); }\n.setup-guide .setup-head button { min-height: 25px; font-size: 12px; color: var(--muted); padding: 2px 6px; box-shadow: none; background: transparent; border: 0; }\n.setup-guide ol {\n  display: grid;\n  grid-template-columns: repeat(4,minmax(0,1fr));\n  border: 1px solid var(--line);\n  background: var(--glass);\n  padding: 9px;\n  border-radius: 18px;\n  box-shadow: var(--shadow);\n}\n.setup-guide li { display: flex; }\n.setup-guide li button {\n  display: grid;\n  position: relative;\n  grid-template-columns: auto minmax(0,1fr) auto;\n  align-items: center;\n  text-align: left;\n  gap: 3px clamp(10px,1.4cqw,22px);\n  width: 100%;\n  padding: clamp(12px,1.8vh,22px) clamp(10px,1.9cqw,33px);\n  font-size: 15px;\n  font-weight: 600;\n  line-height: 1.4;\n  border: 1px solid transparent;\n  border-radius: 11px;\n}\n.setup-guide li + li button::before {\n  content: '';\n  position: absolute;\n  height: 52%;\n  left: -1px;\n  width: 1px;\n  background: var(--line);\n}\n.setup-guide i {\n  grid-row: 1 / 3;\n  display: grid;\n  place-items: center;\n  width: 39px;\n  height: 39px;\n  color: var(--muted);\n  border-radius: 50%;\n  background: color-mix(in srgb,currentColor 8%,transparent);\n  border: 1px solid color-mix(in srgb,currentColor 22%,transparent);\n}\n.setup-guide i .icon { width: 20px; height: 20px; }\n.setup-guide li button::after {\n  content: '';\n  grid-area: 1/3/3/4;\n  width: 7px;\n  height: 7px;\n  border: solid var(--muted);\n  border-width: 1.5px 1.5px 0 0;\n  transform: rotate(45deg);\n}\n.setup-guide small { grid-area: 2/2; font-size: 12px; font-weight: 450; color: var(--muted); }\n.setup-guide li button:is(:enabled:hover,[aria-current=step]), .setup-view:not(.sheet-open) .setup-guide [data-step=current] {\n  background: color-mix(in srgb,var(--blue) 9%, transparent);\n  border-color: color-mix(in srgb,var(--blue) 38%, transparent);\n}\n.setup-guide li [data-step=done] :is(i,small) { color: var(--green); }\n.setup-guide li [data-step=done] small::before { content: '\u2713'; margin-right: 5px; }\n.setup-guide li [data-step=current] :is(i,small), .setup-guide li .working :is(i,small) { color: var(--blue); }\n.setup-guide li .working i { animation: setup-pulse 1.25s infinite alternate; }\n@keyframes setup-pulse { to { box-shadow: 0 0 0 6px var(--glow); } }\n\n.setup-view.sheet-open .setup-desk { margin-right: var(--drawer); }\n.setup-veil { display: none; }\n.setup-sheet {\n  position: absolute;\n  right: 0;\n  inset-block: 0;\n  width: var(--drawer);\n  display: flex;\n  flex-direction: column;\n  background: var(--sheet);\n  border-left: 1px solid var(--line);\n  box-shadow: -14px 0 44px #04143312;\n  transform: translateX(105%);\n  visibility: hidden;\n  transition: transform .36s var(--ease), visibility 0s .36s;\n}\n.sheet-open .setup-sheet { transform: none; visibility: visible; transition-delay: 0s; }\n.setup-sheet > .setup-head { border-bottom: 1px solid var(--line); padding: 17px 22px; }\n.setup-sheet [data-kicker] { display: block; font-size: 12px; color: var(--blue); margin-bottom: 4px; }\n#setup-heading { font-size: 20px; outline: none; }\n.setup-sheet [data-close-setup] { color: var(--muted); padding: 10px; border-radius: 8px; display: flex; }\n.setup-sheet [data-close-setup]:hover { background: var(--accent-soft); color: var(--blue); }\n.setup-sheet [data-close-setup] svg { width: 19px; height: 19px; }\n.setup-scroll { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 20px 22px; font-size: 13px; }\n.setup-scroll [data-pane]:not([hidden]), .setup-scroll [data-fields]:not([hidden]) { animation: setup-in .24s var(--ease); }\n@keyframes setup-in { from { opacity: 0; transform: translateY(7px); } }\n.setup-scroll :where([data-pane],fieldset,[data-report],[data-deploy],[data-connection],#l3-body,#assistant-body,.setup-fields,.setup-inventory,.setup-links,[data-fields]) {\n  display: grid;\n  grid-template-columns: minmax(0,1fr);\n  min-width: 0;\n  gap: 15px;\n  align-content: start;\n}\n.setup-scroll .setup-tabs { display: flex; background: var(--canvas); padding: 4px; border-radius: 10px; gap: 3px; }\n.setup-tabs button { flex: 1; padding: 7px 3px; color: var(--muted); font-weight: 550; border-radius: 7px; line-height: 1.4; }\n.setup-tabs button:is(:hover,[aria-pressed=true]) { color: var(--blue); background: var(--accent-soft); }\n.setup-scroll .setup-login { grid-template-columns: minmax(0,1fr) minmax(88px,28%); }\n.setup-login .span-full { grid-column: 1 / -1; }\n.setup-fields label { display: grid; align-content: end; gap: 6px; font-size: 13px; font-weight: 550; min-width: 0; }\n.setup-fields label small { font-size: 12px; color: var(--muted); font-weight: 400; }\n.setup-fields b { color: var(--red); }\n.setup-fields :is(input,select) { background: var(--canvas); height: 41px; border-radius: 9px; text-overflow: ellipsis; }\n.setup-fields input:not([type=password]) { font-family: var(--mono); }\n.setup-scroll .field-hint { font-size: 12px; margin-top: -5px; }\n.setup-scroll summary { cursor: pointer; color: var(--soft); }\n.setup-scroll details p { margin-top: 6px; }\n.setup-submit, .setup-scroll [data-delete-row] { padding-top: 14px; border-top: 1px solid var(--line); }\n.setup-submit .muted { font-size: 12px; }\n.setup-submit > .secondary { margin-left: auto; }\n.setup-scroll form { gap: 11px; }\n.setup-submit .primary, .setup-scroll .setup-actions button { flex: auto; }\n.setup-submit [data-draft] { width: 100%; justify-content: space-between; color: var(--gold); }\n.setup-submit .text-button { font-size: 12px; padding: 2px 0; }\n.setup-scroll [data-go=openKB] { margin-right: auto; }\n.setup-view :is([role=status],[data-message],#agent-info) { padding: 10px 13px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }\n.setup-scroll [role=status] { margin-bottom: 13px; }\n.setup-view [data-error=true] { color: var(--red); background: color-mix(in srgb,var(--red) 9%,var(--card)); }\n.setup-scroll :is([data-hint],[data-ai-status],[data-python-meta],[data-workspace]) { overflow-wrap: anywhere; }\n.setup-view [data-owner-note], .setup-view [data-legacy-default], .l3-wizard [data-reason] { color: var(--gold); }\n.setup-view #agent-picker { grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 6px; }\n.setup-view #agent-picker button { padding-inline: 8px; min-height: 41px; }\n.setup-scroll :is([data-report-hint],[data-upgrade-result],[data-results],[data-availability]):empty { display: none; }\n.setup-scroll :is(.setup-links,.setup-inventory section) { border: 1px solid var(--line); padding: 13px; background: var(--canvas); border-radius: 12px; }\n.setup-links strong { color: var(--accent); }\n.setup-links code { white-space: break-spaces; font-family: var(--mono); unicode-bidi: isolate; }\n.setup-links li + li { border-top: 1px solid var(--line); }\n.setup-links[data-source-issue] { border-left: 3px solid var(--gold); }\n.setup-links[data-source-issue] strong { color: var(--gold); }\n.setup-check { display: grid; grid-template-columns: 83px minmax(0,1fr); gap: 4px; padding-block: 12px; border-bottom: 1px solid var(--line); }\n.setup-check .muted { grid-column: 1 / -1; }\n.setup-check [data-ok=true] { color: var(--green); }\n.setup-check [data-ok=false] { color: var(--gold); }\n.setup-inventory h3 { margin-bottom: 5px; }\n.setup-inventory section > div:empty::before { content: '\u672A\u68C0\u6D4B\u5230'; color: var(--muted); }\n:host([lang=en]) .setup-inventory section > div:empty::before { content: 'Not detected'; }\n.setup-item { padding: 6px 0; }\n.setup-item + .setup-item { border-top: 1px solid var(--line); }\n.setup-item .text-button { padding-inline: 0; }\n.l3-wizard [data-cards] { display: grid; gap: 8px; margin-top: 9px; }\n.l3-wizard [data-cards] label {\n  display: flex;\n  gap: 10px;\n  padding: 11px;\n  align-items: center;\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  cursor: pointer;\n}\n.l3-wizard [data-cards] label:has(:checked) { border-color: var(--blue); background: var(--accent-soft); }\n.l3-wizard [data-cards] label:has(:disabled) { cursor: not-allowed; opacity: .58; }\n.l3-wizard input[type=checkbox] { flex: none; accent-color: var(--blue); }\n.l3-wizard .setup-row button { flex: auto; }\n.setup-scroll button { white-space: normal; }\n\n@container scene (min-aspect-ratio:19/10) {\n  .setup-view .label { top: calc(50% + min(89cqh,640px) * .30); }\n  .setup-view .node { top: 47%; }\n}\n@container paa (max-width:1100px) {\n  .setup-view.sheet-open .setup-desk { margin-right: 0; }\n  .sheet-open .setup-veil { display: block; position: absolute; inset: 0; background: #02091980; backdrop-filter: blur(3px); }\n}\n@container desk (max-width:1000px) {\n  .setup-view .node { min-width: 169px; padding: 14px; }\n  .setup-view .node.left { left: 0; }\n  .setup-view .node.right { right: 0; }\n  .setup-view .node strong { font-size: 14px; }\n  .setup-view .node-head .icon { width: 37px; height: 37px; padding: 7px; }\n  .setup-guide li button { font-size: 14px; padding: 14px 10px; gap: 4px 9px; grid-template-columns: auto minmax(0,1fr); }\n  .setup-guide li button::after { display: none; }\n  .setup-guide i { width: 32px; height: 32px; }\n  .setup-guide i .icon { width: 17px; height: 17px; }\n  .setup-layout > .setup-head button { font-size: 12px; padding: 6px 10px; }\n}\n@container desk (max-width:760px) {\n  .setup-view .node { min-width: 148px; padding: 11px; }\n  .setup-view .node-head { font-size: 11px; gap: 6px; margin-bottom: 8px; }\n  .setup-view .node-head .icon { width: 30px; height: 30px; padding: 5px; }\n  .setup-view .node strong { font-size: 13px; }\n  .setup-view :is(.node,.label) small { font-size: 11px; }\n  .setup-view .label strong { font-size: 14px; }\n  .setup-guide ol { padding: 5px; }\n  .setup-guide li button { font-size: 13px; padding: 12px 6px; }\n  .setup-guide small { font-size: 11px; }\n  .setup-identity h1 { max-width: 35cqw; }\n  .setup-head .setup-actions { gap: 6px; }\n}\n@container desk (max-width:625px) {\n  .setup-layout { padding: 16px; min-height: 680px; }\n  .setup-layout > .setup-head { display: block; }\n  .setup-identity h1 { max-width: 65cqw; }\n  .setup-layout .setup-actions { margin-top: 10px; }\n  .setup-actions button:not([data-manage]) { flex: 1; }\n  .setup-stage { flex-basis: 334px; }\n  .setup-view .assembly { height: 100%; }\n  .setup-view .label { top: calc((100% - 114px)/2 + min(84cqw,75cqh) * .27); padding: 0; max-width: 95%; }\n  .setup-view .node { top: auto; bottom: 6px; translate: 0; width: 48.5%; min-width: 0; height: 104px; border-radius: 13px; }\n  .setup-view .node strong { line-height: 1.25; }\n  .setup-view .node-head { margin-bottom: 3px; }\n  .setup-guide .setup-head { margin: 8px 0; }\n  .setup-guide ol { grid-template-columns: 1fr 1fr; gap: 4px; border-radius: 14px; }\n  .setup-guide li + li button::before { display: none; }\n  .setup-guide li button { padding: 9px 6px; }\n}\n@container paa (max-width:490px) {\n  .setup-view { --drawer: 100%; }\n  .setup-sheet > .setup-head, .setup-scroll { padding: 14px 16px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  .setup-view *, .setup-view ::before, .setup-view ::after { animation: none !important; transition: none !important; }\n}\n";
+var setup_view_default = ".setup-view {\n  --studio-blue: var(--blue);\n  --studio-purple: var(--violet);\n  --studio-bg: var(--canvas);\n  --ease: cubic-bezier(.22,.75,.18,1);\n  --drawer: min(100%, clamp(390px, 33cqi, 484px));\n  position: relative;\n  isolation: isolate;\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  overflow: clip;\n  background: var(--canvas);\n}\n.setup-desk {\n  container: desk / inline-size;\n  position: relative;\n  isolation: isolate;\n  flex: 1;\n  min-width: 0;\n  overflow: auto;\n  scrollbar-width: thin;\n  background: radial-gradient(ellipse at 50% 46%, var(--glow), transparent 66%);\n  transition: margin-right .4s var(--ease);\n}\n.setup-desk::before {\n  content: '';\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  background: radial-gradient(var(--grid-line) .85px, transparent 1px) center/22px 22px;\n  mask-image: linear-gradient(transparent, black 30%, black 72%, transparent);\n}\n.setup-layout {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-height: 530px;\n  max-width: 1660px;\n  margin: auto;\n  padding: clamp(18px, 3.5vh, 38px) 3.5cqw clamp(16px, 3vh, 36px);\n}\n.setup-head, .setup-actions, .setup-row, .setup-view .node-head {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n}\n.setup-actions, .setup-row { flex-wrap: wrap; }\n.setup-head, .setup-view .node-head { justify-content: space-between; }\n.setup-identity { min-width: 0; }\n.setup-identity .setup-row { gap: 5px 12px; }\n.setup-identity h1 {\n  font-size: clamp(22px, 2.3cqw, 32px);\n  letter-spacing: -.02em;\n  max-width: 45cqw;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.setup-identity p { margin-top: 5px; }\n.setup-view [data-state-badge] {\n  font-size: 12px;\n  padding: 3px 10px;\n  border-radius: 20px;\n  background: color-mix(in srgb, currentColor 7%, transparent);\n  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);\n  color: var(--muted);\n}\n.setup-view [data-state-badge]::before, .node-head span::before {\n  content: '';\n  display: inline-block;\n  margin: 0 6px 2px 0;\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: currentColor;\n  box-shadow: 0 0 8px color-mix(in srgb,currentColor 45%,transparent);\n}\n.setup-view :is([data-state=connected], [data-state=ready], [data-ready=true]) { color: var(--green); }\n.setup-view :is([data-state=error], [data-error=true], [data-python-error], [data-connection-detail], [data-change=delete], [data-remove]) { color: var(--red); }\n.setup-view :is([data-state=bundled], [data-state=missing], [data-state=pending], [data-upgrade-hint]) { color: var(--gold); }\n.setup-view :is(.primary,.secondary) { min-height: 39px; border-radius: 9px; }\n.setup-view .primary { background: linear-gradient(112deg,#286de6,#505cec); box-shadow: 0 4px 16px #295bdf30, inset 0 1px #ffffff30; }\n.setup-view .primary:enabled:hover { filter: brightness(1.12); }\n.setup-view .secondary:hover:enabled { border-color: var(--blue); color: var(--blue); }\n.setup-notices { max-height: 92px; overflow: auto; scrollbar-width: thin; }\n.setup-notices:not(:empty) > p { margin-top: 8px; font-size: 13px; }\n.setup-stage {\n  container: scene / size;\n  position: relative;\n  flex: 1 0 300px;\n  width: 100%;\n  max-width: 1420px;\n  margin: auto;\n}\n.setup-view .assembly { position: absolute; inset: 0; margin: auto; height: min(100%,53cqw,750px); }\n.setup-view .label {\n  position: absolute;\n  left: 50%;\n  top: calc(min(52cqw,89cqh,640px) * .746);\n  translate: -50% 0;\n  max-width: 58%;\n  display: grid;\n  gap: 3px;\n  padding: 4px 9px;\n  border-radius: 8px;\n}\n.setup-view :is(.label,.node) strong { font-size: 16px; font-weight: 620; }\n.setup-view :is(.label,.node) strong::after {\n  content: '';\n  display: inline-block;\n  width: 6px;\n  height: 6px;\n  margin: 0 3px 2px 8px;\n  border: solid var(--muted);\n  border-width: 1.5px 1.5px 0 0;\n  transform: rotate(45deg);\n}\n.setup-view .label:hover { color: var(--blue); }\n.setup-view :is(.label,.node) small { color: var(--muted); font-size: 12px; }\n.setup-view .label > *, .setup-view .node small { max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.setup-view .node {\n  --node: var(--blue);\n  position: absolute;\n  top: 43%;\n  translate: 0 -50%;\n  width: clamp(172px, 20%, 246px);\n  display: grid;\n  grid-template-columns: minmax(0,1fr);\n  text-align: left;\n  padding: 19px 20px 17px;\n  border: 1px solid color-mix(in srgb,var(--node) 31%,var(--line));\n  border-radius: 17px;\n  background: linear-gradient(135deg,color-mix(in srgb,var(--node) 7%,var(--card)),var(--card) 85%);\n  box-shadow: var(--shadow);\n  transition: box-shadow .25s, border-color .25s, transform .25s var(--ease);\n}\n.setup-view .node.left { left: 3.5%; }\n.setup-view .node.right { right: 3.5%; --node: var(--violet); }\n.setup-view .node:is(:hover,.active) {\n  transform: translateY(-5px);\n  border-color: var(--node);\n  box-shadow: 0 14px 45px color-mix(in srgb,var(--node) 15%,transparent);\n}\n.setup-view .node-head { font-size: 12px; color: var(--muted); margin-bottom: 14px; }\n.setup-view .node-head .icon {\n  color: var(--node);\n  width: 42px;\n  height: 42px;\n  padding: 9px;\n  border-radius: 11px;\n  background: color-mix(in srgb, currentColor 12%, transparent);\n  border: 1px solid color-mix(in srgb, currentColor 23%, transparent);\n}\n.setup-view .node-head span { text-align: right; line-height: 1.35; }\n.setup-guide { margin: 0 auto; width: 100%; max-width: 1390px; }\n.setup-guide .setup-head { margin-bottom: 8px; }\n.setup-guide h2 { font-size: 14px; color: var(--soft); }\n.setup-guide .setup-head button { min-height: 25px; font-size: 12px; color: var(--muted); padding: 2px 6px; box-shadow: none; background: transparent; border: 0; }\n.setup-guide ol {\n  display: grid;\n  grid-template-columns: repeat(4,minmax(0,1fr));\n  border: 1px solid var(--line);\n  background: var(--glass);\n  padding: 9px;\n  border-radius: 18px;\n  box-shadow: var(--shadow);\n}\n.setup-guide li { display: flex; }\n.setup-guide li button {\n  display: grid;\n  position: relative;\n  grid-template-columns: auto minmax(0,1fr) auto;\n  align-items: center;\n  text-align: left;\n  gap: 3px clamp(10px,1.4cqw,22px);\n  width: 100%;\n  padding: clamp(12px,1.8vh,22px) clamp(10px,1.9cqw,33px);\n  font-size: 15px;\n  font-weight: 600;\n  line-height: 1.4;\n  border: 1px solid transparent;\n  border-radius: 11px;\n}\n.setup-guide li + li button::before {\n  content: '';\n  position: absolute;\n  height: 52%;\n  left: -1px;\n  width: 1px;\n  background: var(--line);\n}\n.setup-guide i {\n  grid-row: 1 / 3;\n  display: grid;\n  place-items: center;\n  width: 39px;\n  height: 39px;\n  color: var(--muted);\n  border-radius: 50%;\n  background: color-mix(in srgb,currentColor 8%,transparent);\n  border: 1px solid color-mix(in srgb,currentColor 22%,transparent);\n}\n.setup-guide i .icon { width: 20px; height: 20px; }\n.setup-guide li button::after {\n  content: '';\n  grid-area: 1/3/3/4;\n  width: 7px;\n  height: 7px;\n  border: solid var(--muted);\n  border-width: 1.5px 1.5px 0 0;\n  transform: rotate(45deg);\n}\n.setup-guide small { grid-area: 2/2; font-size: 12px; font-weight: 450; color: var(--muted); }\n.setup-guide li button:is(:enabled:hover,[aria-current=step]), .setup-view:not(.sheet-open) .setup-guide [data-step=current] {\n  background: color-mix(in srgb,var(--blue) 9%, transparent);\n  border-color: color-mix(in srgb,var(--blue) 38%, transparent);\n}\n.setup-guide li [data-step=done] :is(i,small) { color: var(--green); }\n.setup-guide li [data-step=done] small::before { content: '\u2713'; margin-right: 5px; }\n.setup-guide li [data-step=current] :is(i,small), .setup-guide li .working :is(i,small) { color: var(--blue); }\n.setup-guide li .working i { animation: setup-pulse 1.25s infinite alternate; }\n@keyframes setup-pulse { to { box-shadow: 0 0 0 6px var(--glow); } }\n\n.setup-view.sheet-open .setup-desk { margin-right: var(--drawer); }\n.setup-veil { display: none; }\n.setup-sheet {\n  position: absolute;\n  right: 0;\n  inset-block: 0;\n  width: var(--drawer);\n  display: flex;\n  flex-direction: column;\n  background: var(--sheet);\n  border-left: 1px solid var(--line);\n  box-shadow: -14px 0 44px #04143312;\n  transform: translateX(105%);\n  visibility: hidden;\n  transition: transform .36s var(--ease), visibility 0s .36s;\n}\n.sheet-open .setup-sheet { transform: none; visibility: visible; transition-delay: 0s; }\n.setup-sheet > .setup-head { border-bottom: 1px solid var(--line); padding: 17px 22px; }\n.setup-sheet [data-kicker] { display: block; font-size: 12px; color: var(--blue); margin-bottom: 4px; }\n#setup-heading { font-size: 20px; outline: none; }\n.setup-sheet [data-close-setup] { color: var(--muted); padding: 10px; border-radius: 8px; display: flex; }\n.setup-sheet [data-close-setup]:hover { background: var(--accent-soft); color: var(--blue); }\n.setup-sheet [data-close-setup] svg { width: 19px; height: 19px; }\n.setup-scroll { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 20px 22px; font-size: 13px; }\n.setup-scroll [data-pane]:not([hidden]), .setup-scroll [data-fields]:not([hidden]) { animation: setup-in .24s var(--ease); }\n@keyframes setup-in { from { opacity: 0; transform: translateY(7px); } }\n.setup-scroll :where([data-pane],fieldset,[data-report],[data-deploy],[data-connection],#l3-body,#assistant-body,.setup-fields,.setup-inventory,.setup-links,[data-fields]) {\n  display: grid;\n  grid-template-columns: minmax(0,1fr);\n  min-width: 0;\n  gap: 15px;\n  align-content: start;\n}\n.setup-scroll .setup-tabs { display: flex; background: var(--canvas); padding: 4px; border-radius: 10px; gap: 3px; }\n.setup-tabs button { flex: 1; padding: 7px 3px; color: var(--muted); font-weight: 550; border-radius: 7px; line-height: 1.4; }\n.setup-tabs button:is(:hover,[aria-pressed=true]) { color: var(--blue); background: var(--accent-soft); }\n.setup-scroll .setup-login { grid-template-columns: minmax(0,1fr) minmax(88px,28%); }\n.setup-login .span-full { grid-column: 1 / -1; }\n.setup-fields label { display: grid; align-content: end; gap: 6px; font-size: 13px; font-weight: 550; min-width: 0; }\n.setup-fields label small { font-size: 12px; color: var(--muted); font-weight: 400; }\n.setup-fields b { color: var(--red); }\n.setup-fields :is(input,select) { background: var(--canvas); height: 41px; border-radius: 9px; text-overflow: ellipsis; }\n.setup-fields input:not([type=password]) { font-family: var(--mono); }\n.setup-scroll .field-hint { font-size: 12px; margin-top: -5px; }\n.setup-scroll summary { cursor: pointer; color: var(--soft); }\n.setup-scroll details p { margin-top: 6px; }\n.setup-submit, .setup-scroll [data-delete-row] { padding-top: 14px; border-top: 1px solid var(--line); }\n.setup-submit .muted { font-size: 12px; }\n.setup-submit > .secondary { margin-left: auto; }\n.setup-scroll form { gap: 11px; }\n.setup-submit .primary, .setup-scroll .setup-actions button { flex: auto; }\n.setup-submit [data-draft] { width: 100%; justify-content: space-between; color: var(--gold); }\n.setup-submit .text-button { font-size: 12px; padding: 2px 0; }\n.setup-scroll [data-go=openKB] { margin-right: auto; }\n.setup-view :is([role=status],[data-message],#agent-info) { padding: 10px 13px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }\n.setup-scroll [role=status] { margin-bottom: 13px; }\n.setup-view [data-error=true] { color: var(--red); background: color-mix(in srgb,var(--red) 9%,var(--card)); }\n.setup-scroll :is([data-hint],[data-ai-status],[data-python-meta],[data-workspace]) { overflow-wrap: anywhere; }\n.setup-view [data-owner-note], .setup-view [data-legacy-default], .l3-wizard [data-reason] { color: var(--gold); }\n.setup-view #agent-picker { grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 6px; }\n.setup-view #agent-picker button { padding-inline: 8px; min-height: 41px; }\n.setup-scroll :is([data-report-hint],[data-upgrade-result],[data-results],[data-availability]):empty { display: none; }\n.setup-scroll :is(.setup-links,.setup-inventory section) { border: 1px solid var(--line); padding: 13px; background: var(--canvas); border-radius: 12px; }\n.setup-links strong { color: var(--accent); }\n.setup-links code { white-space: break-spaces; font-family: var(--mono); unicode-bidi: isolate; }\n.setup-links li + li { border-top: 1px solid var(--line); }\n.setup-links[data-source-issue] { border-left: 3px solid var(--gold); }\n.setup-links[data-source-issue] strong { color: var(--gold); }\n.setup-check { display: grid; grid-template-columns: 83px minmax(0,1fr); gap: 4px; padding-block: 12px; border-bottom: 1px solid var(--line); }\n.setup-check .muted { grid-column: 1 / -1; }\n.setup-check [data-ok=true] { color: var(--green); }\n.setup-check [data-ok=false] { color: var(--gold); }\n.setup-inventory h3 { margin-bottom: 5px; }\n.setup-inventory section > div:empty::before { content: '\u672A\u68C0\u6D4B\u5230'; color: var(--muted); }\n:host([lang=en]) .setup-inventory section > div:empty::before { content: 'Not detected'; }\n.setup-item { padding: 6px 0; }\n.setup-item + .setup-item { border-top: 1px solid var(--line); }\n.setup-item .text-button { padding-inline: 0; }\n.setup-scroll :where([data-environments], .env-candidate, .env-summary, .env-preview, [data-env-status], [data-env-approval]) {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 9px;\n}\n.setup-scroll [data-environments]:has([data-env-options][hidden]) { order: 1; }\n.setup-scroll [data-environments] :where([data-env-status], .env-candidate, .env-summary, .env-preview) {\n  border: 1px solid var(--line);\n  border-radius: 12px;\n  background: var(--canvas);\n  padding: 13px;\n}\n.setup-scroll [data-environments] .setup-row { justify-content: space-between; gap: 4px 9px; }\n.setup-scroll [data-environments] :where(.env-summary, .env-candidate) .setup-row:not(:first-child) { font-size: 12px; }\n.setup-scroll [data-environments] :where(.env-summary small, [data-env-rank]) { color: var(--accent); font-size: 12px; }\n.setup-scroll [data-environments] .setup-fields { gap: 8px; }\n.setup-scroll [data-environments] :is(input, select) { background: var(--card); }\n.setup-scroll [data-environments] :is([translate=no], dd) { white-space: pre-wrap; unicode-bidi: isolate; }\n.setup-scroll [data-environments] :is(.muted, code, ol, dd, [data-env-result]) { font-size: 12px; }\n.setup-scroll [data-environments] :is([data-env-python], [data-env-result], dd) { font-family: var(--mono); }\n.setup-scroll [data-env-commit] [translate=no] { display: block; font: 12px/1.6 var(--mono); overflow-wrap: anywhere; }\n.setup-scroll [data-environments] :is(p, ol, span, div):empty { display: none; }\n.setup-scroll [data-environments] details[open] > summary { margin-bottom: 8px; }\n.setup-scroll [data-environments] summary:hover { color: var(--accent); }\n.setup-scroll [data-env-prepare] > summary { color: var(--accent); font-weight: 600; }\n.setup-scroll [data-env-prepare] > .setup-fields { gap: 12px; }\n.setup-scroll [data-env-storage] { padding: 10px 12px; border-radius: 8px; background: var(--canvas); }\n.setup-scroll .env-issues { color: var(--gold); }\n.setup-scroll .env-issues li { margin-top: 7px; padding-left: 9px; border-left: 2px solid; }\n.setup-scroll [data-environments] .env-preview { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }\n.env-preview dt { margin-top: 7px; color: var(--muted); }\n.env-preview dt:first-child { margin-top: 0; }\n.env-preview ol[translate=no] { max-height: 175px; overflow: auto; scrollbar-width: thin; }\n.env-preview [data-env-managed] { border-top: 1px solid var(--line); padding-top: 9px; }\n.env-preview [data-env-list] :is(summary, button) { color: var(--red); }\n.setup-scroll [data-env-status] { order: -1; }\n.setup-scroll [data-env-status][data-error=true] { border-color: var(--red); }\n.setup-scroll [data-env-status] progress { width: 100%; height: 8px; accent-color: var(--blue); }\n.setup-scroll [data-env-status] + [data-env-current] { justify-self: start; padding-inline: 0; }\n.setup-scroll [data-env-options]:disabled { display: none; }\n.l3-wizard [data-cards] { display: grid; gap: 8px; margin-top: 9px; }\n.l3-wizard [data-cards] label {\n  display: flex;\n  gap: 10px;\n  padding: 11px;\n  align-items: center;\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  cursor: pointer;\n}\n.l3-wizard [data-cards] label:has(:checked) { border-color: var(--blue); background: var(--accent-soft); }\n.l3-wizard [data-cards] label:has(:disabled) { cursor: not-allowed; opacity: .58; }\n.l3-wizard input[type=checkbox] { flex: none; accent-color: var(--blue); }\n.l3-wizard .setup-row button { flex: auto; }\n.setup-scroll button { white-space: normal; }\n\n@container scene (min-aspect-ratio:19/10) {\n  .setup-view .label { top: calc(50% + min(89cqh,640px) * .30); }\n  .setup-view .node { top: 47%; }\n}\n@container paa (max-width:1100px) {\n  .setup-view.sheet-open .setup-desk { margin-right: 0; }\n  .sheet-open .setup-veil { display: block; position: absolute; inset: 0; background: #02091980; backdrop-filter: blur(3px); }\n}\n@container desk (max-width:1000px) {\n  .setup-view .node { min-width: 169px; padding: 14px; }\n  .setup-view .node.left { left: 0; }\n  .setup-view .node.right { right: 0; }\n  .setup-view .node strong { font-size: 14px; }\n  .setup-view .node-head .icon { width: 37px; height: 37px; padding: 7px; }\n  .setup-guide li button { font-size: 14px; padding: 14px 10px; gap: 4px 9px; grid-template-columns: auto minmax(0,1fr); }\n  .setup-guide li button::after { display: none; }\n  .setup-guide i { width: 32px; height: 32px; }\n  .setup-guide i .icon { width: 17px; height: 17px; }\n  .setup-layout > .setup-head button { font-size: 12px; padding: 6px 10px; }\n}\n@container desk (max-width:760px) {\n  .setup-view .node { min-width: 148px; padding: 11px; }\n  .setup-view .node-head { font-size: 11px; gap: 6px; margin-bottom: 8px; }\n  .setup-view .node-head .icon { width: 30px; height: 30px; padding: 5px; }\n  .setup-view .node strong { font-size: 13px; }\n  .setup-view :is(.node,.label) small { font-size: 11px; }\n  .setup-view .label strong { font-size: 14px; }\n  .setup-guide ol { padding: 5px; }\n  .setup-guide li button { font-size: 13px; padding: 12px 6px; }\n  .setup-guide small { font-size: 11px; }\n  .setup-identity h1 { max-width: 35cqw; }\n  .setup-head .setup-actions { gap: 6px; }\n}\n@container desk (max-width:625px) {\n  .setup-layout { padding: 16px; min-height: 680px; }\n  .setup-layout > .setup-head { display: block; }\n  .setup-identity h1 { max-width: 65cqw; }\n  .setup-layout .setup-actions { margin-top: 10px; }\n  .setup-actions button:not([data-manage]) { flex: 1; }\n  .setup-stage { flex-basis: 334px; }\n  .setup-view .assembly { height: 100%; }\n  .setup-view .label { top: calc((100% - 114px)/2 + min(84cqw,75cqh) * .27); padding: 0; max-width: 95%; }\n  .setup-view .node { top: auto; bottom: 6px; translate: 0; width: 48.5%; min-width: 0; height: 104px; border-radius: 13px; }\n  .setup-view .node strong { line-height: 1.25; }\n  .setup-view .node-head { margin-bottom: 3px; }\n  .setup-guide .setup-head { margin: 8px 0; }\n  .setup-guide ol { grid-template-columns: 1fr 1fr; gap: 4px; border-radius: 14px; }\n  .setup-guide li + li button::before { display: none; }\n  .setup-guide li button { padding: 9px 6px; }\n}\n@container paa (max-width:490px) {\n  .setup-view { --drawer: 100%; }\n  .setup-sheet > .setup-head, .setup-scroll { padding: 14px 16px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  .setup-view *, .setup-view ::before, .setup-view ::after { animation: none !important; transition: none !important; }\n}\n";
 
 // src/setup-rack.css
 var setup_rack_default = '.setup-view .circuit {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  overflow: visible;\n  color: var(--studio-blue);\n  pointer-events: none;\n}\n.setup-view .signals > g { transition: opacity .35s; }\n.setup-view .signals > g:last-child { color: var(--studio-purple); }\n.setup-view .assembly:has(.node.left:hover, .node.left.active) .signals > g:last-child,\n.setup-view .assembly:has(.node.right:hover, .node.right.active) .signals > g:first-child { opacity: .2; }\n.setup-view .circuit .beam {\n  stroke-dasharray: 3 8;\n  animation: rack-flow 11s linear infinite;\n}\n.setup-view .circuit .spark { filter: drop-shadow(0 0 5px currentColor); }\n.setup-view .assembly:has(.node:hover) .beam,\n.setup-view .assembly.running .beam { animation-duration: 2s; }\n\n.setup-view .rack {\n  --rack-ease: cubic-bezier(.22, .75, .18, 1);\n  display: block;\n  position: absolute;\n  top: 0;\n  left: 50%;\n  width: min(52cqw, 89cqh, 640px);\n  height: auto;\n  translate: -50% 0;\n  padding: 0;\n  border: 0;\n  background: transparent;\n  cursor: pointer;\n}\n.setup-view .rack > svg {\n  display: block;\n  width: 100%;\n  height: auto;\n  overflow: visible;\n  transform: perspective(1000px) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));\n  transition: transform .38s var(--rack-ease);\n}\n:host(:not([data-theme="dark"])) .setup-view .rack .machine {\n  filter: drop-shadow(0 14px 17px #36538443);\n}\n.setup-view .rack .unit { transition: transform .6s var(--rack-ease); }\n.setup-view .rack:is(:hover, .active) .top { transform: translateY(-17px); }\n.setup-view .rack:is(:hover, .active) .low { transform: translateY(12px); }\n.setup-view .rack:hover .lid { filter: brightness(1.15); }\n.setup-view .rack:hover .lightline { filter: brightness(1.4); }\n.setup-view .rack .pulse { animation: rack-blink 2.6s infinite alternate; }\n.setup-view .rack .disc {\n  transform-origin: 300px 350px;\n  animation: rack-orbit 55s infinite linear;\n}\n.setup-view .rack .scan { display: none; }\n.setup-view .assembly.running .rack .scan {\n  display: block;\n  animation: rack-scan 1.65s ease-in-out infinite alternate;\n}\n.setup-view .assembly.running .rack .top { transform: translateY(-14px); }\n.setup-view .assembly.running .rack .disc { animation-duration: 9s; }\n.setup-view .assembly.running .rack .lightline { filter: drop-shadow(0 0 6px #5eeaff); }\n.setup-view .assembly.hold .rack :is(.pulse, .disc),\n.setup-view .assembly.hold .circuit .beam { animation: none; opacity: .25; }\n.setup-view .assembly.hold .rack .unit { filter: saturate(.35); }\n.setup-view .assembly.hold .rack .live,\n.setup-view .assembly.hold .circuit .spark { display: none; }\n\n@keyframes rack-blink {\n  0%, 35% { opacity: .36; }\n  80%, 100% { opacity: 1; }\n}\n@keyframes rack-flow { to { stroke-dashoffset: -110; } }\n@keyframes rack-orbit { to { rotate: 360deg; } }\n@keyframes rack-scan {\n  from { transform: translateY(-126px); }\n  to { transform: translateY(82px); }\n}\n\n@container scene (min-aspect-ratio: 19/10) {\n  .setup-view .rack { top: calc((100% - min(89cqh, 640px) * .9) / 2); }\n}\n@container desk (max-width: 625px) {\n  .setup-view .circuit { display: none; }\n  .setup-view .rack {\n    width: min(84cqw, 75cqh);\n    top: calc((100% - 114px - min(84cqw, 75cqh) * .92) / 2);\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .setup-view .rack > svg { transform: none; }\n  .setup-view .rack *, .setup-view .circuit * {\n    animation: none !important;\n    transition: none !important;\n  }\n  .setup-view .circuit .spark { display: none; }\n}\n';
@@ -738,7 +738,7 @@ function catalog(...resources) {
     if (!patterns.has(initial)) patterns.set(initial, []);
     patterns.get(initial).push(rule);
   }
-  for (const list of patterns.values()) list.sort((a, b) => b.weight - a.weight);
+  for (const list2 of patterns.values()) list2.sort((a, b) => b.weight - a.weight);
   function english2(source, depth2 = 0) {
     const text2 = source.trim();
     if (!text2 || depth2 > 10) return source;
@@ -771,6 +771,16 @@ function catalog(...resources) {
 // src/locales/bridge.js
 var bridge_default = {
   // Approval titles
+  "\u53EA\u8BFB\u6838\u5BF9\u7248\u672C\u3001\u76EE\u6807\u76EE\u5F55\u3001\u53EF\u7528\u7A7A\u95F4\u548C\u5DF2\u6258\u7BA1\u73AF\u5883": "Check versions, destination, free space and managed environments (read-only)",
+  "\u5728\u670D\u52A1\u5668\u72EC\u7ACB\u76EE\u5F55\u51C6\u5907\u73AF\u5883\uFF0C\u4E0D\u5207\u6362\u914D\u7F6E\u3001\u4E0D\u542F\u52A8\u6A21\u578B": "Prepare an isolated server environment without switching settings or starting a model",
+  "\u6C38\u4E45\u5220\u9664\u6307\u5B9A\u7684\u672A\u4F7F\u7528\u6258\u7BA1\u73AF\u5883\u53CA\u5176\u4E0B\u8F7D\u7F13\u5B58": "Permanently remove the selected unused managed environment and its cached downloads",
+  "\u6570\u636E\u76D8\u76EE\u5F55": "Data volume directory",
+  "\u4E0B\u8F7D\u7AEF": "Download location",
+  "\u4F9D\u8D56\u955C\u50CF": "Package mirror",
+  "Git \u63D0\u4EA4": "Git commit",
+  "\u8FD0\u884C\u73AF\u5883\u4E0E\u4E3B\u8981\u7248\u672C": "Runtime and key versions",
+  "\u6587\u4EF6\u6765\u6E90": "Artifact sources",
+  "\u4F9D\u8D56\u9501\u6458\u8981\uFF08SHA-256\uFF09": "Package lock digest (SHA-256)",
   "\u65AD\u5F00 SSH \u8FDE\u63A5\u5E76\u4FDD\u7559\u914D\u7F6E": "Disconnect SSH and keep the settings",
   "\u53EA\u8BFB\u68C0\u67E5\u5E76\u91CD\u65B0\u8FDE\u63A5\u5DF2\u4FDD\u5B58\u7684 SSH \u670D\u52A1\u5668": "Run a read-only check and reconnect to the saved SSH server",
   "\u5220\u9664\u5F53\u524D\u7528\u6237\u7684 SSH \u914D\u7F6E\u5E76\u505C\u6B62\u8BBF\u95EE\u8BE5\u670D\u52A1\u5668": "Delete the current user\u2019s SSH settings and stop accessing this server",
@@ -1163,13 +1173,13 @@ var environment_default = {
   "GPU \u6570\u91CF\u3001\u5F20\u91CF\u5E76\u884C\u53C2\u6570\u548C TPOT \u76EE\u6807\u5DF2\u914D\u7F6E\u3002": "GPU count, tensor parallelism, and the TPOT target are configured.",
   "\u8BF7\u4F7F\u7528\u6B63\u5F0F\u6A21\u677F\u5E76\u68C0\u67E5 gpus\u3001server.args\u3001server.env \u548C gates\u3002": "Use the official template and check gpus, server.args, server.env, and gates.",
   "\u63A8\u7406\u865A\u62DF\u73AF\u5883": "Inference virtual environment",
-  "\u89E3\u91CA\u5668\u53EF\u6267\u884C\u4E14\u5B58\u5728 pyvenv.cfg\u3002": "The interpreter is executable and pyvenv.cfg is present.",
-  "\u89E3\u91CA\u5668\u53EF\u6267\u884C\u4E14\u5B58\u5728 pyvenv.cfg\u3002 ninja\uFF1A{0}": "The interpreter is executable and pyvenv.cfg is present. ninja: {t0}",
+  "\u5DF2\u8BC6\u522B\u53EF\u6267\u884C\u7684\u865A\u62DF\u73AF\u5883\u89E3\u91CA\u5668\u3002": "Found an executable virtual environment interpreter.",
+  "\u5DF2\u8BC6\u522B\u53EF\u6267\u884C\u7684\u865A\u62DF\u73AF\u5883\u89E3\u91CA\u5668\u3002 ninja\uFF1A{0}": "Found an executable virtual environment interpreter. ninja: {t0}",
   "\u8BF7\u68C0\u67E5 python \u7EDD\u5BF9\u8DEF\u5F84\u548C\u865A\u62DF\u73AF\u5883\u3002": "Check the absolute path to python and the virtual environment.",
   "\u63A8\u7406\u4F9D\u8D56": "Inference dependencies",
   "\u627E\u5230 PyTorch\u3001NumPy\u3001Transformers \u5305\u6587\u4EF6\uFF0C\u672A\u6267\u884C\u5BFC\u5165\u3002": "Found PyTorch, NumPy, and Transformers package files without importing them.",
   "\u8BF7\u68C0\u67E5\u865A\u62DF\u73AF\u5883\u5185\u7684 PyTorch\u3001NumPy \u548C Transformers \u5B89\u88C5\u3002": "Check the PyTorch, NumPy, and Transformers installations in the virtual environment.",
-  "\u542F\u52A8\u6A21\u5757\u53EF\u8BFB\uFF0C\u6E90\u7801\u8DEF\u5F84\u53CA v0.5.22 \u63D0\u4EA4\u4E0E\u53C2\u8003\u8BB0\u5F55\u4E00\u81F4\u3002": "The launch module is readable. The source path and v0.5.22 commit match the reference record.",
+  "\u542F\u52A8\u6A21\u5757\u53EF\u8BFB\uFF0C\u6E90\u7801\u8DEF\u5F84\u53CA Git \u63D0\u4EA4\u4E0E\u53C2\u8003\u8BB0\u5F55\u4E00\u81F4\u3002": "The launch module is readable. The source path and Git commit match the reference record.",
   "\u8BF7\u68C0\u67E5 sglang.path\u3001pythonpath\u3001Git \u63D0\u4EA4\u53CA\u53C2\u8003\u6E90\u7801\u8BB0\u5F55\u3002": "Check sglang.path, pythonpath, the Git commit, and the reference source record.",
   "\u7AD9\u70B9\u6A21\u578B": "Site model",
   "\u914D\u7F6E\u3001\u6743\u91CD\u6216\u7D22\u5F15\u3001\u5206\u8BCD\u5668\u53CA\u5BF9\u8BDD\u6A21\u677F\u53EF\u89C1\u3002": "Found the configuration, weights or index, tokenizer, and chat template.",
@@ -1245,6 +1255,50 @@ var environment_default = {
   "\u90E8\u7F72\u6807\u8BC6\u65E0\u6548\u3002": "Invalid deployment ID.",
   "\u90E8\u7F72\u9700\u8981 Python 3.12\u3002": "Deployment requires Python 3.12.",
   "\u8BF7\u5148\u5B89\u88C5 Git\u3002": "Install Git first.",
+  "\u8BF7\u68C0\u67E5 SSH\u3001Linux x86_64\u3001\u4E3B\u76EE\u5F55\u5199\u6743\u9650\u3001tar\u3001flock \u548C sha256sum\u3002": "Check SSH, Linux x86_64, home directory permissions, tar, flock and sha256sum.",
+  "\u8BF7\u9009\u62E9\u53EF\u5199\u3001\u4E0D\u542B\u94FE\u63A5\u7684\u73B0\u6709\u6570\u636E\u76D8\u76EE\u5F55\u3002": "Choose an existing, writable directory without symlinks.",
+  "\u8BF7\u4F7F\u7528\u5F53\u524D\u7528\u6237\u6216\u7BA1\u7406\u5458\u63A7\u5236\u7684\u76EE\u5F55\uFF0C\u907F\u514D\u5176\u4ED6\u7528\u6237\u66FF\u6362\u5B89\u88C5\u8DEF\u5F84\u3002": "Choose a directory controlled by you or an administrator so other users cannot replace the install path.",
+  "\u65E0\u6548\u7684\u5DE5\u4F5C\u533A\u6807\u8BC6\u3002": "Invalid workspace identifier.",
+  "\u73AF\u5883\u5F52\u5C5E\u4E0D\u7B26\uFF0C\u5DF2\u505C\u6B62\u64CD\u4F5C\u3002": "Environment ownership could not be verified. Operation stopped.",
+  "\u65E0\u6CD5\u786E\u8BA4\u5B89\u88C5\u5305\u5BF9\u5E94\u7684\u552F\u4E00\u63D0\u4EA4\u3002\u8BF7\u9009\u62E9\u5305\u542B\u8BE5\u63D0\u4EA4\u7684 Git \u4ED3\u5E93\uFF0C\u6216\u4F7F\u7528\u5168\u65B0\u73AF\u5883\u3002": "Cannot determine an unambiguous commit for this build. Select a Git repository containing the commit or create an isolated environment.",
+  "\u8BF7\u5148\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12\u3002": "Prepare remote workspace Python 3.12 first.",
+  "\u5168\u65B0\u73AF\u5883\u9700\u8981 Linux x86_64 \u548C glibc 2.34 \u6216\u66F4\u9AD8\u7248\u672C\u3002": "A new environment requires Linux x86_64 with glibc 2.34 or newer.",
+  "\u672A\u68C0\u6D4B\u5230\u652F\u6301 CUDA 13 \u7684 NVIDIA \u9A71\u52A8\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458\u3002\u4E0D\u4F1A\u4FEE\u6539\u7CFB\u7EDF\u9A71\u52A8\u3002": "No NVIDIA driver supporting CUDA 13 was detected. Contact your administrator. System drivers will not be modified.",
+  "\u65E0\u6CD5\u8BFB\u53D6\u6E90\u7801\u6216\u63A8\u7406\u865A\u62DF\u73AF\u5883\u3002": "Could not read the source or inference environment.",
+  "\u76EE\u6807\u76EE\u5F55\u5DF2\u5B58\u5728\u4F46\u4E0D\u5C5E\u4E8E\u5F53\u524D\u7528\u6237\uFF0C\u672A\u8986\u76D6\u3002": "The destination already exists and is not managed by this user. Nothing was overwritten.",
+  "\u6B63\u5728\u4F7F\u7528\u6B64\u73AF\u5883\uFF0C\u8BF7\u76F4\u63A5\u590D\u7528\uFF0C\u4E0D\u80FD\u91CD\u65B0\u5B89\u88C5\u6216\u5220\u9664\u3002": "This environment is in use. Reuse it instead of reinstalling or deleting it.",
+  "\u78C1\u76D8\u53EF\u7528\u7A7A\u95F4\u4E0D\u8DB3\u3002": "Not enough free disk space.",
+  "\u73AF\u5883\u4ECD\u5728\u4F7F\u7528\u6216\u5F52\u5C5E\u4E0D\u7B26\uFF0C\u4E0D\u80FD\u5220\u9664\u3002": "Environment in use or ownership could not be verified. Cannot remove it.",
+  "\u73AF\u5883\u51C6\u5907\u4EFB\u52A1\u6B63\u5728\u8FD0\u884C\u3002": "Environment preparation is already running.",
+  "\u51C6\u5907\u8BA1\u5212\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u3002": "The plan changed or expired. Check again.",
+  "\u6B63\u5728\u51C6\u5907\u9694\u79BB\u73AF\u5883\u3002": "Preparing an isolated environment.",
+  "\u51C6\u5907\u5B8C\u6210\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u5E76\u786E\u8BA4\u8DEF\u5F84\u3002": "Ready. Check again and confirm the paths.",
+  "\u73AF\u5883\u51C6\u5907\u672A\u5B8C\u6210\uFF0C\u8BF7\u68C0\u67E5\u6743\u9650\u3001\u78C1\u76D8\u548C\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002": "Environment setup did not finish. Check permissions, disk space and network access before retrying.",
+  "\u6B63\u5728\u6838\u5BF9\u5E76\u51C6\u5907\u72EC\u7ACB\u6E90\u7801\u3002": "Checking and preparing an independent checkout.",
+  "\u6B63\u5728\u4F20\u8F93\u5E76\u6821\u9A8C\u4F9D\u8D56\u3002": "Transferring and verifying dependencies.",
+  "\u6B63\u5728\u9694\u79BB\u5B89\u88C5\u9501\u5B9A\u4F9D\u8D56\u3002": "Installing pinned dependencies in isolation.",
+  "\u6B63\u5728\u590D\u6838\u6E90\u7801\u4E0E\u4F9D\u8D56\u7248\u672C\u3002": "Verifying source and dependency versions.",
+  "\u4F9D\u8D56\u4E0B\u8F7D\u53D1\u751F\u672A\u6388\u6743\u7684\u91CD\u5B9A\u5411\u3002": "Blocked a package download redirect to an unapproved host.",
+  "AGH \u4E3B\u673A\u4E0B\u8F7D\u4F9D\u8D56\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u6216\u5207\u6362\u955C\u50CF\u3002": "Package download failed on the AGH host. Check network access or switch mirrors.",
+  "\u4E0D\u5B89\u5168\u7684\u4E0B\u8F7D\u7F13\u5B58\u3002": "Unsafe download cache.",
+  "\u4E0B\u8F7D\u8303\u56F4\u5F02\u5E38\uFF0C\u8BF7\u91CD\u65B0\u51C6\u5907\u73AF\u5883\u3002": "Invalid download range. Retry environment setup.",
+  "\u4F20\u8F93\u4E2D\u65AD\uFF0C\u91CD\u8BD5\u5C06\u590D\u7528\u5DF2\u4E0B\u8F7D\u7684\u6570\u636E\u3002": "Transfer interrupted. Retry to reuse downloaded data.",
+  "\u4F9D\u8D56\u5927\u5C0F\u6216 SHA-256 \u6821\u9A8C\u5931\u8D25\uFF0C\u672A\u5B89\u88C5\u3002": "Package size or SHA-256 mismatch. Installation stopped.",
+  "Python \u5F00\u53D1\u5305\u7F3A\u5C11\u5934\u6587\u4EF6\u3002": "Missing headers in the Python development archive.",
+  "\u8BF7\u68C0\u67E5\u9694\u79BB\u73AF\u5883\u4E2D\u7684 ninja\u3002": "Check ninja in the isolated environment.",
+  "\u51C6\u5907\u540E\u7684\u6E90\u7801\u672A\u901A\u8FC7\u63D0\u4EA4\u4E0E\u6307\u7EB9\u6821\u9A8C\u3002": "The new checkout failed commit or fingerprint verification.",
+  "\u5DF2\u51C6\u5907\u7684\u73AF\u5883\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\uFF0C\u4E0D\u4F1A\u8986\u76D6\u73B0\u6709\u6587\u4EF6\u3002": "The prepared environment changed. Check again. Existing files will not be overwritten.",
+  "\u8FDC\u7AEF\u4E0B\u8F7D\u5931\u8D25\uFF0C\u8BF7\u5207\u6362\u955C\u50CF\u6216\u7531 AGH \u4E3B\u673A\u4F20\u8F93\u3002": "Server download failed. Switch mirrors or transfer through the AGH host.",
+  "\u5B89\u88C5\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u76EE\u6807\u76EE\u5F55\u4E2D\u7684 install.log\u3002\u91CD\u8BD5\u4F1A\u590D\u7528\u5DF2\u6821\u9A8C\u6587\u4EF6\u3002": "Installation failed. See install.log in the target directory. Retrying will reuse verified files.",
+  "\u9700\u8981\u5B8C\u6574\u7684 SGLang Git \u63D0\u4EA4\u3002\u8BF7\u91CD\u65B0\u68C0\u6D4B\uFF0C\u6216\u6307\u5B9A\u5305\u542B\u8BE5\u63D0\u4EA4\u7684\u670D\u52A1\u5668\u4ED3\u5E93\u3002": "A full SGLang commit is required. Check again or specify a server repository containing it.",
+  "\u65E0\u6CD5\u4ECE\u670D\u52A1\u5668\u4ED3\u5E93\u8BFB\u53D6\u8BE5\u63D0\u4EA4\u3002\u8BF7\u9009\u62E9\u5305\u542B\u5B8C\u6574 Git \u5BF9\u8C61\u7684\u72EC\u7ACB\u4ED3\u5E93\uFF0C\u6216\u6E05\u7A7A\u6E90\u7801\u8DEF\u5F84\u540E\u4ECE GitHub \u83B7\u53D6\u3002": "Commit not readable. Select an independent repository with all Git objects or clear the path to fetch from GitHub.",
+  "GitHub \u65E0\u6CD5\u63D0\u4F9B\u8BE5\u63D0\u4EA4\u3002\u8BF7\u68C0\u67E5\u670D\u52A1\u5668\u7F51\u7EDC\uFF0C\u6216\u6307\u5B9A\u5305\u542B\u8BE5\u63D0\u4EA4\u7684\u670D\u52A1\u5668\u4ED3\u5E93\u3002": "Could not fetch this commit from GitHub. Check the server network or select a server repository containing the commit.",
+  "GitHub \u65E0\u6CD5\u63D0\u4F9B\u8BE5\u63D0\u4EA4\u3002\u8BF7\u68C0\u67E5 AGH \u4E3B\u673A\u7F51\u7EDC\uFF0C\u6216\u6307\u5B9A\u5305\u542B\u8BE5\u63D0\u4EA4\u7684\u670D\u52A1\u5668\u4ED3\u5E93\u3002": "Could not fetch this commit from GitHub. Check the AGH host network or select a server repository containing the commit.",
+  "\u8BF7\u5728 AGH \u4E3B\u673A\u5B89\u88C5 Git\uFF0C\u5E76\u786E\u8BA4\u4E0B\u8F7D\u76EE\u5F55\u53EF\u5199\u3001\u7A7A\u95F4\u5145\u8DB3\u3002": "Install Git on the AGH host and check download directory permissions and free space.",
+  "SGLang \u6E90\u7801\u5305\u4E0D\u5B8C\u6574\u6216\u4E0E\u63D0\u4EA4\u4E0D\u7B26\uFF0C\u8BF7\u91CD\u65B0\u4F20\u8F93\u3002": "The SGLang source pack is incomplete or does not match the commit. Retry the transfer.",
+  "\u65E0\u6CD5\u521B\u5EFA\u72EC\u7ACB\u7684 SGLang \u68C0\u51FA\u3002\u8BF7\u68C0\u67E5\u670D\u52A1\u5668 Git\u3001\u78C1\u76D8\u7A7A\u95F4\u548C\u76EE\u5F55\u6743\u9650\u3002": "Cannot create an independent SGLang checkout. Check Git, disk space and directory permissions on the server.",
+  "SGLang \u68C0\u51FA\u672A\u901A\u8FC7\u63D0\u4EA4\u548C\u5B8C\u6574\u6027\u6821\u9A8C\u3002\u8BF7\u68C0\u67E5\u6E90\u7801\u3001\u7B26\u53F7\u94FE\u63A5\u548C Git \u914D\u7F6E\u3002": "SGLang checkout failed commit or integrity verification. Check the source, symlinks and Git configuration.",
+  "\u6258\u7BA1\u7684 SGLang \u6E90\u7801\u5DF2\u66F4\u6539\uFF0C\u672A\u8986\u76D6\u4EFB\u4F55\u6587\u4EF6\u3002\u8BF7\u4FDD\u7559\u6539\u52A8\u540E\u91CD\u65B0\u51C6\u5907\u3002": "Managed SGLang source was modified. Nothing was overwritten. Save your changes before preparing it again.",
   "\u90E8\u7F72\u5305\u683C\u5F0F\u65E0\u6548\u6216\u5185\u5BB9\u4E0D\u5B8C\u6574\u3002": "The deployment package is malformed or incomplete.",
   "\u65E0\u6CD5\u8BBF\u95EE\u90E8\u7F72\u6587\u4EF6\u3002\u8BF7\u68C0\u67E5\u8FDC\u7AEF\u76EE\u5F55\u6743\u9650\u3001\u53EF\u7528\u7A7A\u95F4\u548C\u6587\u4EF6\u5B8C\u6574\u6027\u3002": "Cannot access deployment files. Check remote directory permissions, free space, and file integrity.",
   "\u7248\u672C\u4E0E\u9A71\u52A8": "Version and drivers",
@@ -1319,17 +1373,27 @@ var environment_default = {
   "{0} \u4E3A\u7A7A\u6216\u8D85\u8FC7 {1} KiB\u3002": "{0} is empty or exceeds {1} KiB.",
   "\u6587\u4EF6\u5728\u68C0\u6D4B\u671F\u95F4\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u3002": "The file changed during inspection. Check it again.",
   "\u8BF7\u4F7F\u7528\u5DE5\u4F5C\u533A\u5916\u3001\u4E0E\u5176\u4ED6\u8F93\u5165\u5206\u5F00\u4E14\u4E0D\u542B\u7B26\u53F7\u94FE\u63A5\u6216 {root} \u7684\u771F\u5B9E\u8DEF\u5F84\u3002": "Use a real path outside the workspace, separate from other inputs, with no symlinks or {root}.",
-  "\u8BF7\u4F7F\u7528\u6CA1\u6709\u81EA\u5B9A\u4E49 Git \u8FC7\u6EE4\u5668\u3001\u94A9\u5B50\u6216\u5DE5\u4F5C\u6811\u91CD\u5B9A\u5411\u7684\u5B98\u65B9\u72EC\u7ACB\u68C0\u51FA\u3002": "Use a standalone official checkout without custom Git filters, hooks, or working tree redirects.",
+  "\u8BF7\u4F7F\u7528\u6CA1\u6709\u81EA\u5B9A\u4E49 Git \u8FC7\u6EE4\u5668\u3001\u94A9\u5B50\u6216\u5DE5\u4F5C\u6811\u91CD\u5B9A\u5411\u7684\u72EC\u7ACB\u68C0\u51FA\u3002": "Use a standalone checkout without custom Git filters, hooks, or working tree redirects.",
   "\u5F15\u64CE\u7248\u672C\u9501\u4E0D\u7B26\uFF0C\u8BF7\u91CD\u65B0\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u3002": "The engine version does not match the lock. Initialize the workspace again.",
-  "\u5B89\u88C5\u7248\u4E0D\u80FD\u4F5C\u4E3A L3 \u539F\u7248\u3002\u8BF7\u68C0\u51FA\u5B98\u65B9 SGLang v0.5.22\uFF0C\u586B\u5199\u6E90\u7801\u8DEF\u5F84\u5E76\u91CD\u65B0\u68C0\u6D4B\u3001\u786E\u8BA4\u6307\u7EB9\u3002": "An installed package cannot serve as the L3 baseline. Check out official SGLang v0.5.22, enter the source path, repeat the checks, and confirm the fingerprint.",
-  "\u8BF7\u68C0\u67E5\u7CFB\u7EDF Git\uFF0C\u5E76\u4F7F\u7528\u5E72\u51C0\u7684\u5B98\u65B9 SGLang v0.5.22\uFF08baa9befa3815\uFF09\u68C0\u51FA\uFF0C\u4E0D\u80FD\u4F7F\u7528\u4FEE\u6539\u7248\u6216\u5DF2\u5B89\u88C5\u5305\u3002": "Check the system Git installation and use a clean official SGLang v0.5.22 checkout (baa9befa3815), not a modified version or installed package.",
-  "\u6E90\u7801\u6307\u7EB9\u6216\u5BFC\u5165\u8DEF\u5F84\u4E0D\u7B26\u3002\u8BF7\u4F7F\u7528\u72EC\u7ACB\u5B98\u65B9\u68C0\u51FA\uFF0C\u79FB\u9664\u5916\u90E8\u5171\u4EAB\u94FE\u63A5\u540E\u91CD\u65B0\u68C0\u6D4B\u3001\u786E\u8BA4\u3002": "The source fingerprint or import path does not match. Use a standalone official checkout, remove links to external shared code, then check and confirm again.",
-  "\u8BF7\u4F7F\u7528\u65E0\u6682\u5B58\u3001\u672A\u8DDF\u8E2A\u6587\u4EF6\u3001\u672A\u5B8C\u6210\u5408\u5E76\u6216\u5DE5\u4F5C\u6811\u6539\u52A8\u7684\u5B98\u65B9 v0.5.22 \u68C0\u51FA\u3002": "Use an official v0.5.22 checkout with no staged changes, untracked files, unfinished merges, or working tree changes.",
+  "\u5B89\u88C5\u7248\u4E0D\u80FD\u4F5C\u4E3A L3 \u539F\u7248\u3002\u8BF7\u586B\u5199\u5E72\u51C0\u7684 SGLang Git \u6E90\u7801\u8DEF\u5F84\uFF0C\u91CD\u65B0\u68C0\u6D4B\u5E76\u786E\u8BA4\u6307\u7EB9\u3002": "An installed package cannot serve as the L3 baseline. Enter a clean SGLang Git checkout path, repeat the checks, and confirm the fingerprint.",
+  "\u8BF7\u68C0\u67E5\u7CFB\u7EDF Git\uFF0C\u5E76\u4F7F\u7528\u6709\u5B8C\u6574\u63D0\u4EA4\u8BB0\u5F55\u7684\u5E72\u51C0 SGLang \u6E90\u7801\u3002": "Check the system Git installation and use a clean SGLang checkout with a full commit ID.",
+  "\u6E90\u7801\u6307\u7EB9\u6216\u5BFC\u5165\u8DEF\u5F84\u4E0D\u7B26\u3002\u8BF7\u4F7F\u7528\u72EC\u7ACB\u68C0\u51FA\uFF0C\u79FB\u9664\u5916\u90E8\u5171\u4EAB\u94FE\u63A5\u540E\u91CD\u65B0\u68C0\u6D4B\u3001\u786E\u8BA4\u3002": "The source fingerprint or import path does not match. Use a standalone checkout, remove links to external shared code, then check and confirm again.",
+  "\u8BF7\u4F7F\u7528\u65E0\u6682\u5B58\u3001\u672A\u8DDF\u8E2A\u6587\u4EF6\u3001\u672A\u5B8C\u6210\u5408\u5E76\u6216\u5DE5\u4F5C\u6811\u6539\u52A8\u7684 SGLang \u68C0\u51FA\u3002": "Use a SGLang checkout with no staged changes, untracked files, unfinished merges, or working tree changes.",
+  "\u65E0\u6CD5\u8BFB\u53D6 SGLang \u7684 python/pyproject.toml\uFF0C\u8BF7\u68C0\u67E5\u6E90\u7801\u548C\u9879\u76EE\u4F9D\u8D56\u58F0\u660E\u3002": "Cannot read python/pyproject.toml. Check the SGLang source and its dependency declarations.",
+  "SGLang \u7684 python/pyproject.toml \u4F7F\u7528\u4E86\u6682\u4E0D\u652F\u6301\u7684 {0} \u7248\u672C\u8981\u6C42\u3002": "The {0} version requirement in SGLang\u2019s python/pyproject.toml is not supported.",
+  "SGLang \u7684 python/pyproject.toml \u7F3A\u5C11 {0} \u7684\u7248\u672C\u8981\u6C42\u3002": "SGLang\u2019s python/pyproject.toml has no version requirement for {0}.",
+  "\u5F53\u524D Python \u65E0\u6CD5\u89E3\u6790\u4F9D\u8D56\u58F0\u660E\uFF0C\u8BF7\u51C6\u5907 Python 3.12 \u5DE5\u4F5C\u533A\u540E\u91CD\u65B0\u68C0\u6D4B\u3002": "This Python cannot read the dependency declarations. Prepare a Python 3.12 workspace and check again.",
+  "\u63A8\u7406\u73AF\u5883\u7F3A\u5C11 {0}\uFF0C\u8BF7\u5B89\u88C5\u5B8C\u6574\u7684\u5305\u548C\u7248\u672C\u5143\u6570\u636E\u3002": "The inference environment is missing {0}. Install the complete package, including its version metadata.",
+  "\u65E0\u6CD5\u4ECE\u5B89\u88C5\u8BB0\u5F55\u6216\u672C\u5730 Git \u4ED3\u5E93\u786E\u8BA4\u5BF9\u5E94\u63D0\u4EA4\uFF0C\u8BF7\u624B\u52A8\u6307\u5B9A\u6E90\u7801\u3002": "Neither the installation metadata nor a local Git repository identifies the matching commit. Select the source manually.",
+  "\u5DF2\u5B89\u88C5\u7684 SGLang \u5BF9\u5E94\u63D0\u4EA4 {0}\uFF0C\u5F53\u524D\u6E90\u7801\u4E3A {1}\u3002": "The installed SGLang matches commit {0}, but the current checkout is at {1}.",
+  "SGLang \u8981\u6C42 {0}\uFF0C\u5F53\u524D\u7248\u672C\u4E3A {1}\u3002\u8BF7\u5207\u6362\u5230\u5339\u914D\u7684\u865A\u62DF\u73AF\u5883\u3002": "SGLang requires {0}, but found {1}. Select a matching virtual environment.",
+  "\u65E0\u6CD5\u786E\u8BA4\u865A\u62DF\u73AF\u5883\u4E2D\u7684 {0} \u7248\u672C\uFF0C\u8BF7\u68C0\u67E5\u5B89\u88C5\u548C\u7248\u672C\u5143\u6570\u636E\u3002": "Cannot identify the {0} version in this virtual environment. Check the installation and its version metadata.",
   "\u8BF7\u5728\u670D\u52A1\u5668\u73AF\u5883\u4E2D\u6307\u5B9A\u5DF2\u6709 SGLang \u865A\u62DF\u73AF\u5883\u7684 bin/python \u5E76\u91CD\u65B0\u68C0\u6D4B\u3002": "In Server setup, specify bin/python in an existing SGLang virtual environment and run the checks again.",
   "\u8BF7\u9009\u62E9\u53EF\u6267\u884C\u7684 Linux \u865A\u62DF\u73AF\u5883 bin/python\u3002": "Select an executable bin/python in a Linux virtual environment.",
   "\u8BF7\u9009\u62E9 Linux Python \u4E8C\u8FDB\u5236\u7A0B\u5E8F\uFF0C\u4E0D\u652F\u6301\u542F\u52A8\u811A\u672C\u3002": "Select a Linux Python binary. Launcher scripts are not supported.",
-  "\u8BF7\u68C0\u67E5\u865A\u62DF\u73AF\u5883 pyvenv.cfg \u4E2D\u7684 Python \u7248\u672C\u3002": "Check the Python version in the virtual environment\u2019s pyvenv.cfg.",
-  "\u8BF7\u5728\u9009\u5B9A\u865A\u62DF\u73AF\u5883\u5B89\u88C5\u5B8C\u6574\u7684\u5305\uFF08\u542B\u7248\u672C\u5143\u6570\u636E\uFF09\uFF1A{0}": "Install the complete packages, including version metadata, in the selected virtual environment: {0}",
+  "\u65E0\u6CD5\u786E\u8BA4 Python \u7248\u672C\uFF0C\u8BF7\u68C0\u67E5 pyvenv.cfg \u6216 Conda \u7684 Python \u5B89\u88C5\u8BB0\u5F55\u3002": "Cannot identify the Python version. Check pyvenv.cfg or the Conda Python installation record.",
+  "\u63A8\u7406\u89E3\u91CA\u5668\u4E0E site-packages \u8DEF\u5F84\u6216\u7248\u672C\u4E0D\u7B26\u3002": "The inference interpreter and site-packages paths or versions do not match.",
+  "\u63A8\u7406\u73AF\u5883\u4E2D\u7684\u6587\u4EF6\u8FC7\u591A\uFF0C\u65E0\u6CD5\u5B8C\u6574\u68C0\u67E5\u7248\u672C\u3002": "The inference environment has too many files to check every package version.",
   "\u8BF7\u4E3A\u6240\u9009\u865A\u62DF\u73AF\u5883\u5B89\u88C5\u4E0E NVIDIA \u9A71\u52A8\u517C\u5BB9\u7684 CUDA \u7248 PyTorch\u3002": "Install a CUDA build of PyTorch compatible with the NVIDIA driver in the selected virtual environment.",
   "\u8BF7\u5B89\u88C5 NVIDIA Nsight Systems\uFF0C\u5E76\u586B\u5199 nsys \u53EF\u6267\u884C\u6587\u4EF6\u7684\u7EDD\u5BF9\u8DEF\u5F84\u3002": "Install NVIDIA Nsight Systems and enter the absolute path to the nsys executable.",
   "\u8BF7\u586B\u5199\u53EF\u6267\u884C\u7684 NVIDIA Nsight Systems nsys \u7EDD\u5BF9\u8DEF\u5F84\u3002": "Enter the absolute path to the NVIDIA Nsight Systems nsys executable.",
@@ -1362,10 +1426,11 @@ var environment_default = {
   "GSM8K \u7B2C {0} \u9898\u7F3A\u5C11 question \u6216\u5B8C\u6574 answer\uFF08\u542B #### \u6570\u503C\uFF09\u3002": "GSM8K item {0} needs a question and a complete answer, including #### followed by a number.",
   "\u5B9E\u9A8C\u4E3B\u673A": "Experiment host",
   "\u9700\u8981 Linux \u548C Python 3.12 \u5DE5\u4F5C\u533A\u3002": "The workspace requires Linux and Python 3.12.",
-  "\u5B98\u65B9 SGLang": "Official SGLang",
-  "\u8BF7\u68C0\u67E5\u5B98\u65B9 Git \u68C0\u51FA\u3001\u5DE5\u4F5C\u6811\u53CA\u8BFB\u53D6\u6743\u9650\u3002": "Check the official Git checkout, working tree, and read permissions.",
+  "\u8BF7\u68C0\u67E5 Git \u68C0\u51FA\u3001\u5DE5\u4F5C\u6811\u53CA\u8BFB\u53D6\u6743\u9650\u3002": "Check the Git checkout, working tree, and read permissions.",
+  "\u4F9D\u8D56\u517C\u5BB9\u6027": "Dependency compatibility",
+  "\u5173\u952E\u4F9D\u8D56\u7B26\u5408\u6E90\u7801\u58F0\u660E\uFF0C\u5B9E\u9645\u542F\u52A8\u7531 S0 \u9A8C\u8BC1\u3002": "Key dependencies match the source requirements. S0 verifies that the server starts.",
   "{0}\uFF08\u53EA\u8BFB\u68C0\u67E5\uFF09": "{t0} (read-only check)",
-  "\u8BF7\u68C0\u67E5 bin/python\u3001pyvenv.cfg \u53CA\u865A\u62DF\u73AF\u5883\u4E2D\u7684 CUDA \u7248 PyTorch\u3001NumPy\u3001Transformers\u3002": "Check bin/python, pyvenv.cfg, CUDA-enabled PyTorch, NumPy, and Transformers in the virtual environment.",
+  "\u8BF7\u68C0\u67E5 bin/python\u3001\u865A\u62DF\u73AF\u5883\u7684\u7248\u672C\u8BB0\u5F55\u53CA CUDA \u7248 PyTorch\u3001NumPy\u3001Transformers\u3002": "Check bin/python, the environment\u2019s version metadata, CUDA-enabled PyTorch, NumPy, and Transformers.",
   "\u8BF7\u5728\u63A8\u7406\u865A\u62DF\u73AF\u5883\u5B89\u88C5 ninja\uFF0C\u5E76\u68C0\u67E5 bin/ninja \u7684\u6267\u884C\u6743\u9650\u3002": "Install ninja in the inference virtual environment and check execute permissions for bin/ninja.",
   "\u8BF7\u5B89\u88C5 Nsight Systems \u5E76\u6307\u5B9A\u53EF\u6267\u884C\u7684 nsys \u8DEF\u5F84\u3002": "Install Nsight Systems and specify the path to the nsys executable.",
   "\u6A21\u578B\u4E0E\u8D1F\u8F7D\u534F\u8BAE": "Model and workload protocol",
@@ -1396,7 +1461,7 @@ var environment_default = {
   "\u4E0D\u80FD\u4EE3\u8868\u901A\u7528\u8D28\u91CF\uFF1B\u5192\u70DF\u4EC5\u9A8C\u8BC1\u8BF7\u6C42\u6267\u884C\u4E0E\u8F93\u51FA\u957F\u5EA6\u3002": "Not a measure of overall quality. The smoke test checks only request execution and output length.",
   "\u51BB\u7ED3\u5206\u8BCD\u8F93\u5165\u3001\u4EFB\u52A1\u548C\u8BC4\u5206\u5668\uFF0C\u5206\u5C42\u5212\u5206\u5F00\u53D1\u96C6\u4E0E\u5C01\u5B58\u96C6\u3002": "Freeze tokenized inputs, tasks, and the grader. Use a stratified split for the development and holdout sets.",
   "\u542F\u52A8\u786E\u8BA4\u4E0E\u7AD9\u70B9\u4E0D\u4E00\u81F4": "Launch confirmation does not match the site",
-  "\u8BF7\u4F7F\u7528\u672A\u4FEE\u6539\u7684 SGLang v0.5.22 \u5B98\u65B9\u6E90\u7801": "Use the unmodified official SGLang v0.5.22 source",
+  "\u8BF7\u4F7F\u7528\u9884\u68C0\u65F6\u786E\u8BA4\u7684\u5E72\u51C0 SGLang \u6E90\u7801\u63D0\u4EA4": "Use the clean SGLang commit confirmed during preflight",
   "\u6D4B\u91CF\u811A\u672C\u6216\u51BB\u7ED3\u534F\u8BAE\u53D1\u751F\u53D8\u5316": "The measurement script or frozen protocol changed",
   "\u7AD9\u70B9\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4": "The site changed. Confirm again",
   "\u53C2\u8003\u76EE\u5F55\u6216\u7AD9\u70B9\u5FEB\u7167\u65E0\u6548": "Invalid reference directory or site snapshot",
@@ -1616,7 +1681,7 @@ var research_default = {
   "\u51BB\u7ED3\u7684\u5B9E\u6D4B\u95E8\u69DB\u65E0\u6548\u3002": "The frozen test threshold is invalid.",
   "\u5DF2\u6709\u5019\u9009\u5B9E\u9A8C\uFF0C\u4E0D\u80FD\u91CD\u590D\u5F00\u53D1\u3002": "A candidate experiment already exists. Development cannot be repeated.",
   "\u6846\u67B6\u6E90\u7801\u8DEF\u5F84\u4E0E\u51BB\u7ED3\u914D\u7F6E\u4E0D\u4E00\u81F4\u3002": "The framework source path differs from the frozen settings.",
-  "\u5B98\u65B9\u6E90\u7801\u6307\u7EB9\u6216\u5DE5\u4F5C\u6811\u53D1\u751F\u53D8\u5316\u3002": "The upstream source fingerprint or working tree changed.",
+  "SGLang \u6E90\u7801\u63D0\u4EA4\u3001\u6307\u7EB9\u6216\u5DE5\u4F5C\u6811\u53D1\u751F\u53D8\u5316\u3002": "The SGLang commit, source fingerprint or working tree changed.",
   "\u6A21\u578B\u8DEF\u5F84\u6216\u5F00\u53D1\u73AF\u5883\u4E0D\u5B89\u5168\u3002": "The model path or development environment is unsafe.",
   "\u6A21\u578B\u6587\u4EF6\u6216\u63A8\u7406\u89E3\u91CA\u5668\u53D1\u751F\u53D8\u5316\u3002": "The model files or inference interpreter changed.",
   "\u5F00\u53D1\u671F\u95F4\u7AD9\u70B9\u53D1\u751F\u53D8\u5316\u3002": "The environment changed during development.",
@@ -2435,6 +2500,89 @@ var setup_default = {
   "\u751F\u6548\u914D\u7F6E\u5DF2\u66F4\u6539\uFF0C\u5DF2\u4FDD\u7559\u8349\u7A3F\u3002\u8BF7\u6838\u5BF9\u76EE\u6807\u670D\u52A1\u5668\u540E\u91CD\u65B0\u68C0\u6D4B\u3002": "Active settings changed. Your draft is preserved. Verify the target server and check again.",
   "\u6709\u672A\u751F\u6548\u7684\u8349\u7A3F\u3002\u8BF7\u6062\u590D\u751F\u6548\u914D\u7F6E\uFF0C\u6216\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u8349\u7A3F\u540E\u518D\u6253\u5F00 L3 \u5411\u5BFC\u3002": "You have an inactive draft. Restore the active settings or check and initialize the draft before opening the L3 wizard.",
   "\u5F53\u524D\u68C0\u6D4B\u7ED3\u679C\u4E0E\u5DE5\u4F5C\u533A\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u5148\u91CD\u65B0\u68C0\u6D4B\u670D\u52A1\u5668\u73AF\u5883\u3002": "The check results do not match the workspace. Check the server environment again first.",
+  // Remote environment discovery, preview and explicit approval
+  "\u53EA\u8BFB\u68C0\u6D4B": "Read-only check",
+  "\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python": "Remote workspace Python",
+  "\u4E09\u5957 Python \u5206\u522B\u505A\u4EC0\u4E48\uFF1F": "Why are there three Python runtimes?",
+  "\u672C\u5730 Python \u5728 AGH \u4E3B\u673A\u4E0A\u8FD0\u884C\u63D2\u4EF6\u3002\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u7528 Python 3.12 \u7BA1\u7406\u4EFB\u52A1\u3002\u63A8\u7406 Python \u8FD0\u884C SGLang\uFF0C\u7248\u672C\u7531\u5B83\u7684\u4F9D\u8D56\u51B3\u5B9A\uFF0C\u4E0D\u5FC5\u548C\u524D\u4E24\u8005\u76F8\u540C\u3002": "Local Python runs the plugin on the AGH host. The remote workspace uses Python 3.12 to manage jobs. Inference Python runs SGLang and only needs to match its dependencies, not the other two runtimes.",
+  "\u63D2\u4EF6\u6258\u7BA1": "Plugin-managed",
+  "\u9700\u8981 3.12": "3.12 required",
+  "\u8BF7\u5148\u5728\u7B2C 2 \u6B65\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12\u3002": "Prepare Python 3.12 for the remote workspace in step 2 first.",
+  "L3 \xB7 \u53E6\u9700 S0 \u9A8C\u8BC1": "L3 \xB7 Separate S0 check required",
+  "L3 \xB7 \u53C2\u8003\u5B9E\u9A8C\u68C0\u67E5\u901A\u8FC7": "L3 \xB7 Reference check passed",
+  "\u67E5\u770B\u63A8\u8350\u73AF\u5883": "View recommendation",
+  "\u6B63\u5728\u6BD4\u8F83\u5176\u4ED6\u5019\u9009\uFF0C\u5C1A\u672A\u66F4\u6539\u672C\u6B21\u68C0\u6D4B\u7684\u8DEF\u5F84\u3002": "Comparing another candidate. The paths used for this check have not changed.",
+  "\u5220\u9664\u6258\u7BA1\u76EE\u5F55": "Removing managed directory",
+  "\u624B\u52A8\u586B\u5199\u8DEF\u5F84": "Enter paths manually",
+  "\u672A\u53D1\u73B0\u53EF\u590D\u7528\u7684\u63A8\u7406\u73AF\u5883\u3002\u53EF\u51C6\u5907\u72EC\u7ACB\u73AF\u5883\uFF0C\u6216\u624B\u52A8\u6307\u5B9A\u53EF\u4FE1\u7684\u63A8\u7406 Python \u548C\u6E90\u7801\u3002": "No reusable inference environment found. Create an isolated environment or enter paths to a trusted inference Python and source checkout.",
+  "\u9009\u62E9\u5DF2\u53D1\u73B0\u7684\u73AF\u5883\uFF08{0}\uFF09": "Detected environments ({0})",
+  "L3 \u4F9D\u8D56\u9759\u6001\u5339\u914D": "L3 dependencies match \xB7 Static check",
+  "L3 \u4F9D\u8D56\u5F85\u6838\u5BF9": "Review L3 dependencies",
+  "L3 \u6E90\u7801\u5F85\u5339\u914D": "Match source for L3",
+  "\u4F18\u5148\u590D\u7528": "Preferred for reuse",
+  "\u76EE\u6807\u63D0\u4EA4\uFF1A": "Target commit: ",
+  "\u672A\u786E\u5B9A\u51C6\u786E\u63D0\u4EA4\uFF0C\u4E0D\u4F1A\u6309\u76F8\u8FD1\u7248\u672C\u731C\u6D4B\u3002": "Exact commit unresolved. Nearby versions will not be substituted.",
+  "\u7248\u672C\u4E0E\u4F9D\u8D56 \xB7 {0} \u9879\u9700\u6838\u5BF9": "Versions and dependencies \xB7 Review {0}",
+  "\u67E5\u770B\u4F9D\u8D56\u7248\u672C": "View dependency versions",
+  "\u4EC5\u4F7F\u7528\u6B64\u63A8\u7406 Python \u5E76\u68C0\u6D4B": "Check with this inference Python only",
+  "\u4F7F\u7528\u63A8\u8350\u73AF\u5883\u5E76\u68C0\u6D4B": "Check with the recommended environment",
+  "\u4F7F\u7528\u6B64\u73AF\u5883\u5E76\u68C0\u6D4B": "Check with this environment",
+  "\u51C6\u5907\u65B9\u5F0F": "Preparation method",
+  "\u4FDD\u7559\u63A8\u7406\u73AF\u5883\uFF0C\u51C6\u5907\u5339\u914D\u6E90\u7801": "Keep inference environment, match source",
+  "\u65B0\u5EFA\u9694\u79BB\u63A8\u7406\u73AF\u5883": "Create isolated inference environment",
+  "\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12": "Prepare Python 3.12 for the remote workspace",
+  "\u51C6\u5907\u73AF\u5883\u4E0E\u7BA1\u7406\u76EE\u5F55": "Prepare an environment or manage directories",
+  "\u51C6\u5907\u9694\u79BB\u63A8\u7406\u73AF\u5883": "Prepare an isolated inference environment",
+  "\u5148\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12\u3002\u7531 AGH \u4E3B\u673A\u4E0B\u8F7D\u5E76\u4F20\u5230\u8FDC\u7AEF\u7528\u6237\u76EE\u5F55\uFF0C\u4E0D\u4FEE\u6539\u7CFB\u7EDF Python\u3002\u5B8C\u6210\u540E\u91CD\u65B0\u68C0\u6D4B\u63A8\u7406\u73AF\u5883\u3002": "First, the AGH host downloads Python 3.12 and transfers it to your home directory on the server for the remote workspace. System Python stays unchanged. Inference environments are checked again afterward.",
+  "\u6309\u5B89\u88C5\u7248\u672C\u67E5\u627E\u51C6\u786E\u63D0\u4EA4\uFF0C\u72EC\u7ACB\u68C0\u51FA\u6E90\u7801\u3002\u4E0D\u5207\u6362\u73B0\u6709\u4ED3\u5E93\uFF0C\u4E0D\u66F4\u65B0\u63A8\u7406\u4F9D\u8D56\u3002": "Find the exact commit for the installed version and create a separate checkout. Existing repositories and inference dependencies stay unchanged.",
+  "\u4E3A Linux x86_64\uFF08glibc\uFF09\u65B0\u5EFA Python 3.12\u3001\u56FA\u5B9A\u7248\u672C\u7684 SGLang \u548C\u4F9D\u8D56\u3002\u4E0D\u4F1A\u5B89\u88C5\u7CFB\u7EDF\u9A71\u52A8\u3001CUDA Toolkit \u6216\u6A21\u578B\u6743\u91CD\u3002": "Create a Python 3.12 environment on Linux x86_64 (glibc) with pinned SGLang and dependencies. Does not install system drivers, the CUDA Toolkit or model weights.",
+  "\u5B89\u88C5\u76EE\u5F55\u4E0E\u4E0B\u8F7D\u65B9\u5F0F": "Location and download options",
+  "\u670D\u52A1\u5668\u6570\u636E\u76D8\u76EE\u5F55": "Data directory on the server",
+  "\u7559\u7A7A\u4F7F\u7528\u9ED8\u8BA4\u76EE\u5F55": "Leave blank for the default directory",
+  "\u53EF\u6307\u5B9A\u5DF2\u6709\u3001\u53EF\u5199\u7684 Linux \u7EDD\u5BF9\u8DEF\u5F84\u3002\u9884\u89C8\u65F6\u68C0\u67E5\u8BE5\u76EE\u5F55\u6240\u5728\u78C1\u76D8\u7684\u53EF\u7528\u7A7A\u95F4\u3002": "Enter an absolute path to an existing writable Linux directory. The preview checks free space on that disk.",
+  "\u4E0B\u8F7D\u65B9\u5F0F": "Download method",
+  "\u590D\u7528\u5DF2\u51C6\u5907\u7684\u73AF\u5883": "Reuse prepared environment",
+  "\u4F7F\u7528\u670D\u52A1\u5668\u5DF2\u6709 Git \u5BF9\u8C61": "Use Git objects already on the server",
+  "GPU \u670D\u52A1\u5668\u76F4\u63A5\u4E0B\u8F7D": "Download on the GPU server",
+  "AGH \u4E3B\u673A\u4E0B\u8F7D\u540E\u901A\u8FC7 SSH \u4E0A\u4F20": "Download on the AGH host and upload over SSH",
+  "Python \u5305\u6765\u6E90": "Python package index",
+  "\u6E05\u534E\u5927\u5B66\u955C\u50CF": "Tsinghua University mirror",
+  "\u9884\u89C8\u51C6\u5907\u4E0E\u6E05\u7406\u8BA1\u5212": "Preview setup and cleanup",
+  "\u6838\u5BF9\u51C6\u5907\u8BA1\u5212": "Review preparation plan",
+  "\u5339\u914D\u6E90\u7801": "Matching source",
+  "\u9694\u79BB\u63A8\u7406\u73AF\u5883": "Isolated inference environment",
+  "\u76EE\u6807\u76EE\u5F55": "Target directory",
+  "\u6240\u9700 / \u53EF\u7528": "Required / available",
+  "\u7EC4\u4EF6\u4E0E\u7248\u672C\uFF08{0}\uFF09": "Components and versions ({0})",
+  "\u7ECF AGH \u5BA1\u6279\u540E\u5199\u5165\u76EE\u6807\u76EE\u5F55\uFF0C\u4E0D\u66FF\u6362\u73B0\u6709\u4ED3\u5E93\u3001\u865A\u62DF\u73AF\u5883\u6216\u670D\u52A1\u3002\u5B8C\u6210\u540E\u586B\u5165\u8349\u7A3F\u5E76\u91CD\u65B0\u68C0\u6D4B\uFF0C\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u540E\u624D\u751F\u6548\u3002": "After AGH approval, files are written to the target directory. Existing repositories, environments and services are not replaced. The draft will be filled in and checked again. Only workspace initialization activates the changes.",
+  "\u786E\u8BA4\u51C6\u5907\u5E76\u91CD\u65B0\u68C0\u6D4B": "Confirm preparation and check again",
+  "\u6E05\u7406\u63D2\u4EF6\u6258\u7BA1\u7684\u76EE\u5F55": "Clean up plugin-managed directories",
+  "\u4EC5\u5217\u51FA\u5F53\u524D\u5B89\u88C5\u4F4D\u7F6E\u4E0B\u7531\u63D2\u4EF6\u521B\u5EFA\u7684\u76EE\u5F55\u3002\u8BF7\u5148\u786E\u8BA4\u6CA1\u6709\u5176\u4ED6\u4EFB\u52A1\u4F7F\u7528\u5B83\u4EEC\u3002": "Only directories created by the plugin at this location are listed. Check that no other jobs are using them before removal.",
+  "\u6B63\u5728\u4F7F\u7528\uFF0C\u4E0D\u80FD\u5220\u9664": "In use \xB7 Cannot remove",
+  "\u5220\u9664\u6B64\u76EE\u5F55": "Remove this directory",
+  "\u786E\u8BA4\u6C38\u4E45\u5220\u9664": "Confirm permanent removal",
+  "\u5220\u9664\u540E\u65E0\u6CD5\u6062\u590D\uFF1A": "This cannot be undone: ",
+  "\u5DF2\u5220\u9664\u6258\u7BA1\u76EE\u5F55\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u73AF\u5883\u3002": "Managed directory removed. Check the environment again.",
+  "GPU\u3001CUDA \u4E0E L3 \u9A8C\u8BC1": "GPU, CUDA and L3 validation",
+  "nvidia-smi \u663E\u793A\u7684\u662F\u9A71\u52A8\u652F\u6301\u7684\u6700\u9AD8 CUDA \u7248\u672C\uFF0C\u4E0D\u662F\u7CFB\u7EDF CUDA Toolkit \u6216 PyTorch \u7684 CUDA \u6784\u5EFA\u3002\u7F3A\u5C11\u9A71\u52A8\u6216\u7F16\u8BD1\u5DE5\u5177\u65F6\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458\u6309 GPU \u4E0E\u63A8\u7406\u73AF\u5883\u8981\u6C42\u5B89\u88C5\u3002": "nvidia-smi shows the highest CUDA version supported by the driver, not the system CUDA Toolkit or PyTorch CUDA build. Ask an administrator to install any missing drivers or build tools for this GPU and inference environment.",
+  "L3 \u8FD8\u9700\u8981 NVIDIA Nsight Systems\u3002\u8BF7\u6309 NVIDIA \u5B98\u65B9\u8BF4\u660E\u5B89\u88C5 Linux \u7248\uFF0C\u786E\u8BA4 nsys --version \u53EF\u7528\u3002\u7B2C 4 \u6B65\u4F1A\u81EA\u52A8\u67E5\u627E\uFF0C\u4E5F\u53EF\u586B\u5199 nsys \u7EDD\u5BF9\u8DEF\u5F84\u3002": "L3 also requires NVIDIA Nsight Systems. Follow NVIDIA\u2019s Linux installation instructions and verify nsys --version works. Step 4 searches for nsys automatically or accepts an absolute path.",
+  "\u9759\u6001\u5339\u914D\u4E0D\u4EE3\u8868\u6A21\u578B\u80FD\u542F\u52A8\u3002S0 \u5192\u70DF\u9A8C\u8BC1\u542F\u52A8\u548C\u8BF7\u6C42\uFF0C\u786E\u8BA4\u5C01\u5B58\u540E\u624D\u542F\u7528 L3\uFF1B\u5B8C\u6574\u6027\u80FD\u6D4B\u91CF\u548C\u4F18\u5316\u9A8C\u8BC1\u5728\u5B9E\u9A8C\u4E2D\u8FDB\u884C\u3002L1 / L2 \u4E0D\u8981\u6C42 S0 \u6216 nsys\u3002": "Static checks do not start the model. The S0 smoke test verifies startup and requests. Seal S0 separately to enable L3. Full performance measurement and optimization validation happen during experiments. L1 and L2 need neither S0 nor nsys.",
+  "\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6": "Environment preparation progress",
+  "\u5237\u65B0\u51C6\u5907\u72B6\u6001": "Refresh preparation status",
+  "\u91CD\u65B0\u9884\u89C8\u8BA1\u5212": "Preview plan again",
+  "\u505C\u6B62\u8DDF\u8E2A": "Stop tracking",
+  "\u505C\u6B62\u8DDF\u8E2A\uFF08\u4EFB\u52A1\u7EE7\u7EED\uFF09": "Stop tracking (job continues)",
+  "\u67E5\u770B\u5DF2\u6709\u51C6\u5907\u4EFB\u52A1": "View existing preparation job",
+  "\u5173\u95ED\u4EFB\u52A1\u72B6\u6001": "Dismiss job status",
+  "\u6B63\u5728\u6838\u5BF9\u76EE\u6807\u76EE\u5F55\u3001\u7A7A\u95F4\u4E0E\u6765\u6E90\u2026": "Checking the target directory, free space and origins\u2026",
+  "\u65E0\u6CD5\u751F\u6210\u8BA1\u5212": "Could not generate plan",
+  "\u6B63\u5728\u51C6\u5907\u73AF\u5883": "Preparing environment",
+  "\u51C6\u5907\u5B8C\u6210\uFF0C\u8BF7\u6838\u5BF9\u76EE\u6807\u670D\u52A1\u5668\u540E\u91CD\u65B0\u68C0\u6D4B\u3002": "Preparation complete. Check the target server and run detection again.",
+  "\u73AF\u5883\u51C6\u5907\u5931\u8D25": "Environment preparation failed",
+  "\u5F53\u524D\u6CA1\u6709\u51C6\u5907\u4EFB\u52A1\u3002": "No current preparation job.",
+  "\u672A\u80FD\u8BFB\u53D6\u8FDB\u5EA6\uFF0C\u8BF7\u5237\u65B0\u72B6\u6001\u540E\u518D\u64CD\u4F5C\u3002": "Could not read progress. Refresh the status before continuing.",
+  "\u672A\u786E\u8BA4\u64CD\u4F5C\u7ED3\u679C\uFF0C\u8BF7\u91CD\u65B0\u6838\u5BF9\u540E\u518D\u8BD5\u3002": "Operation outcome unknown. Check the result before trying again.",
+  "\u6B63\u5728\u8BFB\u53D6\u51C6\u5907\u4EFB\u52A1\u2026": "Loading preparation job\u2026",
   // Manual setup
   "\u5148\u6D4B\u8BD5 SSH \u8FDE\u63A5\uFF0C\u518D\u68C0\u67E5\u5B9E\u9A8C\u73AF\u5883\u3002\u4FDD\u5B58\u540E\uFF0C\u5DE5\u4F5C\u53F0\u624D\u4F1A\u5207\u6362\u670D\u52A1\u5668\u3002": "Test the SSH connection, then check the experiment environment. The workbench switches servers only after you save.",
   "\u91CD\u65B0\u52A0\u8F7D\u914D\u7F6E": "Reload settings",
@@ -2488,7 +2636,10 @@ var setup_default = {
   // L3 setup wizard and S0 run
   "L3 \u73AF\u5883\u521D\u59CB\u5316\u5411\u5BFC": "L3 setup wizard",
   "\u5237\u65B0\u72B6\u6001\u4E0E\u8D44\u6E90": "Refresh status and resources",
-  "\u5728\u670D\u52A1\u5668\u51C6\u5907\u5E72\u51C0\u7684\u5B98\u65B9 SGLang v0.5.22 Git \u6E90\u7801\uFF08baa9befa3815\uFF09\u3001\u5BF9\u5E94\u865A\u62DF\u73AF\u5883\u548C Nsight Systems\uFF08nsys\uFF09\u3002\u82E5\u672A\u56FA\u5B9A\u6E90\u7801\u6216\u89E3\u91CA\u5668\uFF0C\u8BF7\u56DE\u5230\u7B2C 1 \u6B65\u586B\u5199\u6E90\u7801\u76EE\u5F55\u548C\u865A\u62DF\u73AF\u5883\u7684 bin/python\uFF0C\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u3002\u5411\u5BFC\u4E0D\u4F1A\u5B89\u88C5\u4F9D\u8D56\u3002": "On the server, prepare a clean Git checkout of official SGLang v0.5.22 (baa9befa3815), its virtual environment and Nsight Systems (nsys). If the source or interpreter is not pinned, return to step 1, enter the source directory and the virtual environment\u2019s bin/python, then check and initialize again. The wizard does not install dependencies.",
+  "\u5B98\u65B9\u57FA\u7EBF\u7248\u672C\u548C\u5176\u4ED6 SGLang \u63D0\u4EA4\u90FD\u9700\u901A\u8FC7 S0 \u5192\u70DF\u5E76\u5355\u72EC\u786E\u8BA4\u5C01\u5B58\u3002\u5207\u6362\u63D0\u4EA4\u540E\u9700\u91CD\u65B0\u9A8C\u8BC1\uFF0C\u4E0D\u80FD\u8DE8\u63D0\u4EA4\u5957\u7528\u8865\u4E01\u3002\u4ECD\u53EF\u79BB\u7EBF\u68C0\u7D22\u516C\u5F00\u7ECF\u9A8C\uFF0C\u5E76\u9488\u5BF9\u5F53\u524D\u63D0\u4EA4\u7528 AI \u5F00\u53D1\u65B0\u8865\u4E01\uFF08SSH \u4F7F\u7528 AGH \u6A21\u578B\uFF0C\u540C\u673A Linux \u53EF\u7528 OpenCode\uFF09\u3002": "Both the official baseline and other SGLang commits require a passing S0 smoke test and separate confirmation to seal S0. Revalidate after switching commits. Patches cannot be applied across commits. You can still search public knowledge offline and develop new patches for this commit with AI. Use an AGH model over SSH or OpenCode on the same Linux host.",
+  "\u7B2C 2 \u6B65\u53EF\u590D\u7528\u63A8\u7406\u73AF\u5883\u3001\u5339\u914D\u5E72\u51C0\u7684 Git \u6E90\u7801\u6216\u65B0\u5EFA\u9694\u79BB\u73AF\u5883\u3002\u66F4\u65B0\u8DEF\u5F84\u540E\u987B\u91CD\u65B0\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u3002\u8BF7\u5728\u670D\u52A1\u5668\u5B89\u88C5 NVIDIA Nsight Systems\uFF0C\u786E\u8BA4 nsys --version \u53EF\u7528\uFF1B\u82E5\u672A\u81EA\u52A8\u627E\u5230\uFF0C\u8BF7\u586B\u5199\u7EDD\u5BF9\u8DEF\u5F84\u3002": "In step 2, reuse an inference environment, match a clean Git checkout or create an isolated environment. Initialize the workspace again after changing paths. Install NVIDIA Nsight Systems on the server, verify nsys --version works and enter its absolute path if not detected.",
+  "\u5B98\u65B9\u57FA\u7EBF\u7248\u672C": "Official baseline",
+  "\u5176\u4ED6\u63D0\u4EA4 \xB7 \u72EC\u7ACB S0 \u9A8C\u8BC1": "Other commit \xB7 Separate S0 validation",
   "\u670D\u52A1\u5668\u6A21\u578B": "Server model",
   "\u5192\u70DF\u670D\u52A1\u7AEF\u53E3": "Smoke test port",
   "nsys \u53EF\u6267\u884C\u6587\u4EF6\uFF08\u9009\u586B\uFF09": "nsys executable (optional)",
@@ -3951,8 +4102,8 @@ var paths = {
   hand: "M6 12V6a1.5 1.5 0 1 1 3 0v5-7a1.5 1.5 0 1 1 3 0v7-6a1.5 1.5 0 1 1 3 0v7-4a1.5 1.5 0 1 1 3 0v7c0 9-10 8-12 4l-4-7q-.5-3 2-2l2 2Z",
   target: "M12 1v4m0 14v4M1 12h4m14 0h4M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"
 };
-function icon(key, size2 = 17) {
-  return `<svg aria-hidden="true" width="${size2}" height="${size2}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
+function icon(key, size3 = 17) {
+  return `<svg aria-hidden="true" width="${size3}" height="${size3}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
 }
 function el(parent, tag, text2, cls) {
   const node = document.createElement(tag);
@@ -4052,13 +4203,13 @@ function element(tag, className, text2, original = false) {
   return node;
 }
 function facts(entries) {
-  const list = element("dl", "resource-facts");
+  const list2 = element("dl", "resource-facts");
   for (const [label2, value, localized] of entries) {
     const item = element("div");
     item.append(element("dt", "", label2), element("dd", "", value ?? "\u2014", !localized));
-    list.append(item);
+    list2.append(item);
   }
-  return list;
+  return list2;
 }
 function usage(label2, value, max, description) {
   const row = element("div", "resource-usage");
@@ -4772,12 +4923,12 @@ function renderStats(container, rows) {
   });
   while (container.childElementCount > rows.length) container.lastChild.remove();
 }
-function captureRow(list, number, open) {
+function captureRow(list2, number, open) {
   const item = document.createElement("details");
-  list.prepend(item);
+  list2.prepend(item);
   const heading = el(item, "summary");
   const body = el(item, "div");
-  const modes = el(body, "p", "", "muted");
+  const modes2 = el(body, "p", "", "muted");
   const lines = el(body, "p");
   const reason = raw("");
   el(body, "p", "\u539F\u56E0\uFF1A", "diagnostic").append(reason);
@@ -4795,7 +4946,7 @@ function captureRow(list, number, open) {
       const version = attempt ? ` \xB7 \u7B2C ${attempt} \u7248\u8349\u7A3F` : "";
       heading.textContent = `\u8BF7\u6C42 #${number}${version} \xB7 ${captureState(status)}`;
       heading.classList.toggle("dev-reason", status === "unknown" || status === "blocked");
-      modes.textContent = `\u7533\u8BF7\uFF1A${mode === "latency" ? "\u8017\u65F6\u5206\u5E03" : "\u72EC\u7ACB\u56DE\u653E"}` + (actual_mode ? ` \xB7 \u5B9E\u9645\uFF1A${captureMode(actual_mode)}` : "");
+      modes2.textContent = `\u7533\u8BF7\uFF1A${mode === "latency" ? "\u8017\u65F6\u5206\u5E03" : "\u72EC\u7ACB\u56DE\u653E"}` + (actual_mode ? ` \xB7 \u5B9E\u9645\uFF1A${captureMode(actual_mode)}` : "");
       lines.textContent = `S2 \u70ED\u70B9\u884C\uFF1A${entry.lines.join("\u3001")}`;
       reason.textContent = entry.reason;
       result.textContent = [collected?.length && `\u65B0\u589E\u884C\uFF1A${collected.join("\u3001")}`, reused?.length && `\u590D\u7528\u884C\uFF1A${reused.join("\u3001")}`].filter(Boolean).join(" \xB7 ");
@@ -4807,13 +4958,13 @@ function captureRow(list, number, open) {
 function mountCaptureHistory(section) {
   const title = el(section, "h3");
   el(section, "p", "\u540C\u4E00\u7248\u8349\u7A3F\u53EF\u591A\u6B21\u8BF7\u6C42\uFF0C\u4E0D\u6263\u5F00\u53D1\u6B21\u6570\u3002\u8865\u91C7\u7ED3\u679C\u4EC5\u7528\u4E8E\u5B9A\u4F4D\u70ED\u70B9\uFF0C\u4E0D\u4EE3\u8868\u63D0\u901F\u3002", "muted");
-  const list = el(section, "div");
+  const list2 = el(section, "div");
   const records = [];
   let owner;
   return (id, history = []) => {
     if (owner !== id) {
       owner = id;
-      list.replaceChildren();
+      list2.replaceChildren();
       records.length = 0;
     }
     section.hidden = !history.length;
@@ -4822,7 +4973,7 @@ function mountCaptureHistory(section) {
     title.textContent = `\u6309\u9700\u8865\u91C7\u8BB0\u5F55 \xB7 ${history.length} \u6B21\u8BF7\u6C42`;
     const samples = { latency: /* @__PURE__ */ new Map(), replay: /* @__PURE__ */ new Map() };
     history.forEach((entry, i) => {
-      const row = records[i] ??= captureRow(list, i + 1, i === history.length - 1);
+      const row = records[i] ??= captureRow(list2, i + 1, i === history.length - 1);
       const mode = samples[entry.actual_mode];
       if (mode) {
         for (const sample of entry.rows ?? []) mode.set(sample.line, sample);
@@ -5154,8 +5305,8 @@ function glass(id, [tint, deep, light]) {
     <stop offset="1" stop-color="${tint}" stop-opacity="0"/>
   </radialGradient>`;
 }
-function flare(id, r, a, size2) {
-  return `<g transform="translate(${point(r, a)}) scale(${size2})" fill="url(#${id}-flare)" stroke="none">
+function flare(id, r, a, size3) {
+  return `<g transform="translate(${point(r, a)}) scale(${size3})" fill="url(#${id}-flare)" stroke="none">
     <circle r="22"/><ellipse rx="35" ry="2.1"/><ellipse ry="11" rx="1.3"/><circle r="2.1" fill="#fff"/>
   </g>`;
 }
@@ -5453,8 +5604,8 @@ function mountExperimentCanvas(root, context, $, { inspectStage, startStage, del
         placeholder.querySelector("p").textContent = `\u7248\u672C ${data.archive.slice(0, 12)}\u3002\u8BF7\u5728\u5B9E\u9A8C\u4EFB\u52A1\u4E2D\u9009\u62E9\u7248\u672C\u548C\u8BB0\u5F55\u3002`;
       }
       renderDial(view, data.archive ? { tone: "idle", label: "\u5386\u53F2\u7248\u672C\u53EA\u8BFB" } : entry);
-      const server = config.host ? `SSH \xB7 ${host} / ${config.configured ? "L3 \u5DF2\u542F\u7528" : "\u7B49\u5F85\u914D\u7F6E"}` : host;
-      canvas.update(problem ? "\u8BFB\u53D6\u5931\u8D25" : data.archive ? "\u53EA\u8BFB" : entry.badge, problem ? "warn" : data.archive ? "idle" : entry.tone, server);
+      const server2 = config.host ? `SSH \xB7 ${host} / ${config.configured ? "L3 \u5DF2\u542F\u7528" : "\u7B49\u5F85\u914D\u7F6E"}` : host;
+      canvas.update(problem ? "\u8BFB\u53D6\u5931\u8D25" : data.archive ? "\u53EA\u8BFB" : entry.badge, problem ? "warn" : data.archive ? "idle" : entry.tone, server2);
     }
   }
   return {
@@ -6077,8 +6228,8 @@ function mountConsole(root, context) {
     const showCount = code === "S5" && comparisonRoundLabel(run, progress) || code === "S6" && qualityRoundLabel(run, progress);
     const summary = showCount ? `\u5DF2\u5B8C\u6210 ${progress.completed_sessions}/${progress.planned_sessions} \u8F6E` : code === current ? labelFor(run) : registered ? "\u5DF2\u5B8C\u6210" : skipped ? "\u5DF2\u8DF3\u8FC7" : "\u672A\u5F00\u59CB";
     heading.append(element5("strong", code + " " + name), element5("span", summary));
-    const list = element5("ol", "");
-    list.className = "step-list";
+    const list2 = element5("ol", "");
+    list2.className = "step-list";
     let next = true;
     stageSteps(run, code, evidence).forEach(([text2, recorded, dev, references], i) => {
       const skip = skipped || code === "S7" && i === 1 && ["not_eligible", "awaiting_build"].includes(run.delivery?.status) || code === "S5" && i === 3 && failedPerf;
@@ -6099,9 +6250,9 @@ function mountConsole(root, context) {
         detail.className = "dev-detail";
         row.append(detail);
       }
-      list.append(row);
+      list2.append(row);
     });
-    $("stage-detail").replaceChildren(heading, list);
+    $("stage-detail").replaceChildren(heading, list2);
     const localCaptures = code === "S3" && (run.task_managed || run.automation?.mode !== "autonomous");
     renderCaptures(run.run_id, localCaptures ? run.s3?.capture_history : []);
     if (code === "S3") {
@@ -6486,23 +6637,23 @@ function mountConsole(root, context) {
     else renderRuns();
     return linked;
   }
-  async function sync({ list = false, preferredId, checkTarget, force = false } = {}) {
+  async function sync({ list: list2 = false, preferredId, checkTarget, force = false } = {}) {
     if (signal.aborted || !isVisible()) return;
     stopSync();
     const version = watcher;
     const current = () => !signal.aborted && isVisible() && watcher === version;
     syncing = true;
     runtimeFailed = false;
-    pendingList = list ? { list, preferredId, checkTarget } : void 0;
+    pendingList = list2 ? { list: list2, preferredId, checkTarget } : void 0;
     let delay = 3e3;
-    if (force || list) syncStatus("\u6B63\u5728\u540C\u6B65");
+    if (force || list2) syncStatus("\u6B63\u5728\u540C\u6B65");
     try {
       if (checkTarget) {
         const settings2 = await snapshot("/settings");
         if (!current() || !checkTarget(settings2)) return;
         if (!state2.run) showEntry();
       }
-      const linked = list && await loadList(preferredId, current);
+      const linked = list2 && await loadList(preferredId, current);
       if (!current()) return;
       pendingList = void 0;
       const id = state2.id;
@@ -6513,7 +6664,7 @@ function mountConsole(root, context) {
       }
       const run = linked || checkRun(await snapshot(endpoint(id)), id);
       if (!current()) return;
-      const redraw = !fresh || force || list || JSON.stringify(run) !== JSON.stringify(state2.run);
+      const redraw = !fresh || force || list2 || JSON.stringify(run) !== JSON.stringify(state2.run);
       const needReport = redraw || reportError || !state2.report;
       fresh = true;
       progressError = "";
@@ -7255,7 +7406,7 @@ function showChecks(container, checks) {
   if (!Array.isArray(checks) || !checks.length || !checks.every((item) => typeof item?.ok === "boolean")) {
     throw Error("\u672A\u6536\u5230\u68C0\u67E5\u7ED3\u679C\uFF0C\u8BF7\u91CD\u8BD5\u3002");
   }
-  const list = document.createElement("ul");
+  const list2 = document.createElement("ul");
   for (const { label: label2, ok, detail, optional } of checks) {
     const item = document.createElement("li");
     const status = document.createElement("strong");
@@ -7267,9 +7418,9 @@ function showChecks(container, checks) {
     note.className = "muted";
     note.textContent = detail;
     item.append(status, title, note);
-    list.append(item);
+    list2.append(item);
   }
-  container.replaceChildren(list);
+  container.replaceChildren(list2);
 }
 function mountServer(panel, { request, signal, settings, onSaved, openResources }) {
   panel.innerHTML = server_view_default2;
@@ -7754,7 +7905,7 @@ function mountTasks(panel, context) {
   const { request, settings, signal, openServer, openRun, isVisible } = context;
   panel.innerHTML = task_view_default2;
   const $ = (name) => panel.querySelector(`#task-${name}`);
-  const list = $("list");
+  const list2 = $("list");
   const history = $("history"), release = $("release"), more = $("more");
   let versions = [], archive;
   const readOnly = () => Boolean(archive || settings().upgradeRequired);
@@ -7852,19 +8003,19 @@ function mountTasks(panel, context) {
     more.hidden = true;
     clearDetail();
     $("empty").textContent = "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u2026";
-    list.scrollTop = 0;
+    list2.scrollTop = 0;
     message("");
     access();
     renderList();
     void load();
   };
   function renderList() {
-    if (list.children.length > rows.length || rows.some((row, i) => list.children[i] && list.children[i].value !== row.task_id)) {
-      list.replaceChildren();
+    if (list2.children.length > rows.length || rows.some((row, i) => list2.children[i] && list2.children[i].value !== row.task_id)) {
+      list2.replaceChildren();
     }
     let busy = false;
     rows.forEach((row, i) => {
-      let button = list.children[i];
+      let button = list2.children[i];
       if (!button) {
         button = document.createElement("button");
         button.className = "run-button";
@@ -7879,7 +8030,7 @@ function mountTasks(panel, context) {
           message("");
           void load(row.task_id);
         };
-        list.append(button);
+        list2.append(button);
       }
       const active2 = row.task_id === selected;
       button.setAttribute("aria-current", String(active2));
@@ -7960,7 +8111,7 @@ function mountTasks(panel, context) {
         more.hidden = !result.hasMore;
         if (append) {
           renderList();
-          list.children[previous]?.scrollIntoView({ block: "nearest" });
+          list2.children[previous]?.scrollIntoView({ block: "nearest" });
           return;
         }
         id = rows.find((row) => row.task_id === selected)?.task_id ?? rows[0]?.task_id;
@@ -8016,7 +8167,7 @@ function mountTasks(panel, context) {
         selected = result.task_id;
         clearDetail();
         $("empty").textContent = "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u8BE6\u60C5\u2026";
-        list.scrollTop = 0;
+        list2.scrollTop = 0;
         message(`\u4EFB\u52A1 ${selected} \u5DF2\u63D0\u4EA4\u3002`);
       } else {
         renderDetail(result);
@@ -8080,10 +8231,363 @@ function mountTasks(panel, context) {
 }
 
 // src/setup-view.html
-var setup_view_default2 = '<section class="setup-view">\n  <div class="setup-desk">\n    <div class="setup-layout">\n      <header class="setup-head">\n        <div class="setup-identity">\n          <div class="setup-row"><h1 data-host></h1><span data-state-badge></span></div>\n          <p class="muted" data-current></p>\n        </div>\n        <div class="setup-actions">\n          <button class="secondary" data-edit-login>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z"/></svg>\u8FDE\u63A5\u8BBE\u7F6E\n          </button>\n          <button class="primary" data-quick-check>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M3 12h5l2-4 4 8 2-4h5"/></svg><span>\u68C0\u6D4B\u73AF\u5883</span>\n          </button>\n          <button class="primary" data-change="reconnect" hidden>\u91CD\u65B0\u8FDE\u63A5</button>\n          <button class="secondary" data-manage aria-label="\u8FDE\u63A5\u7BA1\u7406" title="\u8FDE\u63A5\u7BA1\u7406" aria-expanded="false" aria-controls="connection-tools">\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path style="stroke-width:3.5" d="M5 12h.1m6.9 0h.1m6.9 0h.1"/></svg>\n          </button>\n        </div>\n      </header>\n      <div class="setup-notices">\n        <p data-connection-detail hidden></p>\n        <p class="muted" data-upgrade-hint hidden>\u63D2\u4EF6\u7684\u8FDC\u7AEF\u7EC4\u4EF6\u5DF2\u66F4\u65B0\u3002\u539F\u8BB0\u5F55\u53EF\u5728\u6DF1\u5EA6\u4F18\u5316\u548C API \u4EFB\u52A1\u4E2D\u53EA\u8BFB\u67E5\u770B\u3002\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u540E\uFF0C\u4F1A\u6838\u5BF9\u80FD\u5426\u6CBF\u7528 S0\u3002</p>\n        <p role="status" hidden></p>\n      </div>\n      <div class="setup-stage">\n        <div class="assembly hold">\n          <button class="label" data-open="report"><strong data-hardware></strong><small data-runtime></small></button>\n          <button class="node left" data-open="python" aria-label="\u672C\u5730 Python \u8FD0\u884C\u65F6">\n            <span class="node-head">\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>\n              <span data-runtime-label></span>\n            </span>\n            <strong>\u672C\u5730 Python</strong><small data-python-caption translate="no"></small>\n          </button>\n          <button class="node right" data-ai-toggle aria-label="\u914D\u7F6E L3 \u667A\u80FD\u52A9\u624B" aria-expanded="false" aria-controls="assistant-body">\n            <span class="node-head">\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8ZM18 2v6m-3-3h6M19 17v4m-2-2h4"/></svg>\n              <span data-agent-state></span>\n            </span>\n            <strong>L3 \u667A\u80FD\u52A9\u624B</strong><small data-agent-caption></small>\n          </button>\n        </div>\n      </div>\n      <section class="setup-guide" aria-label="\u914D\u7F6E\u8FDB\u5EA6">\n        <div class="setup-head"><h2>\u73AF\u5883\u914D\u7F6E</h2>\n    <button class="secondary" data-go="openServer">\n      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>\n      \u9AD8\u7EA7\u624B\u52A8\u914D\u7F6E\n    </button>\n        </div>\n        <ol>\n          <li><button data-jump="login"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 4a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></i>SSH \u8FDE\u63A5<small></small></button></li>\n          <li><button data-jump="report"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H4v5m12-5h4v5M8 21H4v-5m12 5h4v-5M2 12h20"/></svg></i>\u73AF\u5883\u68C0\u6D4B<small></small></button></li>\n          <li><button data-jump="workspace"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M8 4.5l9 5"/></svg></i>\u521D\u59CB\u5316\u5DE5\u4F5C\u533A<small></small></button></li>\n          <li><button data-jump="l3"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15h10"/></svg></i>L3 \u73AF\u5883\u5411\u5BFC<small></small></button></li>\n        </ol>\n      </section>\n    </div>\n  </div>\n  <div class="setup-veil"></div>\n  <aside class="setup-sheet" aria-labelledby="setup-heading" inert>\n    <div class="setup-head">\n      <div><small data-kicker></small><h2 id="setup-heading" tabindex="-1"></h2></div>\n      <button data-close-setup aria-label="\u5173\u95ED\u9762\u677F"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>\n    </div>\n    <div class="setup-scroll">\n      <section id="connection-tools" data-pane="manage" hidden>\n        <button class="secondary" data-edit-login>\u8FDE\u63A5\u8BBE\u7F6E</button>\n        <div data-connection hidden>\n        <button type="button" class="secondary" data-change="disconnect">\u65AD\u5F00\u8FDE\u63A5</button>\n        <div class="setup-row">\n          <p class="muted" data-connection-help></p>\n          <code data-release hidden></code>\n        </div>\n        <button class="text-button" type="button" data-upgrade-check>\u5347\u7EA7\u524D\u68C0\u67E5\u4EFB\u52A1</button>\n        <p class="muted" data-upgrade-result aria-live="polite"></p>\n        <div class="setup-row" data-delete-row>\n          <button type="button" class="text-button" data-change="delete" aria-describedby="delete-help">\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16m-11 0V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>\u5220\u9664\u914D\u7F6E\n          </button>\n          <p id="delete-help" class="muted">\u4EC5\u79FB\u9664 SSH \u914D\u7F6E\uFF0C\u4FDD\u7559\u79C1\u94A5\u3001\u52A9\u624B\u3001\u8BC4\u6D4B\u6570\u636E\u548C\u8FDC\u7A0B\u6587\u4EF6\u3002</p>\n        </div>\n      </div>\n    </section>\n      <section data-pane="python" data-local-python hidden>\n        <strong data-python-state aria-live="polite"></strong>\n        <span data-python-meta translate="no"></span>\n        <div class="setup-actions">\n          <button class="secondary" type="button" data-python-check>\u91CD\u65B0\u68C0\u6D4B</button>\n          <button class="primary" type="button" data-python-install hidden>\u4E0B\u8F7D\u5E76\u5B89\u88C5</button>\n        </div>\n      <p class="muted" data-python-help>\u4F9B AGH \u4E3B\u673A\u4E0A\u7684 PAA \u5F15\u64CE\u4F7F\u7528\uFF0C\u4E0D\u4FEE\u6539\u7CFB\u7EDF Python \u6216\u8FDC\u7A0B GPU \u670D\u52A1\u5668\u3002</p>\n      <p data-python-error hidden aria-live="polite"></p>\n    </section>\n      <form data-pane="login" hidden autocomplete="off" spellcheck="false" novalidate>\n        <div class="setup-tabs">\n          <button type="button" data-tab="ssh">SSH \u767B\u5F55</button>\n          <button type="button" data-tab="paths">\u63A8\u7406\u8DEF\u5F84</button>\n          <button type="button" data-tab="advanced">L3 \u9AD8\u7EA7</button>\n        </div>\n      <fieldset>\n          <section class="setup-fields setup-login" data-fields="ssh">\n            <label class="span-full"><span>\u4E3B\u673A\u5730\u5740\u6216 SSH \u522B\u540D <b aria-hidden="true">*</b></span><input name="host" required maxlength="253" pattern="\\S+" placeholder="\u4F8B\u5982 gpu-prod"></label>\n            <label><span>\u7528\u6237\u540D <small>\u9009\u586B</small></span><input name="user" maxlength="64" placeholder="SSH \u9ED8\u8BA4\u7528\u6237"></label>\n            <label>\u7AEF\u53E3<input name="port" type="number" required min="1" max="65535" value="22"></label>\n            <label class="span-full"><span>\u79C1\u94A5\u8DEF\u5F84 <small>\u9009\u586B</small></span><input name="key" autocapitalize="off" aria-describedby="key-help"></label>\n            <p class="muted field-hint span-full" id="key-help">\u586B\u5199 AGH \u4E3B\u673A\u4E0A\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u4F7F\u7528\u9ED8\u8BA4 SSH \u914D\u7F6E\u6216 SSH Agent\u3002\u4E0D\u8981\u7C98\u8D34\u79C1\u94A5\u6216\u5BC6\u7801\u3002</p>\n            <details class="span-full">\n              <summary>SSH \u767B\u5F55\u8BF4\u660E</summary>\n              <p class="muted" data-ssh-help></p>\n            </details>\n          </section>\n          <section class="setup-fields" data-fields="paths" hidden>\n            <span class="muted">\u8FDC\u7A0B Linux \u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u81EA\u52A8\u68C0\u6D4B</span>\n            <label>SGLang Python \u8DEF\u5F84<input name="python" pattern="/.+" maxlength="512" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/opt/sglang/bin/python"></label>\n            <label>\u6A21\u578B\u76EE\u5F55\u6216\u5176\u7236\u76EE\u5F55<input name="modelPath" pattern="/.+" maxlength="512" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/data/models"></label>\n            <label>SGLang \u6E90\u7801\u76EE\u5F55<input name="sourcePath" pattern="/.+" maxlength="512" aria-describedby="source-help" placeholder="/srv/sglang"></label>\n            <p class="muted field-hint" id="source-help">\u53EF\u586B\u4ED3\u5E93\u6839\u76EE\u5F55\u6216 python \u5B50\u76EE\u5F55\u3002\u8C03\u4F18\u548C L3 \u5192\u70DF\u4F1A\u8FD0\u884C\u5176\u4E2D\u7684\u4EE3\u7801\uFF0C\u8BF7\u53EA\u4F7F\u7528\u53EF\u4FE1\u6E90\u7801\u3002</p>\n          </section>\n      <section class="setup-links" data-grants hidden>\n        <div class="setup-row">\n          <strong>\u672C\u6B21\u68C0\u6D4B\u5DF2\u6388\u6743\u7684\u4ED3\u5E93\u5916\u8DEF\u5F84</strong>\n          <button type="button" class="text-button" data-revoke>\u6E05\u9664\u8349\u7A3F\u6388\u6743</button>\n        </div>\n        <code translate="no"></code>\n        <p class="muted">\u4FEE\u6539\u4EFB\u4E00\u8F93\u5165\u9879\u4F1A\u6E05\u9664\u8349\u7A3F\u6388\u6743\u3002\u53EA\u6709\u91CD\u65B0\u521D\u59CB\u5316\u540E\u624D\u4F1A\u66FF\u6362\u751F\u6548\u914D\u7F6E\u3002</p>\n      </section>\n      <section data-fields="advanced" hidden>\n        <p class="muted">\u5DF2\u6709\u7AD9\u70B9\u53EF\u624B\u52A8\u586B\u5199\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4E0D\u652F\u6301 ~ \u6216\u73AF\u5883\u53D8\u91CF\u3002\u9996\u6B21\u914D\u7F6E\u8BF7\u7559\u7A7A\u7AD9\u70B9\u4E0E\u53C2\u8003\u5B9E\u9A8C\uFF0C\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u540E\u4F7F\u7528\u7B2C 4 \u6B65\u5411\u5BFC\u3002\u4EFB\u52A1\u6839\u76EE\u5F55\u7559\u7A7A\u4F7F\u7528\u5DE5\u4F5C\u533A\uFF0C\u6307\u5B9A\u65F6\u4F1A\u5728\u5176\u4E0B\u6309\u7528\u6237\u548C\u90E8\u7F72\u7248\u672C\u5206\u76EE\u5F55\u3002</p>\n        <div class="setup-fields">\n          <label>\u7AD9\u70B9\u914D\u7F6E\u6587\u4EF6<input name="site" pattern="/.+" maxlength="512" placeholder="/srv/paa/site.json"></label>\n          <label>\u53C2\u8003\u5B9E\u9A8C\u76EE\u5F55\uFF08\u5DF2\u5C01\u5B58 S0\uFF09<input name="reference" pattern="/.+" maxlength="512" placeholder="/srv/paa/reference"></label>\n          <label>\u53EF\u5199\u4EFB\u52A1\u6839\u76EE\u5F55<input name="runs" pattern="/.+" maxlength="410" placeholder="/srv/paa/runs"></label>\n        </div>\n      </section>\n    </fieldset>\n    <div class="setup-row setup-submit">\n      <button class="text-button" type="button" data-go="openKB">\u67E5\u770B\u516C\u5F00\u7ECF\u9A8C</button>\n      <div class="setup-row" data-draft hidden>\n        <span class="draft-label">\u8349\u7A3F\u672A\u751F\u6548</span>\n        <button type="button" class="text-button" data-reset>\n          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.4 10a8 8 0 1 1 1.2 7"/></svg>\u6062\u590D\u751F\u6548\u914D\u7F6E\n        </button>\n      </div>\n      <span class="muted">\u53EA\u8BFB\u68C0\u6D4B\uFF0C\u4E0D\u5207\u6362\u670D\u52A1\u5668</span>\n      <button class="secondary" type="button" data-next-tab>\u4E0B\u4E00\u6B65</button>\n      <button class="primary" type="submit">\n        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M3 12h5l2-4 4 8 2-4h5"/></svg>\u68C0\u6D4B\u73AF\u5883\n      </button>\n    </div>\n  </form>\n  <section data-pane="report" hidden>\n    <div data-report hidden>\n    <strong data-version></strong>\n    <p class="muted" data-target></p>\n    <p data-source hidden></p>\n    <section class="setup-links" data-links hidden>\n      <strong></strong>\n      <p data-counts></p>\n      <ol class="muted" aria-label="\u8F6F\u94FE\u63A5\u793A\u4F8B"></ol>\n    </section>\n    <section class="setup-links" data-source-issue hidden>\n      <strong></strong>\n      <p data-reason></p>\n      <p>\u6E90\u7801\u5BFC\u5165\u76EE\u5F55\uFF1A<code data-import translate="no"></code></p>\n      <p>\u8F6F\u94FE\u63A5\uFF1A<code data-link translate="no"></code></p>\n      <p>\u6307\u5411\uFF1A<code data-link-target translate="no"></code></p>\n      <p class="muted" data-advice></p>\n      <button class="secondary" data-approve-link>\u6388\u6743\u6B64\u8DEF\u5F84\u5E76\u91CD\u65B0\u68C0\u6D4B</button>\n    </section>\n    <p class="muted" data-benchmark></p>\n    <div data-checks></div>\n    <div class="setup-inventory">\n      <section><h3>GPU \xB7 \u7A7A\u95F2 / \u603B\u663E\u5B58</h3><div data-gpus></div></section>\n      <section><h3>\u8FD0\u884C\u4E2D\u7684 SGLang \u670D\u52A1</h3><div data-services></div></section>\n      <section><h3>\u672C\u5730\u6A21\u578B</h3><div data-models></div></section>\n    </div>\n    </div>\n    <p data-report-hint class="muted"></p>\n    <div class="setup-actions">\n      <button class="secondary" data-open="login">\u8FDE\u63A5\u8BBE\u7F6E</button>\n      <button class="primary" data-inspect>\u68C0\u6D4B\u73AF\u5883</button>\n      <button class="primary" data-open="workspace" hidden>\u521D\u59CB\u5316\u5DE5\u4F5C\u533A</button>\n    </div>\n  </section>\n  <section data-pane="workspace" hidden>\n    <code data-saved-workspace translate="no" hidden></code>\n    <div data-deploy hidden>\n    <strong data-deployment></strong>\n    <p class="muted" data-workspace translate="no"></p>\n    <div data-deploy-checks></div>\n    <p class="muted">\u8FDC\u7AEF\u4EC5\u5199\u5165 ~/.agh/paa/\uFF0C\u521B\u5EFA\u9694\u79BB\u7684 venv\uFF0C\u90E8\u7F72\u968F\u63D2\u4EF6\u7248\u672C\u53D1\u5E03\u7684 PAA \u9A71\u52A8\u3001\u8FD0\u884C\u5668\u548C\u516C\u5F00\u7ECF\u9A8C\u76EE\u5F55\u3002\u4E0D\u4F1A\u4FEE\u6539\u5168\u5C40 pip \u73AF\u5883\u6216\u73B0\u6709\u670D\u52A1\uFF0C\u4E5F\u4E0D\u5B89\u88C5 GPU \u9A71\u52A8\u3001CUDA \u6216 SGLang\u3002</p>\n    </div>\n    <button class="secondary" data-open="report">\u73AF\u5883\u68C0\u6D4B</button>\n    <div class="setup-row"><button class="primary" data-install>\u521D\u59CB\u5316\u5E76\u4F7F\u7528</button><span class="muted" data-install-note></span></div>\n  </section>\n  <section class="l3-wizard" data-l3 data-pane="l3" hidden>\n    <p class="muted" data-hint></p>\n    <div id="l3-body" hidden>\n      <div class="setup-row">\n        <strong data-server translate="no"></strong>\n        <button type="button" class="text-button" data-reload>\u5237\u65B0\u72B6\u6001\u4E0E\u8D44\u6E90</button>\n      </div>\n      <p data-message aria-live="polite" hidden></p>\n      <fieldset data-inputs hidden>\n        <p class="muted">\u5728\u670D\u52A1\u5668\u51C6\u5907\u5E72\u51C0\u7684\u5B98\u65B9 SGLang v0.5.22 Git \u6E90\u7801\uFF08baa9befa3815\uFF09\u3001\u5BF9\u5E94\u865A\u62DF\u73AF\u5883\u548C Nsight Systems\uFF08nsys\uFF09\u3002\u82E5\u672A\u56FA\u5B9A\u6E90\u7801\u6216\u89E3\u91CA\u5668\uFF0C\u8BF7\u56DE\u5230\u7B2C 1 \u6B65\u586B\u5199\u6E90\u7801\u76EE\u5F55\u548C\u865A\u62DF\u73AF\u5883\u7684 bin/python\uFF0C\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u3002\u5411\u5BFC\u4E0D\u4F1A\u5B89\u88C5\u4F9D\u8D56\u3002</p>\n        <p data-environment></p>\n        <div class="setup-fields">\n          <label>\u670D\u52A1\u5668\u6A21\u578B<select name="model" required></select></label>\n          <label>\u5192\u70DF\u670D\u52A1\u7AEF\u53E3<input type="number" name="l3Port" required min="1024" max="65535" value="30030"></label>\n          <label>nsys \u53EF\u6267\u884C\u6587\u4EF6\uFF08\u9009\u586B\uFF09<input name="nsys" maxlength="512" placeholder="\u7559\u7A7A\u81EA\u52A8\u67E5\u627E\uFF0C\u5982 /opt/nsight/bin/nsys" spellcheck="false" autocomplete="off"></label>\n        </div>\n        <p class="muted">L3 \u56FA\u5B9A\u4F7F\u7528\u968F\u63D2\u4EF6\u63D0\u4F9B\u7684 GSM8K-1319 \u6807\u51C6\u9898\u96C6\u4E0E\u8BC4\u6D4B\u534F\u8BAE\uFF0C\u4E0D\u4F7F\u7528\u4E0A\u4F20\u7684\u4E1A\u52A1\u8BF7\u6C42\u3002</p>\n        <div role="group" aria-label="\u5B9E\u9A8C\u663E\u5361">\n          <strong>\u5B9E\u9A8C\u663E\u5361 \xB7 \u4EC5\u4F7F\u7528\u52FE\u9009\u7684\u7A7A\u95F2\u5361</strong>\n          <div data-cards></div>\n        </div>\n        <p class="muted" data-availability></p>\n        <div class="setup-row">\n          <button type="button" class="secondary" data-l3-check disabled>\u540C\u6B65 GSM8K \u5E76\u68C0\u67E5\u4F9D\u8D56\u4E0E\u542F\u52A8\u53C2\u6570</button>\n          <span class="muted">AGH \u5BA1\u6279\u540E\u901A\u8FC7 SSH \u540C\u6B65\u9898\u96C6\uFF0C\u6821\u9A8C\u540E\u590D\u7528\u5DF2\u6709\u526F\u672C\u3002\u5411\u5BFC\u4F1A\u4F18\u5148\u4ECE\u63A8\u7406\u865A\u62DF\u73AF\u5883\u7684 bin \u76EE\u5F55\u67E5\u627E\u5E76\u6267\u884C ninja --version\uFF0C\u627E\u4E0D\u5230\u53EF\u6267\u884C\u6587\u4EF6\u65F6\u518D\u67E5\u7CFB\u7EDF\u8DEF\u5F84\u3002\u8BF7\u4EC5\u4F7F\u7528\u53EF\u4FE1\u73AF\u5883\u3002\u6B64\u6B65\u4E0D\u542F\u52A8\u6A21\u578B\u3002</span>\n        </div>\n      </fieldset>\n      <button class="secondary" data-edit-resources hidden>\u91CD\u65B0\u9009\u62E9\u8D44\u6E90</button>\n      <div data-results></div>\n      <section class="setup-links" data-preview hidden>\n        <strong>\u6838\u5BF9\u7AD9\u70B9\u4E0E\u542F\u52A8\u53C2\u6570</strong>\n        <code data-plan></code>\n        <p class="muted">\u786E\u8BA4\u540E\u5C06\u5728\u8FDC\u7A0B\u5DE5\u4F5C\u533A\u751F\u6210 site.json\u3001\u51BB\u7ED3\u8BC4\u6D4B\u8F93\u5165\u5E76\u542F\u52A8\u4E34\u65F6 SGLang \u670D\u52A1\u3002\u5192\u70DF\u5360\u7528\u6240\u9009 GPU\uFF0C\u53D1\u9001 41 \u4E2A\u8BF7\u6C42\uFF0C\u4E0D\u662F\u5B8C\u6574 1319 \u9898\u8BC4\u6D4B\u3002\u901A\u8FC7\u540E\u4ECD\u9700\u5355\u72EC\u786E\u8BA4\u5C01\u5B58\u3002</p>\n        <button type="button" class="primary" data-start>\u786E\u8BA4 GSM8K\uFF081319 \u9898\uFF09\u3001\u6240\u9009\u663E\u5361\u4E0E\u542F\u52A8\u53C2\u6570\uFF0C\u6267\u884C 41 \u8BF7\u6C42\u5192\u70DF</button>\n      </section>\n      <section class="setup-links" data-job hidden>\n        <strong data-step aria-live="polite"></strong>\n        <code data-evidence></code>\n        <p data-reason hidden></p>\n        <button type="button" class="secondary" data-retry hidden>\u91CD\u65B0\u9009\u62E9\u8D44\u6E90</button>\n        <p class="muted" data-confirm hidden>\u542F\u7528\u540E\u5C06\u66FF\u6362\u5F53\u524D L3 \u7AD9\u70B9\u4E0E\u53C2\u8003\u5B9E\u9A8C\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u63D0\u4EA4\u6DF1\u5EA6\u5B9E\u9A8C\u3002\u5C01\u5B58 S0 \u65E0\u9700\u914D\u7F6E AI \u81EA\u52A8\u590D\u6838\u3002</p>\n        <button type="button" class="primary" data-activate hidden>\u786E\u8BA4\u5C01\u5B58 S0 \u5E76\u542F\u7528 L3</button>\n      </section>\n    </div>\n  </section>\n  <section data-ai data-pane="agent" hidden>\n    <p class="muted" data-ai-status></p>\n    <div id="assistant-body">\n    <p class="muted">\u65E0\u9700\u5148\u8FDE\u63A5 GPU \u670D\u52A1\u5668\u3002L1 / L2 \u8C03\u4F18\u548C S0 \u521D\u59CB\u5316\u4E0D\u9700\u8981\u667A\u80FD\u52A9\u624B\u3002\u5207\u6362\u5F15\u64CE\u987B\u660E\u786E\u4FDD\u5B58\uFF0C\u5931\u8D25\u65F6\u4E0D\u4F1A\u6539\u7528\u5176\u4ED6\u5F15\u64CE\u3002</p>\n    <fieldset>\n      <div class="setup-fields agent-fields" data-engine-choice>\n        <label>\u52A9\u624B\u5F15\u64CE\n          <select data-engine>\n            <option value="agh">AGH \u6A21\u578B\uFF08\u63A8\u8350\uFF09</option>\n            <option value="opencode">OpenCode\uFF08\u517C\u5BB9\u6A21\u5F0F\uFF09</option>\n          </select>\n        </label>\n        <fieldset id="agent-picker">\n          <label>AGH \u6A21\u578B\n            <select data-agent-model autocomplete="off" aria-describedby="agent-info" disabled></select>\n          </label>\n          <button type="button" class="secondary" data-agent-refresh>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>\u5237\u65B0\u5217\u8868\n          </button>\n        </fieldset>\n      </div>\n      <fieldset data-managed-ai>\n        <p id="agent-info" class="muted" aria-live="polite" hidden></p>\n        <p data-owner-note class="muted" hidden>\u4EC5 AGH \u6240\u6709\u8005\u53EF\u67E5\u770B\u6A21\u578B\u5217\u8868\u3001\u6D4B\u8BD5\u548C\u4FDD\u5B58\u6A21\u578B\u6216\u5BA1\u6279\u81EA\u4E3B\u5F00\u53D1\u8865\u4E01\u3002</p>\n        <p data-legacy-default hidden>\u65E7\u7248\u9ED8\u8BA4\u6A21\u578B\u672A\u8BB0\u5F55\u5177\u4F53\u8D26\u6237\u3002\u6D4B\u8BD5\u5E76\u4FDD\u5B58\u5F53\u524D\u9ED8\u8BA4\u6A21\u578B\u540E\uFF0C\u65E7\u5B9E\u9A8C\u53EF\u5728\u539F\u7AD9\u70B9\u6309\u6B64\u6A21\u578B\u7EE7\u7EED\u3002</p>\n        <p>\u76F4\u63A5\u4F7F\u7528 AGH \u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u8D26\u6237\uFF0C\u65E0\u9700\u586B\u5199\u5BC6\u94A5\u3002\u4FDD\u5B58\u540E\u56FA\u5B9A\u4F7F\u7528\u6240\u9009\u7EBF\u8DEF\u548C\u6A21\u578B\uFF0C\u4E0D\u8DDF\u968F AGH \u9ED8\u8BA4\u8BBE\u7F6E\u53D8\u5316\u3002</p>\n        <p class="muted">\u6D4B\u8BD5\u548C\u4FDD\u5B58\u90FD\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u8D39\u7528\u8BB0\u5165 AGH \u8D26\u6237\u3002\u81EA\u52A8\u590D\u6838\u4F1A\u5411\u6240\u9009\u6A21\u578B\u53D1\u9001\u5B9E\u9A8C\u6458\u8981\u548C\u5019\u9009\u4FE1\u606F\uFF1B\u81EA\u4E3B\u5F00\u53D1\u9700\u5728\u65B0\u5EFA\u5B9E\u9A8C\u65F6\u53E6\u884C\u6388\u6743\u3002</p>\n        <div class="setup-row">\n          <button type="button" class="secondary" data-agent-test disabled>\u6D4B\u8BD5\u6A21\u578B</button>\n          <button type="button" class="primary" data-agent-save disabled>\u6D4B\u8BD5\u5E76\u4FDD\u5B58</button>\n        </div>\n      </fieldset>\n      <fieldset data-compatibility hidden>\n        <p>OpenCode \u53EF\u5728\u540C\u673A Linux \u4E0A\u81EA\u4E3B\u5F00\u53D1\uFF1BSSH \u6A21\u5F0F\u4EC5\u652F\u6301\u590D\u6838\u3002SSH \u4E0A\u65B0\u5EFA\u6DF1\u5EA6\u4F18\u5316\u5B9E\u9A8C\u8BF7\u4F7F\u7528 AGH \u6A21\u578B\u3002\u5207\u6362\u5F15\u64CE\u4E0D\u4F1A\u6D4B\u8BD5\u6216\u4FEE\u6539\u5DF2\u4FDD\u5B58\u7684\u5BC6\u94A5\u3002</p>\n        <div class="setup-row" data-switch>\n          <button type="button" class="primary" data-opencode-save>\u5207\u6362\u5230 OpenCode</button>\n          <span class="muted">\u5207\u6362\u540E\u53EF\u914D\u7F6E DeepSeek \u5BC6\u94A5\u3002</span>\n        </div>\n        <fieldset data-legacy>\n          <p>\u6258\u7BA1 OpenCode \u56FA\u5B9A\u4F7F\u7528 DeepSeek \u7684 <code>deepseek-flash</code>\u3002\u9996\u6B21\u6D4B\u8BD5\u6216\u4FDD\u5B58\u5BC6\u94A5\u65F6\uFF0CAGH \u4F1A\u4ECE npm \u5B98\u65B9\u4ED3\u5E93\u4E0B\u8F7D OpenCode\uFF0C\u5B89\u88C5\u5230 AGH \u4E3B\u673A\u7684\u79C1\u6709\u76EE\u5F55\u3002</p>\n          <p class="muted">\u4FDD\u5B58\u524D\u4F1A\u81EA\u52A8\u6D4B\u8BD5\u8FDE\u63A5\uFF0C\u6BCF\u6B21\u6D4B\u8BD5\u90FD\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u81EA\u52A8\u590D\u6838\u4F1A\u5C06\u5B9E\u9A8C\u6458\u8981\u548C\u5019\u9009\u65B9\u6848\u4FE1\u606F\u53D1\u9001\u7ED9 DeepSeek\u3002SSH \u6A21\u5F0F\u4E0D\u5411 GPU \u670D\u52A1\u5668\u53D1\u9001\u5BC6\u94A5\u3002\u672C\u673A Linux \u81EA\u52A8\u5F00\u53D1\u8FD8\u53EF\u80FD\u53D1\u9001\u6E90\u7801\u3002</p>\n          <div class="setup-fields ai-fields">\n            <label>DeepSeek API Key<input type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>\n            <div class="setup-row">\n              <button type="button" class="secondary" data-test disabled>\u6D4B\u8BD5\u8FDE\u63A5</button>\n              <button type="button" class="primary" data-save disabled>\u4FDD\u5B58\u914D\u7F6E</button>\n              <button type="button" class="text-button" data-remove hidden>\u79FB\u9664\u5BC6\u94A5</button>\n            </div>\n          </div>\n        </fieldset>\n      </fieldset>\n    </fieldset>\n    <p data-message aria-live="polite" hidden></p>\n    </div>\n  </section>\n    </div>\n  </aside>\n</section>\n';
+var setup_view_default2 = '<section class="setup-view">\n  <div class="setup-desk">\n    <div class="setup-layout">\n      <header class="setup-head">\n        <div class="setup-identity">\n          <div class="setup-row"><h1 data-host></h1><span data-state-badge></span></div>\n          <p class="muted" data-current></p>\n        </div>\n        <div class="setup-actions">\n          <button class="secondary" data-edit-login>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z"/></svg>\u8FDE\u63A5\u8BBE\u7F6E\n          </button>\n          <button class="primary" data-quick-check>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M3 12h5l2-4 4 8 2-4h5"/></svg><span>\u68C0\u6D4B\u73AF\u5883</span>\n          </button>\n          <button class="primary" data-change="reconnect" hidden>\u91CD\u65B0\u8FDE\u63A5</button>\n          <button class="secondary" data-manage aria-label="\u8FDE\u63A5\u7BA1\u7406" title="\u8FDE\u63A5\u7BA1\u7406" aria-expanded="false" aria-controls="connection-tools">\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path style="stroke-width:3.5" d="M5 12h.1m6.9 0h.1m6.9 0h.1"/></svg>\n          </button>\n        </div>\n      </header>\n      <div class="setup-notices">\n        <p data-connection-detail hidden></p>\n        <p class="muted" data-upgrade-hint hidden>\u63D2\u4EF6\u7684\u8FDC\u7AEF\u7EC4\u4EF6\u5DF2\u66F4\u65B0\u3002\u539F\u8BB0\u5F55\u53EF\u5728\u6DF1\u5EA6\u4F18\u5316\u548C API \u4EFB\u52A1\u4E2D\u53EA\u8BFB\u67E5\u770B\u3002\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\u540E\uFF0C\u4F1A\u6838\u5BF9\u80FD\u5426\u6CBF\u7528 S0\u3002</p>\n        <p role="status" hidden></p>\n      </div>\n      <div class="setup-stage">\n        <div class="assembly hold">\n          <button class="label" data-open="report"><strong data-hardware></strong><small data-runtime></small></button>\n          <button class="node left" data-open="python" aria-label="\u672C\u5730 Python \u8FD0\u884C\u65F6">\n            <span class="node-head">\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>\n              <span data-runtime-label></span>\n            </span>\n            <strong>\u672C\u5730 Python</strong><small data-python-caption translate="no"></small>\n          </button>\n          <button class="node right" data-ai-toggle aria-label="\u914D\u7F6E L3 \u667A\u80FD\u52A9\u624B" aria-expanded="false" aria-controls="assistant-body">\n            <span class="node-head">\n              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8ZM18 2v6m-3-3h6M19 17v4m-2-2h4"/></svg>\n              <span data-agent-state></span>\n            </span>\n            <strong>L3 \u667A\u80FD\u52A9\u624B</strong><small data-agent-caption></small>\n          </button>\n        </div>\n      </div>\n      <section class="setup-guide" aria-label="\u914D\u7F6E\u8FDB\u5EA6">\n        <div class="setup-head"><h2>\u73AF\u5883\u914D\u7F6E</h2>\n    <button class="secondary" data-go="openServer">\n      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>\n      \u9AD8\u7EA7\u624B\u52A8\u914D\u7F6E\n    </button>\n        </div>\n        <ol>\n          <li><button data-jump="login"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 4a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></i>SSH \u8FDE\u63A5<small></small></button></li>\n          <li><button data-jump="report"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H4v5m12-5h4v5M8 21H4v-5m12 5h4v-5M2 12h20"/></svg></i>\u73AF\u5883\u68C0\u6D4B<small></small></button></li>\n          <li><button data-jump="workspace"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M8 4.5l9 5"/></svg></i>\u521D\u59CB\u5316\u5DE5\u4F5C\u533A<small></small></button></li>\n          <li><button data-jump="l3"><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15h10"/></svg></i>L3 \u73AF\u5883\u5411\u5BFC<small></small></button></li>\n        </ol>\n      </section>\n    </div>\n  </div>\n  <div class="setup-veil"></div>\n  <aside class="setup-sheet" aria-labelledby="setup-heading" inert>\n    <div class="setup-head">\n      <div><small data-kicker></small><h2 id="setup-heading" tabindex="-1"></h2></div>\n      <button data-close-setup aria-label="\u5173\u95ED\u9762\u677F"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>\n    </div>\n    <div class="setup-scroll">\n      <section id="connection-tools" data-pane="manage" hidden>\n        <button class="secondary" data-edit-login>\u8FDE\u63A5\u8BBE\u7F6E</button>\n        <div data-connection hidden>\n        <button type="button" class="secondary" data-change="disconnect">\u65AD\u5F00\u8FDE\u63A5</button>\n        <div class="setup-row">\n          <p class="muted" data-connection-help></p>\n          <code data-release hidden></code>\n        </div>\n        <button class="text-button" type="button" data-upgrade-check>\u5347\u7EA7\u524D\u68C0\u67E5\u4EFB\u52A1</button>\n        <p class="muted" data-upgrade-result aria-live="polite"></p>\n        <div class="setup-row" data-delete-row>\n          <button type="button" class="text-button" data-change="delete" aria-describedby="delete-help">\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16m-11 0V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>\u5220\u9664\u914D\u7F6E\n          </button>\n          <p id="delete-help" class="muted">\u4EC5\u79FB\u9664 SSH \u914D\u7F6E\uFF0C\u4FDD\u7559\u79C1\u94A5\u3001\u52A9\u624B\u3001\u8BC4\u6D4B\u6570\u636E\u548C\u8FDC\u7A0B\u6587\u4EF6\u3002</p>\n        </div>\n      </div>\n    </section>\n      <section data-pane="python" data-local-python hidden>\n        <strong data-python-state aria-live="polite"></strong>\n        <span data-python-meta translate="no"></span>\n        <div class="setup-actions">\n          <button class="secondary" type="button" data-python-check>\u91CD\u65B0\u68C0\u6D4B</button>\n          <button class="primary" type="button" data-python-install hidden>\u4E0B\u8F7D\u5E76\u5B89\u88C5</button>\n        </div>\n      <p class="muted" data-python-help>\u4F9B AGH \u4E3B\u673A\u4E0A\u7684 PAA \u5F15\u64CE\u4F7F\u7528\uFF0C\u4E0D\u4FEE\u6539\u7CFB\u7EDF Python \u6216\u8FDC\u7A0B GPU \u670D\u52A1\u5668\u3002</p>\n      <p data-python-error hidden aria-live="polite"></p>\n    </section>\n      <form data-pane="login" hidden autocomplete="off" spellcheck="false" novalidate>\n        <div class="setup-tabs">\n          <button type="button" data-tab="ssh">SSH \u767B\u5F55</button>\n          <button type="button" data-tab="paths">\u63A8\u7406\u8DEF\u5F84</button>\n          <button type="button" data-tab="advanced">L3 \u9AD8\u7EA7</button>\n        </div>\n      <fieldset>\n          <section class="setup-fields setup-login" data-fields="ssh">\n            <label class="span-full"><span>\u4E3B\u673A\u5730\u5740\u6216 SSH \u522B\u540D <b aria-hidden="true">*</b></span><input name="host" required maxlength="253" pattern="\\S+" placeholder="\u4F8B\u5982 gpu-prod"></label>\n            <label><span>\u7528\u6237\u540D <small>\u9009\u586B</small></span><input name="user" maxlength="64" placeholder="SSH \u9ED8\u8BA4\u7528\u6237"></label>\n            <label>\u7AEF\u53E3<input name="port" type="number" required min="1" max="65535" value="22"></label>\n            <label class="span-full"><span>\u79C1\u94A5\u8DEF\u5F84 <small>\u9009\u586B</small></span><input name="key" autocapitalize="off" aria-describedby="key-help"></label>\n            <p class="muted field-hint span-full" id="key-help">\u586B\u5199 AGH \u4E3B\u673A\u4E0A\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u4F7F\u7528\u9ED8\u8BA4 SSH \u914D\u7F6E\u6216 SSH Agent\u3002\u4E0D\u8981\u7C98\u8D34\u79C1\u94A5\u6216\u5BC6\u7801\u3002</p>\n            <details class="span-full">\n              <summary>SSH \u767B\u5F55\u8BF4\u660E</summary>\n              <p class="muted" data-ssh-help></p>\n            </details>\n          </section>\n          <section class="setup-fields" data-fields="paths" hidden>\n            <span class="muted">\u8FDC\u7A0B Linux \u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u81EA\u52A8\u68C0\u6D4B</span>\n            <label>SGLang Python \u8DEF\u5F84<input name="python" pattern="/.+" maxlength="512" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/opt/sglang/bin/python"></label>\n            <label>\u6A21\u578B\u76EE\u5F55\u6216\u5176\u7236\u76EE\u5F55<input name="modelPath" pattern="/.+" maxlength="512" title="\u8BF7\u8F93\u5165\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84" placeholder="/data/models"></label>\n            <label>SGLang \u6E90\u7801\u76EE\u5F55<input name="sourcePath" pattern="/.+" maxlength="512" aria-describedby="source-help" placeholder="/srv/sglang"></label>\n            <p class="muted field-hint" id="source-help">\u53EF\u586B\u4ED3\u5E93\u6839\u76EE\u5F55\u6216 python \u5B50\u76EE\u5F55\u3002\u8C03\u4F18\u548C L3 \u5192\u70DF\u4F1A\u8FD0\u884C\u5176\u4E2D\u7684\u4EE3\u7801\uFF0C\u8BF7\u53EA\u4F7F\u7528\u53EF\u4FE1\u6E90\u7801\u3002</p>\n          </section>\n      <section class="setup-links" data-grants hidden>\n        <div class="setup-row">\n          <strong>\u672C\u6B21\u68C0\u6D4B\u5DF2\u6388\u6743\u7684\u4ED3\u5E93\u5916\u8DEF\u5F84</strong>\n          <button type="button" class="text-button" data-revoke>\u6E05\u9664\u8349\u7A3F\u6388\u6743</button>\n        </div>\n        <code translate="no"></code>\n        <p class="muted">\u4FEE\u6539\u4EFB\u4E00\u8F93\u5165\u9879\u4F1A\u6E05\u9664\u8349\u7A3F\u6388\u6743\u3002\u53EA\u6709\u91CD\u65B0\u521D\u59CB\u5316\u540E\u624D\u4F1A\u66FF\u6362\u751F\u6548\u914D\u7F6E\u3002</p>\n      </section>\n      <section data-fields="advanced" hidden>\n        <p class="muted">\u5DF2\u6709\u7AD9\u70B9\u53EF\u624B\u52A8\u586B\u5199\u8FDC\u7A0B\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4E0D\u652F\u6301 ~ \u6216\u73AF\u5883\u53D8\u91CF\u3002\u9996\u6B21\u914D\u7F6E\u8BF7\u7559\u7A7A\u7AD9\u70B9\u4E0E\u53C2\u8003\u5B9E\u9A8C\uFF0C\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u540E\u4F7F\u7528\u7B2C 4 \u6B65\u5411\u5BFC\u3002\u4EFB\u52A1\u6839\u76EE\u5F55\u7559\u7A7A\u4F7F\u7528\u5DE5\u4F5C\u533A\uFF0C\u6307\u5B9A\u65F6\u4F1A\u5728\u5176\u4E0B\u6309\u7528\u6237\u548C\u90E8\u7F72\u7248\u672C\u5206\u76EE\u5F55\u3002</p>\n        <div class="setup-fields">\n          <label>\u7AD9\u70B9\u914D\u7F6E\u6587\u4EF6<input name="site" pattern="/.+" maxlength="512" placeholder="/srv/paa/site.json"></label>\n          <label>\u53C2\u8003\u5B9E\u9A8C\u76EE\u5F55\uFF08\u5DF2\u5C01\u5B58 S0\uFF09<input name="reference" pattern="/.+" maxlength="512" placeholder="/srv/paa/reference"></label>\n          <label>\u53EF\u5199\u4EFB\u52A1\u6839\u76EE\u5F55<input name="runs" pattern="/.+" maxlength="410" placeholder="/srv/paa/runs"></label>\n        </div>\n      </section>\n    </fieldset>\n    <div class="setup-row setup-submit">\n      <button class="text-button" type="button" data-go="openKB">\u67E5\u770B\u516C\u5F00\u7ECF\u9A8C</button>\n      <div class="setup-row" data-draft hidden>\n        <span class="draft-label">\u8349\u7A3F\u672A\u751F\u6548</span>\n        <button type="button" class="text-button" data-reset>\n          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.4 10a8 8 0 1 1 1.2 7"/></svg>\u6062\u590D\u751F\u6548\u914D\u7F6E\n        </button>\n      </div>\n      <span class="muted">\u53EA\u8BFB\u68C0\u6D4B\uFF0C\u4E0D\u5207\u6362\u670D\u52A1\u5668</span>\n      <button class="secondary" type="button" data-next-tab>\u4E0B\u4E00\u6B65</button>\n      <button class="primary" type="submit">\n        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M3 12h5l2-4 4 8 2-4h5"/></svg>\u68C0\u6D4B\u73AF\u5883\n      </button>\n    </div>\n  </form>\n  <section data-pane="report" hidden>\n    <section data-environments></section>\n    <div data-report hidden>\n    <strong data-version></strong>\n    <p class="muted" data-target></p>\n    <p data-source hidden></p>\n    <section class="setup-links" data-links hidden>\n      <strong></strong>\n      <p data-counts></p>\n      <ol class="muted" aria-label="\u8F6F\u94FE\u63A5\u793A\u4F8B"></ol>\n    </section>\n    <section class="setup-links" data-source-issue hidden>\n      <strong></strong>\n      <p data-reason></p>\n      <p>\u6E90\u7801\u5BFC\u5165\u76EE\u5F55\uFF1A<code data-import translate="no"></code></p>\n      <p>\u8F6F\u94FE\u63A5\uFF1A<code data-link translate="no"></code></p>\n      <p>\u6307\u5411\uFF1A<code data-link-target translate="no"></code></p>\n      <p class="muted" data-advice></p>\n      <button class="secondary" data-approve-link>\u6388\u6743\u6B64\u8DEF\u5F84\u5E76\u91CD\u65B0\u68C0\u6D4B</button>\n    </section>\n    <p class="muted" data-benchmark></p>\n    <div data-checks></div>\n    <div class="setup-inventory">\n      <section><h3>GPU \xB7 \u7A7A\u95F2 / \u603B\u663E\u5B58</h3><div data-gpus></div></section>\n      <section><h3>\u8FD0\u884C\u4E2D\u7684 SGLang \u670D\u52A1</h3><div data-services></div></section>\n      <section><h3>\u672C\u5730\u6A21\u578B</h3><div data-models></div></section>\n    </div>\n    </div>\n    <p data-report-hint class="muted"></p>\n    <div class="setup-actions">\n      <button class="secondary" data-open="login">\u8FDE\u63A5\u8BBE\u7F6E</button>\n      <button class="primary" data-inspect>\u68C0\u6D4B\u73AF\u5883</button>\n      <button class="primary" data-open="workspace" hidden>\u521D\u59CB\u5316\u5DE5\u4F5C\u533A</button>\n    </div>\n  </section>\n  <section data-pane="workspace" hidden>\n    <code data-saved-workspace translate="no" hidden></code>\n    <div data-deploy hidden>\n    <strong data-deployment></strong>\n    <p class="muted" data-workspace translate="no"></p>\n    <div data-deploy-checks></div>\n    <p class="muted">\u8FDC\u7AEF\u4EC5\u5199\u5165 ~/.agh/paa/\uFF0C\u521B\u5EFA\u9694\u79BB\u7684 venv\uFF0C\u90E8\u7F72\u968F\u63D2\u4EF6\u7248\u672C\u53D1\u5E03\u7684 PAA \u9A71\u52A8\u3001\u8FD0\u884C\u5668\u548C\u516C\u5F00\u7ECF\u9A8C\u76EE\u5F55\u3002\u4E0D\u4F1A\u4FEE\u6539\u5168\u5C40 pip \u73AF\u5883\u6216\u73B0\u6709\u670D\u52A1\uFF0C\u4E5F\u4E0D\u5B89\u88C5 GPU \u9A71\u52A8\u3001CUDA \u6216 SGLang\u3002</p>\n    </div>\n    <button class="secondary" data-open="report">\u73AF\u5883\u68C0\u6D4B</button>\n    <div class="setup-row"><button class="primary" data-install>\u521D\u59CB\u5316\u5E76\u4F7F\u7528</button><span class="muted" data-install-note></span></div>\n  </section>\n  <section class="l3-wizard" data-l3 data-pane="l3" hidden>\n    <p class="muted" data-hint></p>\n    <div id="l3-body" hidden>\n      <div class="setup-row">\n        <strong data-server translate="no"></strong>\n        <button type="button" class="text-button" data-reload>\u5237\u65B0\u72B6\u6001\u4E0E\u8D44\u6E90</button>\n      </div>\n      <p data-message aria-live="polite" hidden></p>\n      <p class="muted">\u5B98\u65B9\u57FA\u7EBF\u7248\u672C\u548C\u5176\u4ED6 SGLang \u63D0\u4EA4\u90FD\u9700\u901A\u8FC7 S0 \u5192\u70DF\u5E76\u5355\u72EC\u786E\u8BA4\u5C01\u5B58\u3002\u5207\u6362\u63D0\u4EA4\u540E\u9700\u91CD\u65B0\u9A8C\u8BC1\uFF0C\u4E0D\u80FD\u8DE8\u63D0\u4EA4\u5957\u7528\u8865\u4E01\u3002\u4ECD\u53EF\u79BB\u7EBF\u68C0\u7D22\u516C\u5F00\u7ECF\u9A8C\uFF0C\u5E76\u9488\u5BF9\u5F53\u524D\u63D0\u4EA4\u7528 AI \u5F00\u53D1\u65B0\u8865\u4E01\uFF08SSH \u4F7F\u7528 AGH \u6A21\u578B\uFF0C\u540C\u673A Linux \u53EF\u7528 OpenCode\uFF09\u3002</p>\n      <fieldset data-inputs hidden>\n        <p class="muted">\u7B2C 2 \u6B65\u53EF\u590D\u7528\u63A8\u7406\u73AF\u5883\u3001\u5339\u914D\u5E72\u51C0\u7684 Git \u6E90\u7801\u6216\u65B0\u5EFA\u9694\u79BB\u73AF\u5883\u3002\u66F4\u65B0\u8DEF\u5F84\u540E\u987B\u91CD\u65B0\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u3002\u8BF7\u5728\u670D\u52A1\u5668\u5B89\u88C5 NVIDIA Nsight Systems\uFF0C\u786E\u8BA4 nsys --version \u53EF\u7528\uFF1B\u82E5\u672A\u81EA\u52A8\u627E\u5230\uFF0C\u8BF7\u586B\u5199\u7EDD\u5BF9\u8DEF\u5F84\u3002</p>\n        <p data-environment></p>\n        <div class="setup-fields">\n          <label>\u670D\u52A1\u5668\u6A21\u578B<select name="model" required></select></label>\n          <label>\u5192\u70DF\u670D\u52A1\u7AEF\u53E3<input type="number" name="l3Port" required min="1024" max="65535" value="30030"></label>\n          <label>nsys \u53EF\u6267\u884C\u6587\u4EF6\uFF08\u9009\u586B\uFF09<input name="nsys" maxlength="512" placeholder="\u7559\u7A7A\u81EA\u52A8\u67E5\u627E\uFF0C\u5982 /opt/nsight/bin/nsys" spellcheck="false" autocomplete="off"></label>\n        </div>\n        <p class="muted">L3 \u56FA\u5B9A\u4F7F\u7528\u968F\u63D2\u4EF6\u63D0\u4F9B\u7684 GSM8K-1319 \u6807\u51C6\u9898\u96C6\u4E0E\u8BC4\u6D4B\u534F\u8BAE\uFF0C\u4E0D\u4F7F\u7528\u4E0A\u4F20\u7684\u4E1A\u52A1\u8BF7\u6C42\u3002</p>\n        <div role="group" aria-label="\u5B9E\u9A8C\u663E\u5361">\n          <strong>\u5B9E\u9A8C\u663E\u5361 \xB7 \u4EC5\u4F7F\u7528\u52FE\u9009\u7684\u7A7A\u95F2\u5361</strong>\n          <div data-cards></div>\n        </div>\n        <p class="muted" data-availability></p>\n        <div class="setup-row">\n          <button type="button" class="secondary" data-l3-check disabled>\u540C\u6B65 GSM8K \u5E76\u68C0\u67E5\u4F9D\u8D56\u4E0E\u542F\u52A8\u53C2\u6570</button>\n          <span class="muted">AGH \u5BA1\u6279\u540E\u901A\u8FC7 SSH \u540C\u6B65\u9898\u96C6\uFF0C\u6821\u9A8C\u540E\u590D\u7528\u5DF2\u6709\u526F\u672C\u3002\u5411\u5BFC\u4F1A\u4F18\u5148\u4ECE\u63A8\u7406\u865A\u62DF\u73AF\u5883\u7684 bin \u76EE\u5F55\u67E5\u627E\u5E76\u6267\u884C ninja --version\uFF0C\u627E\u4E0D\u5230\u53EF\u6267\u884C\u6587\u4EF6\u65F6\u518D\u67E5\u7CFB\u7EDF\u8DEF\u5F84\u3002\u8BF7\u4EC5\u4F7F\u7528\u53EF\u4FE1\u73AF\u5883\u3002\u6B64\u6B65\u4E0D\u542F\u52A8\u6A21\u578B\u3002</span>\n        </div>\n      </fieldset>\n      <button class="secondary" data-edit-resources hidden>\u91CD\u65B0\u9009\u62E9\u8D44\u6E90</button>\n      <div data-results></div>\n      <section class="setup-links" data-preview hidden>\n        <strong>\u6838\u5BF9\u7AD9\u70B9\u4E0E\u542F\u52A8\u53C2\u6570</strong>\n        <code data-plan></code>\n        <p class="muted">\u786E\u8BA4\u540E\u5C06\u5728\u8FDC\u7A0B\u5DE5\u4F5C\u533A\u751F\u6210 site.json\u3001\u51BB\u7ED3\u8BC4\u6D4B\u8F93\u5165\u5E76\u542F\u52A8\u4E34\u65F6 SGLang \u670D\u52A1\u3002\u5192\u70DF\u5360\u7528\u6240\u9009 GPU\uFF0C\u53D1\u9001 41 \u4E2A\u8BF7\u6C42\uFF0C\u4E0D\u662F\u5B8C\u6574 1319 \u9898\u8BC4\u6D4B\u3002\u901A\u8FC7\u540E\u4ECD\u9700\u5355\u72EC\u786E\u8BA4\u5C01\u5B58\u3002</p>\n        <button type="button" class="primary" data-start>\u786E\u8BA4 GSM8K\uFF081319 \u9898\uFF09\u3001\u6240\u9009\u663E\u5361\u4E0E\u542F\u52A8\u53C2\u6570\uFF0C\u6267\u884C 41 \u8BF7\u6C42\u5192\u70DF</button>\n      </section>\n      <section class="setup-links" data-job hidden>\n        <strong data-step aria-live="polite"></strong>\n        <code data-evidence></code>\n        <p data-reason hidden></p>\n        <button type="button" class="secondary" data-retry hidden>\u91CD\u65B0\u9009\u62E9\u8D44\u6E90</button>\n        <p class="muted" data-confirm hidden>\u542F\u7528\u540E\u5C06\u66FF\u6362\u5F53\u524D L3 \u7AD9\u70B9\u4E0E\u53C2\u8003\u5B9E\u9A8C\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u63D0\u4EA4\u6DF1\u5EA6\u5B9E\u9A8C\u3002\u5C01\u5B58 S0 \u65E0\u9700\u914D\u7F6E AI \u81EA\u52A8\u590D\u6838\u3002</p>\n        <button type="button" class="primary" data-activate hidden>\u786E\u8BA4\u5C01\u5B58 S0 \u5E76\u542F\u7528 L3</button>\n      </section>\n    </div>\n  </section>\n  <section data-ai data-pane="agent" hidden>\n    <p class="muted" data-ai-status></p>\n    <div id="assistant-body">\n    <p class="muted">\u65E0\u9700\u5148\u8FDE\u63A5 GPU \u670D\u52A1\u5668\u3002L1 / L2 \u8C03\u4F18\u548C S0 \u521D\u59CB\u5316\u4E0D\u9700\u8981\u667A\u80FD\u52A9\u624B\u3002\u5207\u6362\u5F15\u64CE\u987B\u660E\u786E\u4FDD\u5B58\uFF0C\u5931\u8D25\u65F6\u4E0D\u4F1A\u6539\u7528\u5176\u4ED6\u5F15\u64CE\u3002</p>\n    <fieldset>\n      <div class="setup-fields agent-fields" data-engine-choice>\n        <label>\u52A9\u624B\u5F15\u64CE\n          <select data-engine>\n            <option value="agh">AGH \u6A21\u578B\uFF08\u63A8\u8350\uFF09</option>\n            <option value="opencode">OpenCode\uFF08\u517C\u5BB9\u6A21\u5F0F\uFF09</option>\n          </select>\n        </label>\n        <fieldset id="agent-picker">\n          <label>AGH \u6A21\u578B\n            <select data-agent-model autocomplete="off" aria-describedby="agent-info" disabled></select>\n          </label>\n          <button type="button" class="secondary" data-agent-refresh>\n            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>\u5237\u65B0\u5217\u8868\n          </button>\n        </fieldset>\n      </div>\n      <fieldset data-managed-ai>\n        <p id="agent-info" class="muted" aria-live="polite" hidden></p>\n        <p data-owner-note class="muted" hidden>\u4EC5 AGH \u6240\u6709\u8005\u53EF\u67E5\u770B\u6A21\u578B\u5217\u8868\u3001\u6D4B\u8BD5\u548C\u4FDD\u5B58\u6A21\u578B\u6216\u5BA1\u6279\u81EA\u4E3B\u5F00\u53D1\u8865\u4E01\u3002</p>\n        <p data-legacy-default hidden>\u65E7\u7248\u9ED8\u8BA4\u6A21\u578B\u672A\u8BB0\u5F55\u5177\u4F53\u8D26\u6237\u3002\u6D4B\u8BD5\u5E76\u4FDD\u5B58\u5F53\u524D\u9ED8\u8BA4\u6A21\u578B\u540E\uFF0C\u65E7\u5B9E\u9A8C\u53EF\u5728\u539F\u7AD9\u70B9\u6309\u6B64\u6A21\u578B\u7EE7\u7EED\u3002</p>\n        <p>\u76F4\u63A5\u4F7F\u7528 AGH \u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u8D26\u6237\uFF0C\u65E0\u9700\u586B\u5199\u5BC6\u94A5\u3002\u4FDD\u5B58\u540E\u56FA\u5B9A\u4F7F\u7528\u6240\u9009\u7EBF\u8DEF\u548C\u6A21\u578B\uFF0C\u4E0D\u8DDF\u968F AGH \u9ED8\u8BA4\u8BBE\u7F6E\u53D8\u5316\u3002</p>\n        <p class="muted">\u6D4B\u8BD5\u548C\u4FDD\u5B58\u90FD\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u8D39\u7528\u8BB0\u5165 AGH \u8D26\u6237\u3002\u81EA\u52A8\u590D\u6838\u4F1A\u5411\u6240\u9009\u6A21\u578B\u53D1\u9001\u5B9E\u9A8C\u6458\u8981\u548C\u5019\u9009\u4FE1\u606F\uFF1B\u81EA\u4E3B\u5F00\u53D1\u9700\u5728\u65B0\u5EFA\u5B9E\u9A8C\u65F6\u53E6\u884C\u6388\u6743\u3002</p>\n        <div class="setup-row">\n          <button type="button" class="secondary" data-agent-test disabled>\u6D4B\u8BD5\u6A21\u578B</button>\n          <button type="button" class="primary" data-agent-save disabled>\u6D4B\u8BD5\u5E76\u4FDD\u5B58</button>\n        </div>\n      </fieldset>\n      <fieldset data-compatibility hidden>\n        <p>OpenCode \u53EF\u5728\u540C\u673A Linux \u4E0A\u81EA\u4E3B\u5F00\u53D1\uFF1BSSH \u6A21\u5F0F\u4EC5\u652F\u6301\u590D\u6838\u3002SSH \u4E0A\u65B0\u5EFA\u6DF1\u5EA6\u4F18\u5316\u5B9E\u9A8C\u8BF7\u4F7F\u7528 AGH \u6A21\u578B\u3002\u5207\u6362\u5F15\u64CE\u4E0D\u4F1A\u6D4B\u8BD5\u6216\u4FEE\u6539\u5DF2\u4FDD\u5B58\u7684\u5BC6\u94A5\u3002</p>\n        <div class="setup-row" data-switch>\n          <button type="button" class="primary" data-opencode-save>\u5207\u6362\u5230 OpenCode</button>\n          <span class="muted">\u5207\u6362\u540E\u53EF\u914D\u7F6E DeepSeek \u5BC6\u94A5\u3002</span>\n        </div>\n        <fieldset data-legacy>\n          <p>\u6258\u7BA1 OpenCode \u56FA\u5B9A\u4F7F\u7528 DeepSeek \u7684 <code>deepseek-flash</code>\u3002\u9996\u6B21\u6D4B\u8BD5\u6216\u4FDD\u5B58\u5BC6\u94A5\u65F6\uFF0CAGH \u4F1A\u4ECE npm \u5B98\u65B9\u4ED3\u5E93\u4E0B\u8F7D OpenCode\uFF0C\u5B89\u88C5\u5230 AGH \u4E3B\u673A\u7684\u79C1\u6709\u76EE\u5F55\u3002</p>\n          <p class="muted">\u4FDD\u5B58\u524D\u4F1A\u81EA\u52A8\u6D4B\u8BD5\u8FDE\u63A5\uFF0C\u6BCF\u6B21\u6D4B\u8BD5\u90FD\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u81EA\u52A8\u590D\u6838\u4F1A\u5C06\u5B9E\u9A8C\u6458\u8981\u548C\u5019\u9009\u65B9\u6848\u4FE1\u606F\u53D1\u9001\u7ED9 DeepSeek\u3002SSH \u6A21\u5F0F\u4E0D\u5411 GPU \u670D\u52A1\u5668\u53D1\u9001\u5BC6\u94A5\u3002\u672C\u673A Linux \u81EA\u52A8\u5F00\u53D1\u8FD8\u53EF\u80FD\u53D1\u9001\u6E90\u7801\u3002</p>\n          <div class="setup-fields ai-fields">\n            <label>DeepSeek API Key<input type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>\n            <div class="setup-row">\n              <button type="button" class="secondary" data-test disabled>\u6D4B\u8BD5\u8FDE\u63A5</button>\n              <button type="button" class="primary" data-save disabled>\u4FDD\u5B58\u914D\u7F6E</button>\n              <button type="button" class="text-button" data-remove hidden>\u79FB\u9664\u5BC6\u94A5</button>\n            </div>\n          </div>\n        </fieldset>\n      </fieldset>\n    </fieldset>\n    <p data-message aria-live="polite" hidden></p>\n    </div>\n  </section>\n    </div>\n  </aside>\n</section>\n';
 
 // src/setup-rack.html
 var setup_rack_default2 = '<svg class="circuit" viewBox="0 0 1200 560" preserveAspectRatio="none" aria-hidden="true">\n  <defs>\n    <path id="paa-setup-wire" d="M180 242H342Q357 242 371 254L430 304Q444 315 465 315H584"/>\n  </defs>\n  <g class="signals">\n    <g>\n      <use href="#paa-setup-wire" stroke="currentColor" stroke-opacity=".23" stroke-width="2" fill="none"/>\n      <use class="beam" href="#paa-setup-wire" stroke="currentColor" stroke-width="1.5" fill="none"/>\n      <circle cx="342" cy="242" r="4" fill="var(--studio-bg)" stroke="currentColor"/>\n      <circle r="3" fill="currentColor" class="spark">\n        <animateMotion dur="3.1s" repeatCount="indefinite">\n          <mpath href="#paa-setup-wire"/>\n        </animateMotion>\n      </circle>\n    </g>\n    <g transform="translate(1200 0) scale(-1 1)">\n      <use href="#paa-setup-wire" stroke="currentColor" stroke-opacity=".23" stroke-width="2" fill="none"/>\n      <use class="beam" href="#paa-setup-wire" stroke="currentColor" stroke-width="1.5" fill="none"/>\n      <circle cx="342" cy="242" r="4" fill="var(--studio-bg)" stroke="currentColor"/>\n      <circle r="3" fill="currentColor" class="spark">\n        <animateMotion dur="3.7s" repeatCount="indefinite">\n          <mpath href="#paa-setup-wire"/>\n        </animateMotion>\n      </circle>\n    </g>\n  </g>\n</svg>\n<button class="rack" type="button" data-open="workspace" aria-label="\u521D\u59CB\u5316\u5DE5\u4F5C\u533A">\n  <svg viewBox="0 0 600 458" aria-hidden="true">\n    <defs>\n      <linearGradient id="paa-setup-edge">\n        <stop stop-color="#4581ff"/>\n        <stop offset=".5" stop-color="#87ebff"/>\n        <stop offset="1" stop-color="#8569fa"/>\n      </linearGradient>\n      <linearGradient id="paa-setup-lid" x2=".8" y2="1">\n        <stop stop-color="#4263a9"/>\n        <stop offset=".35" stop-color="#183365"/>\n        <stop offset=".7" stop-color="#295197"/>\n        <stop offset="1" stop-color="#3c52a5"/>\n      </linearGradient>\n      <linearGradient id="paa-setup-front" x2=".95" y2=".2">\n        <stop stop-color="#204277"/>\n        <stop offset=".25" stop-color="#152956"/>\n        <stop offset=".93" stop-color="#0b1938"/>\n        <stop offset="1" stop-color="#223e79"/>\n      </linearGradient>\n      <linearGradient id="paa-setup-side">\n        <stop stop-color="#4756b2"/>\n        <stop offset=".08" stop-color="#283979"/>\n        <stop offset=".8" stop-color="#171f4b"/>\n        <stop offset="1" stop-color="#454396"/>\n      </linearGradient>\n      <radialGradient id="paa-setup-aura">\n        <stop stop-color="#3b9dff" stop-opacity=".62"/>\n        <stop offset=".5" stop-color="#206cff" stop-opacity=".25"/>\n        <stop offset="1" stop-color="#2745fa" stop-opacity="0"/>\n      </radialGradient>\n      <linearGradient id="paa-setup-glass" x2=".2" y2="1">\n        <stop stop-color="#a0e5ff"/>\n        <stop offset=".5" stop-color="#4b99ff"/>\n        <stop offset="1" stop-color="#4260ee"/>\n      </linearGradient>\n      <filter id="paa-setup-glow" x="-70%" y="-70%" width="240%" height="240%">\n        <feGaussianBlur stdDeviation="5"/>\n      </filter>\n      <pattern id="paa-setup-mesh" width="5" height="5" patternUnits="userSpaceOnUse">\n        <circle cx="2" cy="2" r="1.35" fill="#07142d"/>\n        <circle cx="2" cy="3" r=".76" fill="#406299"/>\n      </pattern>\n      <path id="paa-setup-plate" d="M118 146Q108 141 119 135L288 54Q300 48 312 54L481 135Q492 141 482 146L312 228Q300 234 288 228Z"/>\n      <g id="paa-setup-blade">\n        <use href="#paa-setup-plate" fill="url(#paa-setup-lid)" stroke="#789bf5"/>\n        <path d="M114 141V183Q114 188 122 192L288 273Q294 276 300 276V231L287 228 119 146Z" fill="url(#paa-setup-front)" stroke="#4875bc"/>\n        <path d="M486 141V183Q486 188 478 192L312 273Q306 276 300 276V231L313 228 481 146Z" fill="url(#paa-setup-side)" stroke="#615fc3"/>\n        <path d="M116 144L288 228Q300 234 312 228L484 144" fill="none" stroke="url(#paa-setup-edge)" stroke-width="2"/>\n        <g transform="matrix(1 .485 0 1 123 157)">\n          <rect width="161" height="27" rx="4" fill="#091b3f" stroke="#4160a0"/>\n          <rect x="29" y="4" width="103" height="19" rx="2" fill="url(#paa-setup-mesh)"/>\n          <path stroke="#62e7fb" stroke-width="3" d="M8 8H21M8 14H18"/>\n          <g fill="#60ffd6">\n            <circle class="pulse" cx="142" cy="9" r="2.3"/>\n            <circle cx="152" cy="9" r="2.3"/>\n          </g>\n          <path d="M140 17H154" stroke="#5376c9" stroke-width="3"/>\n        </g>\n        <g transform="matrix(1 -.485 0 1 314 238)">\n          <rect width="161" height="27" rx="4" fill="#141d49" stroke="#494f9c"/>\n          <rect x="7" y="4" width="102" height="19" fill="url(#paa-setup-mesh)"/>\n          <g fill="#889eff">\n            <rect x="116" y="6" width="3" height="15"/>\n            <rect x="123" y="6" width="3" height="15"/>\n            <rect x="130" y="6" width="3" height="15"/>\n          </g>\n          <path stroke="#ae9aff" stroke-width="4" d="M140 13H154"/>\n        </g>\n        <path class="lightline" d="M120 191L288 273Q300 279 312 273L480 191" stroke="url(#paa-setup-edge)" stroke-width="2.5" fill="none"/>\n      </g>\n    </defs>\n    <ellipse cx="300" cy="324" rx="296" ry="136" fill="url(#paa-setup-aura)"/>\n    <g class="ground" fill="none" stroke="#699fee" stroke-opacity=".46">\n      <ellipse cx="300" cy="331" rx="277" ry="104" stroke-dasharray="2 7"/>\n      <ellipse cx="300" cy="331" rx="242" ry="89" stroke-opacity=".36"/>\n      <path d="M64 367Q114 416 240 418M360 418Q486 416 536 367"/>\n      <g transform="translate(0 201) scale(1 .37)">\n        <circle class="disc" cx="300" cy="350" r="265" stroke-dasharray="48 21 1 3 2 6 195 8 1 2" stroke-width="3"/>\n      </g>\n    </g>\n    <g class="machine">\n      <g class="unit low">\n        <use href="#paa-setup-plate" y="152" fill="#478dff" opacity=".6" filter="url(#paa-setup-glow)"/>\n        <use href="#paa-setup-plate" y="140" fill="#0f2152" stroke="url(#paa-setup-edge)"/>\n        <use href="#paa-setup-blade" y="113"/>\n      </g>\n      <g class="unit mid">\n        <use href="#paa-setup-plate" y="115" fill="#438cff" filter="url(#paa-setup-glow)"/>\n        <use href="#paa-setup-blade" y="56"/>\n      </g>\n      <g class="unit top">\n        <use href="#paa-setup-plate" y="58" fill="#5bafff" filter="url(#paa-setup-glow)"/>\n        <use href="#paa-setup-blade"/>\n        <g class="lid" transform="matrix(1 .485 -1 .485 300 55)">\n          <rect x="5" y="5" width="168" height="168" rx="7" stroke="#78b9ff" stroke-opacity=".7" fill="none"/>\n          <g transform="rotate(0 89 89)" fill="none" stroke="#85baff" opacity=".85">\n            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>\n            <g fill="#9de6ff">\n              <circle cx="35" cy="18" r="2"/>\n              <circle cx="80" cy="13" r="2"/>\n              <circle cx="118" cy="13" r="2"/>\n            </g>\n          </g>\n          <g transform="rotate(90 89 89)" fill="none" stroke="#85baff" opacity=".85">\n            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>\n            <g fill="#9de6ff">\n              <circle cx="35" cy="18" r="2"/>\n              <circle cx="80" cy="13" r="2"/>\n              <circle cx="118" cy="13" r="2"/>\n            </g>\n          </g>\n          <g transform="rotate(180 89 89)" fill="none" stroke="#85baff" opacity=".85">\n            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>\n            <g fill="#9de6ff">\n              <circle cx="35" cy="18" r="2"/>\n              <circle cx="80" cy="13" r="2"/>\n              <circle cx="118" cy="13" r="2"/>\n            </g>\n          </g>\n          <g transform="rotate(270 89 89)" fill="none" stroke="#85baff" opacity=".85">\n            <path d="M12 12L40 40M35 18L48 31H63V40M55 12L68 25H72V40M80 13V40M89 7V40M98 13V40M106 40V25L118 13M115 40V31H130L143 18"/>\n            <g fill="#9de6ff">\n              <circle cx="35" cy="18" r="2"/>\n              <circle cx="80" cy="13" r="2"/>\n              <circle cx="118" cy="13" r="2"/>\n            </g>\n          </g>\n          <rect x="40" y="40" width="98" height="98" rx="10" fill="#14295c" stroke="#79aaff" stroke-width="2"/>\n          <rect x="47" y="47" width="84" height="84" rx="9" stroke="#5290ff" fill="#3457b5"/>\n        </g>\n        <g transform="matrix(1 .485 -1 .485 300 43)">\n          <rect x="50" y="50" width="78" height="78" rx="10" class="live" fill="#4acaff" filter="url(#paa-setup-glow)"/>\n          <rect x="50" y="50" width="78" height="78" rx="9" stroke="#b2edff" stroke-width="2" fill="url(#paa-setup-glass)"/>\n          <rect x="55" y="55" width="68" height="68" rx="6" fill="none" stroke="#d1f7ff" opacity=".5"/>\n          <g fill="none" stroke="#eefcff" stroke-linecap="round" stroke-width="5">\n            <path d="M70 74L89 65 108 74 89 84Z" fill="#eafcff"/>\n            <path d="M70 88L89 98 108 88M70 102L89 112 108 102"/>\n          </g>\n        </g>\n      </g>\n      <g class="scan">\n        <use href="#paa-setup-plate" y="100" fill="#63e2ff" opacity=".4" filter="url(#paa-setup-glow)"/>\n        <use href="#paa-setup-plate" y="100" stroke="#acfbff" fill="#4cceff" fill-opacity=".22" stroke-width="2"/>\n      </g>\n    </g>\n  </svg>\n</button>\n';
+
+// src/environment-view.html
+var environment_view_default = '<fieldset data-env-options hidden>\n  <div class="env-summary">\n    <div class="setup-row"><h3 data-env-host translate="no"></h3><small>\u53EA\u8BFB\u68C0\u6D4B</small></div>\n    <div class="setup-row"><span data-env-tuning></span><span data-env-deep></span></div>\n    <div class="setup-row"><span>\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python</span><strong data-env-controller></strong></div>\n    <details>\n      <summary>\u4E09\u5957 Python \u5206\u522B\u505A\u4EC0\u4E48\uFF1F</summary>\n      <p class="muted">\u672C\u5730 Python \u5728 AGH \u4E3B\u673A\u4E0A\u8FD0\u884C\u63D2\u4EF6\u3002\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u7528 Python 3.12 \u7BA1\u7406\u4EFB\u52A1\u3002\u63A8\u7406 Python \u8FD0\u884C SGLang\uFF0C\u7248\u672C\u7531\u5B83\u7684\u4F9D\u8D56\u51B3\u5B9A\uFF0C\u4E0D\u5FC5\u548C\u524D\u4E24\u8005\u76F8\u540C\u3002</p>\n    </details>\n  </div>\n  <div data-env-inference>\n    <div class="setup-row"><h3>\u63A8\u7406\u73AF\u5883</h3><button type="button" class="text-button" data-env-manual>\u624B\u52A8\u586B\u5199\u8DEF\u5F84</button></div>\n    <div class="env-candidate" data-env-candidate>\n      <label class="setup-fields"><span data-env-count></span><select data-env-select></select></label>\n      <div class="setup-row">\n        <strong data-env-match></strong>\n        <span data-env-rank>\u4F18\u5148\u590D\u7528</span>\n        <button type="button" class="text-button" data-env-recommended>\u67E5\u770B\u63A8\u8350\u73AF\u5883</button>\n      </div>\n      <code data-env-python translate="no"></code>\n      <p data-env-source></p>\n      <p data-env-commit></p>\n      <details data-env-diff>\n        <summary></summary>\n        <div class="muted" data-env-packages></div>\n        <ol class="env-issues" data-env-issues></ol>\n      </details>\n      <p class="muted" data-env-comparing>\u6B63\u5728\u6BD4\u8F83\u5176\u4ED6\u5019\u9009\uFF0C\u5C1A\u672A\u66F4\u6539\u672C\u6B21\u68C0\u6D4B\u7684\u8DEF\u5F84\u3002</p>\n      <button type="button" class="secondary" data-env-use></button>\n    </div>\n    <p class="muted" data-env-empty>\u672A\u53D1\u73B0\u53EF\u590D\u7528\u7684\u63A8\u7406\u73AF\u5883\u3002\u53EF\u51C6\u5907\u72EC\u7ACB\u73AF\u5883\uFF0C\u6216\u624B\u52A8\u6307\u5B9A\u53EF\u4FE1\u7684\u63A8\u7406 Python \u548C\u6E90\u7801\u3002</p>\n  </div>\n  <details data-env-prepare>\n    <summary></summary>\n    <div class="setup-fields">\n      <label data-env-method>\u51C6\u5907\u65B9\u5F0F<select data-env-mode>\n        <option value="source">\u4FDD\u7559\u63A8\u7406\u73AF\u5883\uFF0C\u51C6\u5907\u5339\u914D\u6E90\u7801</option>\n        <option value="fresh">\u65B0\u5EFA\u9694\u79BB\u63A8\u7406\u73AF\u5883</option>\n        <option value="controller">\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12</option>\n      </select></label>\n      <p class="muted" data-env-explain></p>\n      <details data-env-storage>\n        <summary>\u5B89\u88C5\u76EE\u5F55\u4E0E\u4E0B\u8F7D\u65B9\u5F0F</summary>\n        <div class="setup-fields">\n          <label>\u670D\u52A1\u5668\u6570\u636E\u76D8\u76EE\u5F55<input data-env-base maxlength="512" spellcheck="false" autocomplete="off" placeholder="\u7559\u7A7A\u4F7F\u7528\u9ED8\u8BA4\u76EE\u5F55"></label>\n          <p class="muted field-hint">\u53EF\u6307\u5B9A\u5DF2\u6709\u3001\u53EF\u5199\u7684 Linux \u7EDD\u5BF9\u8DEF\u5F84\u3002\u9884\u89C8\u65F6\u68C0\u67E5\u8BE5\u76EE\u5F55\u6240\u5728\u78C1\u76D8\u7684\u53EF\u7528\u7A7A\u95F4\u3002</p>\n          <label>\u4E0B\u8F7D\u65B9\u5F0F<select data-env-delivery>\n            <option value="remote">GPU \u670D\u52A1\u5668\u76F4\u63A5\u4E0B\u8F7D</option><option value="host">AGH \u4E3B\u673A\u4E0B\u8F7D\u540E\u901A\u8FC7 SSH \u4E0A\u4F20</option>\n          </select></label>\n          <label data-env-index>Python \u5305\u6765\u6E90<select data-env-mirror>\n            <option value="pypi">PyPI</option><option value="tsinghua">\u6E05\u534E\u5927\u5B66\u955C\u50CF</option>\n          </select></label>\n        </div>\n      </details>\n      <button type="button" class="secondary" data-env-review>\u9884\u89C8\u51C6\u5907\u4E0E\u6E05\u7406\u8BA1\u5212</button>\n    </div>\n  </details>\n  <div class="env-preview" data-env-preview hidden>\n    <h3 tabindex="-1">\u6838\u5BF9\u51C6\u5907\u8BA1\u5212</h3>\n    <dl data-env-facts></dl>\n    <details data-env-versions><summary></summary><ol translate="no"></ol></details>\n    <ol class="env-issues" data-env-blockers></ol>\n    <div data-env-approval>\n      <p class="muted">\u7ECF AGH \u5BA1\u6279\u540E\u5199\u5165\u76EE\u6807\u76EE\u5F55\uFF0C\u4E0D\u66FF\u6362\u73B0\u6709\u4ED3\u5E93\u3001\u865A\u62DF\u73AF\u5883\u6216\u670D\u52A1\u3002\u5B8C\u6210\u540E\u586B\u5165\u8349\u7A3F\u5E76\u91CD\u65B0\u68C0\u6D4B\uFF0C\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u540E\u624D\u751F\u6548\u3002</p>\n      <button type="button" class="primary" data-env-start>\u786E\u8BA4\u51C6\u5907\u5E76\u91CD\u65B0\u68C0\u6D4B</button>\n    </div>\n    <details data-env-managed>\n      <summary>\u6E05\u7406\u63D2\u4EF6\u6258\u7BA1\u7684\u76EE\u5F55</summary>\n      <p class="muted">\u4EC5\u5217\u51FA\u5F53\u524D\u5B89\u88C5\u4F4D\u7F6E\u4E0B\u7531\u63D2\u4EF6\u521B\u5EFA\u7684\u76EE\u5F55\u3002\u8BF7\u5148\u786E\u8BA4\u6CA1\u6709\u5176\u4ED6\u4EFB\u52A1\u4F7F\u7528\u5B83\u4EEC\u3002</p>\n      <div data-env-list></div>\n    </details>\n  </div>\n  <details data-env-guide>\n    <summary>GPU\u3001CUDA \u4E0E L3 \u9A8C\u8BC1</summary>\n    <p data-env-toolkit></p>\n    <p class="muted">nvidia-smi \u663E\u793A\u7684\u662F\u9A71\u52A8\u652F\u6301\u7684\u6700\u9AD8 CUDA \u7248\u672C\uFF0C\u4E0D\u662F\u7CFB\u7EDF CUDA Toolkit \u6216 PyTorch \u7684 CUDA \u6784\u5EFA\u3002\u7F3A\u5C11\u9A71\u52A8\u6216\u7F16\u8BD1\u5DE5\u5177\u65F6\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458\u6309 GPU \u4E0E\u63A8\u7406\u73AF\u5883\u8981\u6C42\u5B89\u88C5\u3002</p>\n    <p class="muted">L3 \u8FD8\u9700\u8981 NVIDIA Nsight Systems\u3002\u8BF7\u6309 NVIDIA \u5B98\u65B9\u8BF4\u660E\u5B89\u88C5 Linux \u7248\uFF0C\u786E\u8BA4 nsys --version \u53EF\u7528\u3002\u7B2C 4 \u6B65\u4F1A\u81EA\u52A8\u67E5\u627E\uFF0C\u4E5F\u53EF\u586B\u5199 nsys \u7EDD\u5BF9\u8DEF\u5F84\u3002</p>\n    <p class="muted">\u9759\u6001\u5339\u914D\u4E0D\u4EE3\u8868\u6A21\u578B\u80FD\u542F\u52A8\u3002S0 \u5192\u70DF\u9A8C\u8BC1\u542F\u52A8\u548C\u8BF7\u6C42\uFF0C\u786E\u8BA4\u5C01\u5B58\u540E\u624D\u542F\u7528 L3\uFF1B\u5B8C\u6574\u6027\u80FD\u6D4B\u91CF\u548C\u4F18\u5316\u9A8C\u8BC1\u5728\u5B9E\u9A8C\u4E2D\u8FDB\u884C\u3002L1 / L2 \u4E0D\u8981\u6C42 S0 \u6216 nsys\u3002</p>\n  </details>\n</fieldset>\n<div data-env-status aria-live="polite" hidden>\n  <strong data-env-state></strong>\n  <progress data-env-progress max="100" aria-label="\u73AF\u5883\u51C6\u5907\u8FDB\u5EA6"></progress>\n  <p data-env-detail></p>\n  <p data-env-result translate="no"></p>\n  <div class="setup-actions">\n    <button type="button" class="secondary" data-env-resume>\u5237\u65B0\u51C6\u5907\u72B6\u6001</button>\n    <button type="button" class="secondary" data-env-retry>\u91CD\u65B0\u9884\u89C8\u8BA1\u5212</button>\n    <button type="button" class="text-button" data-env-dismiss>\u505C\u6B62\u8DDF\u8E2A</button>\n  </div>\n</div>\n<button type="button" class="text-button" data-env-current>\u67E5\u770B\u5DF2\u6709\u51C6\u5907\u4EFB\u52A1</button>\n';
+
+// src/environment-view.js
+var modes = { source: "\u5339\u914D\u6E90\u7801", fresh: "\u9694\u79BB\u63A8\u7406\u73AF\u5883", controller: "\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python" };
+function list(container, items) {
+  container.replaceChildren(...items.map((text2) => {
+    const item = document.createElement("li");
+    item.textContent = text2;
+    return item;
+  }));
+}
+function size(bytes) {
+  const gib = bytes >= 2 ** 30;
+  return `${(bytes / (gib ? 2 ** 30 : 2 ** 20)).toFixed(1)} ${gib ? "GiB" : "MiB"}`;
+}
+function server({ host, port, user }) {
+  return `${user ? user + "@" : ""}${host}:${port}`;
+}
+function frameworkVersion(inventory2) {
+  const version = inventory2.version || inventory2.source?.version;
+  if (version) return raw(version);
+  if (inventory2.source?.commit) return raw(`Git ${inventory2.source.commit.slice(0, 12)}`);
+  const current = inventory2.environments?.find((env) => env.python === inventory2.python);
+  if (current?.version) return raw(current.version);
+  const commit = current?.sourceCommit || current?.commit;
+  return commit ? raw(`Git ${commit.slice(0, 12)}`) : "\u672A\u8BC6\u522B\u7248\u672C";
+}
+function mountEnvironment(panel, ctx, hooks) {
+  panel.innerHTML = environment_view_default;
+  const find = (name) => panel.querySelector(`[data-env-${name}]`);
+  const options = find("options"), select = find("select"), prepare = find("prepare"), mode = find("mode");
+  const base = find("base"), delivery = find("delivery"), mirror = find("mirror");
+  const preview = find("preview"), review = find("review"), status = find("status"), progress = find("progress");
+  const resume = find("resume"), retry = find("retry"), dismiss = find("dismiss"), current = find("current");
+  let inventory2, plan, job, timer, epoch = 0;
+  const candidate = () => inventory2.environments[select.selectedIndex];
+  const draft = () => {
+    const { host, user, port, key } = hooks.fields;
+    return { host: host.value, user: user.value, port: port.valueAsNumber, key: key.value };
+  };
+  const stop = () => clearTimeout(timer);
+  const valid = (ticket) => ticket === epoch && !ctx.signal.aborted;
+  const visible = () => ctx.isVisible() && hooks.open() && !document.hidden;
+  const post = (action2, body) => ctx.request(`/environment/${action2}`, { method: "POST", body });
+  function clear() {
+    ++epoch;
+    stop();
+    plan = job = null;
+    preview.hidden = status.hidden = true;
+    review.disabled = options.disabled = resume.disabled = false;
+    current.hidden = false;
+    hooks.activity("");
+  }
+  function message(title, detail = "", error = false) {
+    const reveal = status.hidden || error;
+    find("state").textContent = title;
+    find("detail").textContent = detail;
+    find("result").textContent = "";
+    status.dataset.error = String(error);
+    status.hidden = false;
+    progress.hidden = resume.hidden = retry.hidden = dismiss.hidden = true;
+    dismiss.textContent = "\u5173\u95ED\u4EFB\u52A1\u72B6\u6001";
+    current.hidden = true;
+    if (reveal && visible() && (error || options.disabled)) status.scrollIntoView({ block: "nearest" });
+  }
+  function showMode() {
+    const controller = mode.value === "controller";
+    find("method").hidden = controller || !candidate();
+    find("storage").hidden = controller;
+    find("index").hidden = mode.value !== "fresh";
+    find("explain").textContent = controller ? "\u5148\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12\u3002\u7531 AGH \u4E3B\u673A\u4E0B\u8F7D\u5E76\u4F20\u5230\u8FDC\u7AEF\u7528\u6237\u76EE\u5F55\uFF0C\u4E0D\u4FEE\u6539\u7CFB\u7EDF Python\u3002\u5B8C\u6210\u540E\u91CD\u65B0\u68C0\u6D4B\u63A8\u7406\u73AF\u5883\u3002" : mode.value === "source" ? "\u6309\u5B89\u88C5\u7248\u672C\u67E5\u627E\u51C6\u786E\u63D0\u4EA4\uFF0C\u72EC\u7ACB\u68C0\u51FA\u6E90\u7801\u3002\u4E0D\u5207\u6362\u73B0\u6709\u4ED3\u5E93\uFF0C\u4E0D\u66F4\u65B0\u63A8\u7406\u4F9D\u8D56\u3002" : "\u4E3A Linux x86_64\uFF08glibc\uFF09\u65B0\u5EFA Python 3.12\u3001\u56FA\u5B9A\u7248\u672C\u7684 SGLang \u548C\u4F9D\u8D56\u3002\u4E0D\u4F1A\u5B89\u88C5\u7CFB\u7EDF\u9A71\u52A8\u3001CUDA Toolkit \u6216\u6A21\u578B\u6743\u91CD\u3002";
+  }
+  function choose() {
+    const env = candidate();
+    find("candidate").hidden = !env;
+    find("empty").hidden = Boolean(env);
+    if (env) {
+      const { compatible, exact, recommended, version, python, sourcePath, sourceCommit, commit, issues } = env;
+      const match = find("match");
+      match.dataset.state = compatible ? "ready" : "pending";
+      match.textContent = compatible ? "L3 \u4F9D\u8D56\u9759\u6001\u5339\u914D" : exact ? "L3 \u4F9D\u8D56\u5F85\u6838\u5BF9" : "L3 \u6E90\u7801\u5F85\u5339\u914D";
+      find("rank").hidden = !recommended;
+      find("recommended").hidden = recommended || !inventory2.environments.some((item) => item.recommended);
+      find("comparing").hidden = python === inventory2.python;
+      find("python").textContent = python;
+      find("source").replaceChildren(
+        "\u6E90\u7801\uFF1A",
+        sourcePath ? raw(sourcePath) : "\u672A\u68C0\u6D4B\u5230",
+        ...sourceCommit ? [" \xB7 ", raw(`Git ${sourceCommit.slice(0, 12)}`)] : []
+      );
+      find("commit").replaceChildren(...commit ? ["\u76EE\u6807\u63D0\u4EA4\uFF1A", raw(commit)] : ["\u672A\u786E\u5B9A\u51C6\u786E\u63D0\u4EA4\uFF0C\u4E0D\u4F1A\u6309\u76F8\u8FD1\u7248\u672C\u731C\u6D4B\u3002"]);
+      const packages = Object.entries(env.versions || {}).map(([name, value]) => `${name} ${value}`);
+      find("packages").replaceChildren(raw(packages.join(" \xB7 ")));
+      const diff = find("diff");
+      diff.hidden = !issues.length && !packages.length;
+      diff.open = false;
+      diff.querySelector("summary").textContent = issues.length ? `\u7248\u672C\u4E0E\u4F9D\u8D56 \xB7 ${issues.length} \u9879\u9700\u6838\u5BF9` : "\u67E5\u770B\u4F9D\u8D56\u7248\u672C";
+      list(find("issues"), issues);
+      const use = find("use");
+      use.textContent = !exact && !compatible ? "\u4EC5\u4F7F\u7528\u6B64\u63A8\u7406 Python \u5E76\u68C0\u6D4B" : recommended ? "\u4F7F\u7528\u63A8\u8350\u73AF\u5883\u5E76\u68C0\u6D4B" : "\u4F7F\u7528\u6B64\u73AF\u5883\u5E76\u68C0\u6D4B";
+      use.hidden = !python || !exact && !compatible && !version || hooks.fields.python.value === python && hooks.fields.sourcePath.value === (exact || compatible ? sourcePath : "") && !inventory2.sourceIssue;
+    }
+    mode.querySelector("[value=source]").disabled = !env || env.exact;
+    mode.value = env && !env.exact && (env.commit || env.version) ? "source" : "fresh";
+    prepare.open = !inventory2.sourceIssue && !env?.compatible;
+    prepare.querySelector("summary").textContent = env ? "\u51C6\u5907\u73AF\u5883\u4E0E\u7BA1\u7406\u76EE\u5F55" : "\u51C6\u5907\u9694\u79BB\u63A8\u7406\u73AF\u5883";
+    showMode();
+  }
+  function show(result) {
+    clear();
+    inventory2 = result;
+    const enabled = Boolean(result?.controller && Array.isArray(result.environments));
+    panel.hidden = Boolean(result && !enabled);
+    options.hidden = !enabled;
+    if (!enabled) return;
+    const { controller, environments, toolkit } = result;
+    find("host").textContent = server(draft());
+    find("controller").replaceChildren(
+      controller.version ? raw(controller.version) : "\u672A\u68C0\u6D4B\u5230",
+      " \xB7 ",
+      controller.ready ? controller.managed ? "\u63D2\u4EF6\u6258\u7BA1" : "\u5DF2\u5C31\u7EEA" : "\u9700\u8981 3.12",
+      ...controller.platform ? [" \xB7 ", raw(controller.platform)] : []
+    );
+    find("controller").dataset.state = controller.ready ? "ready" : "pending";
+    find("inference").hidden = find("guide").hidden = !controller.ready;
+    find("tuning").parentElement.hidden = !controller.ready;
+    find("tuning").textContent = result.tunable ? "L1 / L2 \xB7 \u53EF\u8C03\u4F18" : "L1 / L2 \xB7 \u6682\u4E0D\u53EF\u8C03\u4F18";
+    find("tuning").dataset.state = result.tunable ? "ready" : "pending";
+    find("deep").textContent = result.deepReady ? "L3 \xB7 \u53C2\u8003\u5B9E\u9A8C\u68C0\u67E5\u901A\u8FC7" : "L3 \xB7 \u53E6\u9700 S0 \u9A8C\u8BC1";
+    find("toolkit").replaceChildren("CUDA Toolkit \xB7 ", toolkit ? raw(toolkit) : "\u672A\u68C0\u6D4B\u5230");
+    find("storage").open = find("guide").open = false;
+    base.value = "";
+    mirror.value = "pypi";
+    delivery.value = "remote";
+    if (!controller.ready) {
+      mode.value = "controller";
+      prepare.open = true;
+      prepare.querySelector("summary").textContent = "\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12";
+      showMode();
+      return;
+    }
+    mode.querySelector("[value=controller]").hidden = true;
+    find("count").textContent = `\u9009\u62E9\u5DF2\u53D1\u73B0\u7684\u73AF\u5883\uFF08${environments.length}\uFF09`;
+    select.replaceChildren(...environments.map((env, index) => {
+      const version = env.version || env.commit && `Git ${env.commit.slice(0, 12)}`;
+      const label2 = [version && `SGLang ${version}`, `Python ${env.pythonVersion}`, env.python].filter(Boolean).join(" \xB7 ");
+      const option = new Option(label2, String(index));
+      option.translate = false;
+      return option;
+    }));
+    if (environments.length) {
+      const pinned = hooks.fields.python.value ? environments.findIndex((env) => env.python === result.python) : -1;
+      select.selectedIndex = pinned >= 0 ? pinned : Math.max(0, environments.findIndex((env) => env.recommended));
+    }
+    choose();
+  }
+  function renderManaged(items) {
+    const managed = find("managed");
+    managed.hidden = !items.length;
+    managed.open = false;
+    find("list").replaceChildren(...items.map((item) => {
+      const entry = document.createElement("div");
+      entry.className = "setup-item";
+      entry.append(modes[item.mode], " \xB7 ", raw(item.path));
+      if (item.active) entry.append(" \xB7 ", "\u6B63\u5728\u4F7F\u7528\uFF0C\u4E0D\u80FD\u5220\u9664");
+      else {
+        const confirm = document.createElement("details");
+        const label2 = document.createElement("summary");
+        label2.textContent = "\u5220\u9664\u6B64\u76EE\u5F55";
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "text-button";
+        remove.textContent = "\u786E\u8BA4\u6C38\u4E45\u5220\u9664";
+        remove.onclick = () => apply2(item.id);
+        confirm.append(label2, "\u5220\u9664\u540E\u65E0\u6CD5\u6062\u590D\uFF1A", raw(item.path), remove);
+        entry.append(confirm);
+      }
+      return entry;
+    }));
+  }
+  function renderPlan(data, body) {
+    plan = data;
+    const facts2 = find("facts");
+    facts2.replaceChildren();
+    function fact(label2, ...values) {
+      const title = document.createElement("dt"), value = document.createElement("dd");
+      title.textContent = label2;
+      value.append(...values);
+      facts2.append(title, value);
+    }
+    fact(modes[data.mode], raw(server(body)));
+    fact("\u76EE\u6807\u76EE\u5F55", raw(data.target || data.base));
+    fact("\u6240\u9700 / \u53EF\u7528", raw(`${size(data.requiredBytes)} / ${size(data.freeBytes)}`));
+    if (data.python) fact("Python", raw(data.python));
+    if (data.sourcePath) fact("\u6E90\u7801", raw(data.sourcePath));
+    if (data.commit) fact("Git", raw(data.commit));
+    fact("\u4E0B\u8F7D\u65B9\u5F0F", data.reuse ? "\u590D\u7528\u5DF2\u51C6\u5907\u7684\u73AF\u5883" : data.mode === "source" && data.repo ? "\u4F7F\u7528\u670D\u52A1\u5668\u5DF2\u6709 Git \u5BF9\u8C61" : body.delivery === "host" ? "AGH \u4E3B\u673A\u4E0B\u8F7D\u540E\u901A\u8FC7 SSH \u4E0A\u4F20" : "GPU \u670D\u52A1\u5668\u76F4\u63A5\u4E0B\u8F7D");
+    if (data.origins.length) fact("\u6765\u6E90", raw(data.origins.join("\n")));
+    const versions = find("versions");
+    versions.hidden = !data.packages.length;
+    versions.open = data.packages.length <= 8;
+    versions.querySelector("summary").textContent = `\u7EC4\u4EF6\u4E0E\u7248\u672C\uFF08${data.packages.length}\uFF09`;
+    list(versions.querySelector("ol"), data.packages);
+    list(find("blockers"), data.issues);
+    find("approval").hidden = !data.ready;
+    renderManaged(data.managed);
+    preview.hidden = false;
+    status.hidden = true;
+    current.hidden = false;
+    preview.querySelector("h3").focus({ preventScroll: true });
+    preview.scrollIntoView({ block: "nearest" });
+  }
+  async function inspectPlan() {
+    const controller = mode.value === "controller";
+    const source = mode.value === "source" && candidate();
+    const path = controller ? "" : base.value;
+    validity(base, path && !validPosixPath(path) ? "\u8BF7\u586B\u5199\u89C4\u8303\u7684 Linux \u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4E0D\u542B\u53CD\u659C\u7EBF\u3001\u91CD\u590D\u5206\u9694\u7B26\u6216\u76F8\u5BF9\u8DEF\u5F84\u6BB5\u3002" : "");
+    if (!controller && !base.checkValidity()) {
+      find("storage").open = true;
+      base.reportValidity();
+      return;
+    }
+    clear();
+    const ticket = epoch;
+    review.disabled = true;
+    const body = {
+      ...draft(),
+      mode: mode.value,
+      base: path,
+      delivery: controller ? "host" : delivery.value,
+      mirror: mode.value === "fresh" ? mirror.value : "pypi",
+      python: source ? source.python : "",
+      sourcePath: source ? source.repo || source.sourcePath || (source.python === inventory2.python ? hooks.fields.sourcePath.value : "") : ""
+    };
+    message("\u6B63\u5728\u6838\u5BF9\u76EE\u6807\u76EE\u5F55\u3001\u7A7A\u95F4\u4E0E\u6765\u6E90\u2026");
+    try {
+      const data = await post("plan", body);
+      if (valid(ticket)) renderPlan(data, body);
+    } catch (error) {
+      if (valid(ticket)) {
+        message("\u65E0\u6CD5\u751F\u6210\u8BA1\u5212", error.message, true);
+        retry.hidden = dismiss.hidden = false;
+      }
+    } finally {
+      if (valid(ticket)) review.disabled = false;
+    }
+  }
+  function renderJob(data) {
+    const { status: state2, detail, id } = data;
+    const linked = job?.id === id ? job.mode : "";
+    job = { id, mode: linked, running: state2 === "running" };
+    const running = state2 === "running";
+    options.disabled = running;
+    hooks.activity(running ? "\u6B63\u5728\u51C6\u5907\u73AF\u5883" : "");
+    if (state2 === "ready" && linked && visible()) {
+      hooks.use(data, linked);
+      return;
+    }
+    message(running ? "\u6B63\u5728\u51C6\u5907\u73AF\u5883" : state2 === "ready" ? "\u51C6\u5907\u5B8C\u6210\uFF0C\u8BF7\u6838\u5BF9\u76EE\u6807\u670D\u52A1\u5668\u540E\u91CD\u65B0\u68C0\u6D4B\u3002" : "\u73AF\u5883\u51C6\u5907\u5931\u8D25", detail, state2 === "failed");
+    find("result").textContent = [data.host && server(data), running && data.name, data.python, data.sourcePath].filter(Boolean).join("\n");
+    dismiss.hidden = false;
+    dismiss.textContent = running ? "\u505C\u6B62\u8DDF\u8E2A\uFF08\u4EFB\u52A1\u7EE7\u7EED\uFF09" : "\u5173\u95ED\u4EFB\u52A1\u72B6\u6001";
+    resume.hidden = state2 !== "ready" || !linked;
+    retry.hidden = state2 !== "failed" || !linked;
+    if (running) {
+      progress.hidden = false;
+      progress.value = data.progress;
+      find("state").append(` \xB7 ${data.progress}%`);
+      if (visible()) timer = setTimeout(poll, 1800);
+    }
+  }
+  async function poll() {
+    stop();
+    const ticket = ++epoch;
+    resume.disabled = true;
+    try {
+      const data = await ctx.request(job ? `/environment/status/${encodeURIComponent(job.id)}` : "/environment/current");
+      if (!valid(ticket)) return;
+      if (data.status === "idle") {
+        message("\u5F53\u524D\u6CA1\u6709\u51C6\u5907\u4EFB\u52A1\u3002");
+        dismiss.hidden = false;
+        options.disabled = false;
+      } else renderJob(data);
+    } catch (error) {
+      if (!valid(ticket)) return;
+      message("\u672A\u80FD\u8BFB\u53D6\u8FDB\u5EA6\uFF0C\u8BF7\u5237\u65B0\u72B6\u6001\u540E\u518D\u64CD\u4F5C\u3002", error.message, true);
+      resume.hidden = dismiss.hidden = false;
+      dismiss.textContent = "\u505C\u6B62\u8DDF\u8E2A\uFF08\u4EFB\u52A1\u7EE7\u7EED\uFF09";
+    } finally {
+      if (valid(ticket)) resume.disabled = false;
+    }
+  }
+  async function apply2(id) {
+    if (!plan || !id && !plan.ready) return;
+    const { planHash, mode: mode2 } = plan;
+    clear();
+    const ticket = epoch;
+    options.disabled = true;
+    hooks.activity(id ? "\u5220\u9664\u6258\u7BA1\u76EE\u5F55" : "\u6B63\u5728\u51C6\u5907\u73AF\u5883");
+    message("\u8BF7\u5728 AGH \u4E2D\u6838\u5BF9\u5E76\u6279\u51C6\u64CD\u4F5C\u3002");
+    try {
+      const data = await post(id ? "remove" : "start", id ? { planHash, id } : { planHash });
+      if (!valid(ticket)) return;
+      if (id) {
+        if (!data.removed) throw Error("\u65E0\u6CD5\u8BFB\u53D6 PAA \u670D\u52A1\u56DE\u6267\u3002");
+        hooks.removed();
+      } else {
+        job = { id: data.id, mode: mode2 };
+        renderJob(data);
+      }
+    } catch (error) {
+      if (!valid(ticket)) return;
+      hooks.activity("");
+      options.disabled = false;
+      message("\u672A\u786E\u8BA4\u64CD\u4F5C\u7ED3\u679C\uFF0C\u8BF7\u91CD\u65B0\u6838\u5BF9\u540E\u518D\u8BD5\u3002", error.message, true);
+      retry.hidden = current.hidden = dismiss.hidden = false;
+    }
+  }
+  function watch() {
+    stop();
+    if (job?.running && !progress.hidden && visible()) void poll();
+  }
+  ctx.signal.addEventListener("abort", stop, { once: true });
+  document.addEventListener("visibilitychange", watch, { signal: ctx.signal });
+  options.oninput = (event) => {
+    clear();
+    if (event.target === select) choose();
+    if (event.target === mode) showMode();
+  };
+  find("manual").onclick = hooks.manual;
+  find("recommended").onclick = () => {
+    clear();
+    select.selectedIndex = inventory2.environments.findIndex((env) => env.recommended);
+    choose();
+    select.focus();
+  };
+  find("use").onclick = () => {
+    const env = candidate();
+    hooks.use({ python: env.python, sourcePath: env.compatible || env.exact ? env.sourcePath : "" });
+  };
+  find("start").onclick = () => apply2();
+  review.onclick = retry.onclick = inspectPlan;
+  dismiss.onclick = clear;
+  resume.onclick = poll;
+  current.onclick = () => {
+    clear();
+    message("\u6B63\u5728\u8BFB\u53D6\u51C6\u5907\u4EFB\u52A1\u2026");
+    void poll();
+  };
+  return { show, watch, clear };
+}
 
 // src/setup-desk.js
 var headings = {
@@ -8104,7 +8608,7 @@ function mountDesk(panel, { signal, connectionLabels: connectionLabels2 }, onOpe
   const heading = find("#setup-heading");
   const assembly = find(".assembly");
   assembly.insertAdjacentHTML("afterbegin", setup_rack_default2);
-  const server = find(".rack");
+  const server2 = find(".rack");
   const panes = panel.querySelectorAll("[data-pane]");
   const tabs2 = [...panel.querySelectorAll("[data-tab]")];
   const next = find("[data-next-tab]");
@@ -8143,7 +8647,7 @@ function mountDesk(panel, { signal, connectionLabels: connectionLabels2 }, onOpe
       button.classList.toggle("active", key === name);
       button.setAttribute("aria-expanded", String(key === name));
     }
-    server.classList.toggle("active", name === "workspace");
+    server2.classList.toggle("active", name === "workspace");
     if (!visible) {
       notices.append(status);
       if (previous && panel.contains(previous)) previous.focus({ preventScroll: true });
@@ -8176,15 +8680,15 @@ function mountDesk(panel, { signal, connectionLabels: connectionLabels2 }, onOpe
       close();
     }
   }, { signal });
-  server.onpointermove = (event) => {
+  server2.onpointermove = (event) => {
     if (event.pointerType !== "mouse") return;
-    const r = server.getBoundingClientRect();
-    server.style.setProperty("--pitch", `${(0.5 - (event.clientY - r.top) / r.height) * 11}deg`);
-    server.style.setProperty("--yaw", `${((event.clientX - r.left) / r.width - 0.5) * 16}deg`);
+    const r = server2.getBoundingClientRect();
+    server2.style.setProperty("--pitch", `${(0.5 - (event.clientY - r.top) / r.height) * 11}deg`);
+    server2.style.setProperty("--yaw", `${((event.clientX - r.left) / r.width - 0.5) * 16}deg`);
   };
-  server.onpointerleave = () => {
-    server.style.removeProperty("--pitch");
-    server.style.removeProperty("--yaw");
+  server2.onpointerleave = () => {
+    server2.style.removeProperty("--pitch");
+    server2.style.removeProperty("--yaw");
   };
   function connection(config) {
     const badge = find("[data-state-badge]");
@@ -8223,7 +8727,7 @@ function mountDesk(panel, { signal, connectionLabels: connectionLabels2 }, onOpe
       for (const gpu of inventory2.gpus) names2.set(gpu.name, (names2.get(gpu.name) || 0) + 1);
       if (names2.size) title.replaceChildren(raw([...names2].map(([name, n]) => `${name} \xD7 ${n}`).join(" \xB7 ")));
       else title.textContent = "\u672A\u68C0\u6D4B\u5230\u663E\u5361";
-      subtitle.replaceChildren("SGLang \xB7 ", inventory2.version ? raw(inventory2.version) : "\u672A\u8BC6\u522B\u7248\u672C");
+      subtitle.replaceChildren("SGLang \xB7 ", frameworkVersion(inventory2));
     }
   }
   return { open, close, connection, equipment, get current() {
@@ -8232,6 +8736,14 @@ function mountDesk(panel, { signal, connectionLabels: connectionLabels2 }, onOpe
 }
 
 // src/l3-view.js
+function sourceEvidence({ sourceCommit, sourceOfficial }) {
+  if (!sourceCommit) return [];
+  const parts = ["Git\uFF1A", raw(sourceCommit)];
+  if (typeof sourceOfficial === "boolean") {
+    parts.push(" \xB7 ", sourceOfficial ? "\u5B98\u65B9\u57FA\u7EBF\u7248\u672C" : "\u5176\u4ED6\u63D0\u4EA4 \xB7 \u72EC\u7ACB S0 \u9A8C\u8BC1");
+  }
+  return parts;
+}
 function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: showChecks3, lock, activated, activity }) {
   const find = (selector) => panel.querySelector(selector);
   const body = find("#l3-body"), inputs = find("[data-inputs]"), edit = find("[data-edit-resources]");
@@ -8341,6 +8853,7 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
       evidence.push(...parts);
     }
     if (data.model) line(raw(data.model), ` \xB7 GPU ${data.gpus} \xB7 `, `\u7AEF\u53E3 ${data.port}`);
+    if (data.sourceCommit) line(...sourceEvidence(data));
     if (reviewed) line(
       `\u8BF7\u6C42\u6570\uFF1A${requests2 ?? "\u672A\u77E5"}`,
       " \xB7 ",
@@ -8427,6 +8940,8 @@ function mountL3(panel, { request, settings, isVisible, signal }, { showChecks: 
       "\u6E90\u7801\uFF1A",
       raw(data.sourcePath),
       "\n",
+      ...sourceEvidence(data),
+      ...data.sourceCommit ? ["\n"] : [],
       "nsys\uFF1A",
       raw(data.nsys),
       "\n",
@@ -8596,14 +9111,37 @@ function mountSetup(panel, ctx) {
   let base, inspected, busy = false, changing = false, sharedPaths = "";
   let statusMessage = "";
   let operation, s0, available = false;
+  let preparing;
   const desk = mountDesk(panel, ctx, (name) => {
+    if (name === "report") environment.watch();
     if (name === "agent") ai.sync(ctx.settings(), busy || changing);
     if (name === "l3" && available && !busy && !changing && !ai.pending) l3.show();
+  });
+  const environments = find("[data-environments]");
+  const environment = mountEnvironment(environments, ctx, {
+    fields: fields2,
+    open: () => desk.current === "report" && !environments.inert,
+    manual: () => desk.open("login", fields2.python),
+    use({ python, sourcePath }, mode) {
+      if (mode !== "controller") {
+        fields2.python.value = python;
+        fields2.sourcePath.value = sourcePath;
+        invalidate("");
+      }
+      void perform(false);
+    },
+    activity(title) {
+      if (preparing?.title === title || !preparing && !title) return;
+      preparing = title ? { pane: "report", title } : null;
+      refresh();
+    },
+    removed: () => invalidate("\u5DF2\u5220\u9664\u6258\u7BA1\u76EE\u5F55\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u73AF\u5883\u3002")
   });
   const ai = mountAI(find("[data-ai]"), ctx, {
     refresh,
     saved(settings) {
       ctx.onSaved(settings);
+      environment.clear();
       base = settings;
     }
   });
@@ -8620,6 +9158,7 @@ function mountSetup(panel, ctx) {
     activated(settings) {
       ctx.onSaved(settings);
       fill2(settings);
+      environment.show(null);
       inspected = null;
       notify("S0 \u5DF2\u5C01\u5B58\uFF0C\u7AD9\u70B9\u4E0E\u53C2\u8003\u5B9E\u9A8C\u5DF2\u4FDD\u5B58\u3002\u53EF\u76F4\u63A5\u9009\u62E9\u5B9E\u9A8C\u8D44\u6E90\u3002");
     }
@@ -8657,8 +9196,9 @@ function mountSetup(panel, ctx) {
   function renderEquipment() {
     const config = ctx.settings();
     const changed = dirty() || base.revision !== config.revision;
-    desk.equipment(config, inspected, changed, operation, s0);
-    const working2 = operation?.pane || (s0?.phase === "running" ? "l3" : "");
+    const task = operation || preparing;
+    desk.equipment(config, inspected, changed, task, s0);
+    const working2 = task?.pane || (s0?.phase === "running" ? "l3" : "");
     for (const button of steps2) button.classList.toggle("working", button.dataset.jump === working2);
   }
   function showConnection() {
@@ -8755,11 +9295,13 @@ function mountSetup(panel, ctx) {
     find("[data-grants]").hidden = !sharedPaths;
     find("[data-grants] code").textContent = sharedPaths;
     report2.inert = locked;
+    environments.inert = locked || config.paused;
     for (const link of panel.querySelectorAll("[data-go]")) link.disabled = locked;
     find('[data-go="openServer"]').disabled = locked || config.paused;
-    report2.hidden = !inspected;
-    const blocked = invalidSource();
-    install.disabled = nextWorkspace.disabled = locked || blocked || !inspected || config.paused;
+    const controllerMissing = inspected?.controller?.ready === false;
+    report2.hidden = !inspected || controllerMissing;
+    const blocked = controllerMissing || invalidSource();
+    install.disabled = nextWorkspace.disabled = locked || blocked || !inspected || config.paused || Boolean(preparing);
     nextWorkspace.hidden = !inspected;
     inspect.hidden = Boolean(inspected && !blocked);
     find("[data-deploy]").hidden = !inspected;
@@ -8772,13 +9314,14 @@ function mountSetup(panel, ctx) {
     savedWorkspace.hidden = Boolean(inspected || !current || !config.workspace);
     savedWorkspace.textContent = savedWorkspace.hidden ? "" : config.workspace;
     l3.sync(config, current, busy);
-    find("[data-install-note]").textContent = config.paused ? "\u8BF7\u5148\u91CD\u65B0\u8FDE\u63A5\u670D\u52A1\u5668\u3002" : !inspected ? "\u8BF7\u5148\u68C0\u6D4B\u73AF\u5883\u3002" : inspected.sourceIssue ? "\u6E90\u7801\u68C0\u6D4B\u672A\u901A\u8FC7\uFF0C\u8BF7\u67E5\u770B\u8F6F\u94FE\u63A5\u8BE6\u60C5\u3002" : blocked ? "\u65E0\u6CD5\u786E\u8BA4\u6307\u5B9A\u6E90\u7801\u6216 Python\uFF0C\u8BF7\u6838\u5BF9\u8DEF\u5F84\u540E\u91CD\u65B0\u68C0\u6D4B\u3002" : current ? "\u5DF2\u751F\u6548\uFF0C\u53EF\u91CD\u65B0\u521D\u59CB\u5316\u3002" : "\u5B8C\u6210\u540E\u5C06\u4FDD\u5B58\u914D\u7F6E\u5E76\u5207\u6362\u5230\u6B64\u670D\u52A1\u5668\u3002";
+    find("[data-install-note]").textContent = config.paused ? "\u8BF7\u5148\u91CD\u65B0\u8FDE\u63A5\u670D\u52A1\u5668\u3002" : !inspected ? "\u8BF7\u5148\u68C0\u6D4B\u73AF\u5883\u3002" : controllerMissing ? "\u8BF7\u5148\u5728\u7B2C 2 \u6B65\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12\u3002" : preparing ? "\u6B63\u5728\u51C6\u5907\u73AF\u5883" : inspected.sourceIssue ? "\u6E90\u7801\u68C0\u6D4B\u672A\u901A\u8FC7\uFF0C\u8BF7\u67E5\u770B\u8F6F\u94FE\u63A5\u8BE6\u60C5\u3002" : blocked ? "\u65E0\u6CD5\u786E\u8BA4\u6307\u5B9A\u6E90\u7801\u6216 Python\uFF0C\u8BF7\u6838\u5BF9\u8DEF\u5F84\u540E\u91CD\u65B0\u68C0\u6D4B\u3002" : current ? "\u5DF2\u751F\u6548\uFF0C\u53EF\u91CD\u65B0\u521D\u59CB\u5316\u3002" : "\u5B8C\u6210\u540E\u5C06\u4FDD\u5B58\u914D\u7F6E\u5E76\u5207\u6362\u5230\u6B64\u670D\u52A1\u5668\u3002";
   }
   function invalidate(message, config) {
     if (config) fill2(config);
     else sharedPaths = "";
     validatePaths();
     inspected = null;
+    environment.show(null);
     notify(message);
     refresh();
   }
@@ -8828,7 +9371,7 @@ function mountSetup(panel, ctx) {
   }
   function display(result) {
     const { deployment, gpus, services, models, source } = result;
-    find("[data-version]").replaceChildren("SGLang \xB7 ", result.version ? raw(result.version) : "\u672A\u8BC6\u522B\u7248\u672C");
+    find("[data-version]").replaceChildren("SGLang \xB7 ", frameworkVersion(result));
     find("[data-target]").replaceChildren(
       "Python\uFF1A",
       result.python ? raw(result.python) : "\u672A\u8BC6\u522B",
@@ -8886,9 +9429,10 @@ function mountSetup(panel, ctx) {
     find("[data-workspace]").textContent = deployment.workspace || "~/.agh/paa/";
     showChecks2(find("[data-deploy-checks]"), deployment.checks);
     inspected = result;
+    environment.show(result);
   }
   async function perform(save) {
-    if (changing || busy || ai.pending || signal.aborted || ctx.settings().paused || save && (!inspected || invalidSource())) return;
+    if (changing || busy || ai.pending || signal.aborted || ctx.settings().paused || save && install.disabled) return;
     validatePaths();
     const invalid = form.querySelector("input:invalid");
     if (invalid) {
@@ -8908,6 +9452,7 @@ function mountSetup(panel, ctx) {
     }
     busy = true;
     operation = save ? { pane: "workspace", title: "\u521D\u59CB\u5316\u5DE5\u4F5C\u533A" } : { pane: "report", title: "\u73AF\u5883\u68C0\u6D4B" };
+    environment.show(null);
     desk.open(operation.pane);
     if (!save) inspected = null;
     notify(save ? "\u6B63\u5728\u7B49\u5F85\u6388\u6743\u6216\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u2026" : "\u6B63\u5728\u7B49\u5F85\u6388\u6743\u6216\u68C0\u6D4B\u670D\u52A1\u5668\u73AF\u5883\u2026");
@@ -8920,7 +9465,8 @@ function mountSetup(panel, ctx) {
         fill2(result.settings);
       }
       display(save ? result.inspection : result);
-      if (inspected.sourceIssue) notify("\u6E90\u7801\u68C0\u6D4B\u672A\u901A\u8FC7\uFF0C\u8BF7\u67E5\u770B\u8F6F\u94FE\u63A5\u8BE6\u60C5\u3002", true);
+      if (inspected.controller?.ready === false) notify("\u8BF7\u5148\u5728\u7B2C 2 \u6B65\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12\u3002");
+      else if (inspected.sourceIssue) notify("\u6E90\u7801\u68C0\u6D4B\u672A\u901A\u8FC7\uFF0C\u8BF7\u67E5\u770B\u8F6F\u94FE\u63A5\u8BE6\u60C5\u3002", true);
       else notify(save ? "\u914D\u7F6E\u5DF2\u4FDD\u5B58\uFF0C\u8BF7\u67E5\u770B\u90E8\u7F72\u68C0\u67E5\u4E0E\u8C03\u4F18\u6761\u4EF6\u3002" : "\u68C0\u6D4B\u5B8C\u6210\uFF0C\u8BF7\u6838\u5BF9\u8DEF\u5F84\u4E0E\u68C0\u67E5\u7ED3\u679C\u3002");
     } catch (error) {
       if (signal.aborted) return;
@@ -9012,6 +9558,7 @@ ${target}` : target;
       desk.open(ready ? "workspace" : "login", ready ? install : form.querySelector("[type=submit]"));
     } else if (target === "login") desk.open("login");
     else if (desk.current === "l3" && available) l3.show();
+    if (desk.current === "report") environment.watch();
   }
   show.leave = () => {
     ai.leave();
@@ -9721,10 +10268,10 @@ function mountTune(panel, { signal, request, settings, openSetup, openDatasets, 
     get("#tune-workload").textContent = `${load}\u53D6\u603B\u541E\u5410\u91CF\u7684\u4E2D\u4F4D\u6570\u3002`;
   }
   function strategy() {
-    const list = get("[data-plan]");
-    list.replaceChildren();
+    const list2 = get("[data-plan]");
+    list2.replaceChildren();
     for (const trial of groups(null, level.value)) {
-      const row = el(list, "div", null, "tune-trial");
+      const row = el(list2, "div", null, "tune-trial");
       el(row, "strong", trial.label);
       showFlags(row, trial);
     }
@@ -10171,14 +10718,14 @@ async function prepareUpload(file, request, onProgress) {
 }
 
 // src/datasets-view.js
-function size(bytes) {
+function size2(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   return bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / 1048576).toFixed(2)} MiB`;
 }
 function mountDatasets(panel, { signal, request, settings, isVisible, openSetup, openTune }) {
   panel.innerHTML = datasets_view_default2;
   const get = (selector) => panel.querySelector(selector);
-  const list = get("[data-list]"), file = get("input"), upload = get("[data-upload]"), refresh = get("[data-refresh]");
+  const list2 = get("[data-list]"), file = get("input"), upload = get("[data-upload]"), refresh = get("[data-refresh]");
   const drawer = get("dialog"), openUpload = get("[data-open-upload]"), actions = get(".dataset-actions");
   const deploy = get("[data-deploy]"), remove = get("[data-remove]"), next = get("[data-next]");
   const art = get(".studio-art"), detail = get(".dataset-detail");
@@ -10212,7 +10759,7 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
     const selected2 = file.files[0];
     fileName.replaceChildren(selected2 ? raw(selected2.name) : pickerLabel);
     fileSize.hidden = !selected2;
-    fileSize.textContent = selected2 ? `${size(selected2.size)} \xB7 \u91CD\u65B0\u9009\u62E9` : "";
+    fileSize.textContent = selected2 ? `${size2(selected2.size)} \xB7 \u91CD\u65B0\u9009\u62E9` : "";
   }
   function copyState(id) {
     if (!managed) return "\u672A\u8FDE\u63A5\u5DE5\u4F5C\u533A";
@@ -10234,7 +10781,7 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
     refresh.disabled = busy || loading;
     next.disabled = remove.disabled = busy;
     message.toggleAttribute("data-pending", busy);
-    for (const row of list.children) {
+    for (const row of list2.children) {
       row.querySelector("[data-pick]").disabled = busy;
       badge(row.querySelector("[data-state]"), row.dataset.id);
     }
@@ -10269,7 +10816,7 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
     const chosen = items.find((item) => item.id === id) ?? items[0];
     get("[data-total]").textContent = `\u5171 ${items.length} \u4EFD`;
     const template2 = get("template").content.firstElementChild;
-    list.replaceChildren(...items.map((item) => {
+    list2.replaceChildren(...items.map((item) => {
       const row = template2.cloneNode(true);
       row.dataset.id = item.id;
       row.toggleAttribute("data-builtin", item.builtin);
@@ -10277,12 +10824,12 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
       title.id = `dataset-${item.id}`;
       title.textContent = item.name;
       row.setAttribute("aria-labelledby", title.id);
-      row.querySelector("[data-size]").textContent = `${item.count} \u6761 \xB7 ${size(item.bytes)}`;
+      row.querySelector("[data-size]").textContent = `${item.count} \u6761 \xB7 ${size2(item.bytes)}`;
       const pick = row.querySelector("[data-pick]");
       pick.setAttribute("aria-pressed", String(item === chosen));
       pick.onclick = () => {
         if (selected === item) return;
-        list.querySelector("[aria-pressed=true]").setAttribute("aria-pressed", "false");
+        list2.querySelector("[aria-pressed=true]").setAttribute("aria-pressed", "false");
         pick.setAttribute("aria-pressed", "true");
         notice(message);
         select(item);
@@ -10292,7 +10839,7 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
     }));
     select(chosen);
     controls();
-    list.scrollTop = chosen === items[0] ? 0 : list.querySelector("[aria-pressed=true]").offsetTop;
+    list2.scrollTop = chosen === items[0] ? 0 : list2.querySelector("[aria-pressed=true]").offsetTop;
   }
   async function show() {
     const token = ++epoch;
@@ -10301,7 +10848,7 @@ function mountDatasets(panel, { signal, request, settings, isVisible, openSetup,
     pending2 = "";
     loading = true;
     copies.clear();
-    list.replaceChildren();
+    list2.replaceChildren();
     get("[data-total]").textContent = "";
     select();
     controls();

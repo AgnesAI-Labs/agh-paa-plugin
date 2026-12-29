@@ -128,7 +128,7 @@ def _l3_lock(folder):
         os.close(fd)
 
 
-def _l3_spawn(req, root, release):
+def _l3_spawn(req, root, release, preview):
     if sys.platform != 'linux':
         raise _Problem('首次 S0 需要 Linux GPU 服务器。')
     runner, python = release / 'runner.py', release / 'venv/bin/python3'
@@ -136,6 +136,7 @@ def _l3_spawn(req, root, release):
         raise _Problem('工作区解释器已变化，请重新初始化。')
     job = root / req['id']
     state = dict(id=job.name, binding=req['binding'], status='queued', step='check', model=req['model'],
+                 sourceCommit=preview['sourceCommit'], sourceOfficial=preview['sourceOfficial'],
                  gpus=req['gpus'], port=req['port'], log=str(job / 'worker.log'))
     with _regular(runner) as script:
         if os.fstat(script.fileno()).st_size > 1048576 or hashlib.sha256(script.read()).hexdigest() != req['runnerHash']:
@@ -175,6 +176,7 @@ def _l3_review_job(req, job, state):
                 or _site_executables(template) != template['executables_sha256']
                 or _site_model_identity(model) != template['stack']['model']['input_identity_sha256']):
             raise _Problem('模型、源码或运行环境与冒烟时不一致，请重新检测。')
+        _site_verify_versions(req, blocked, template)
         l3_register(req, run, _l3_executor(job, req['python']))
         state.update(status='sealed', step='sealed')
         _save(job, state)
@@ -196,7 +198,7 @@ def _l3_dispatch(req):
         plan = l3_plan(req, engine)
         return {key: plan[key] for key in ('ready', 'checks', 'preview', 'planHash')}
     if action == 'start':
-        _l3_plan(req, engine)
+        preview = _l3_plan(req, engine)['preview']
     root = workspace / 'bootstrap' / req['release']
     for folder in (root.parent, root):
         if action == 'start':
@@ -214,7 +216,7 @@ def _l3_dispatch(req):
         elif current.exists():
             ident = _document(current)['id']
         elif action == 'start':
-            return _l3_spawn(req, root, release)
+            return _l3_spawn(req, root, release, preview)
         else:
             return {'status': 'idle'}
         if not _ID.fullmatch(ident):
@@ -224,7 +226,7 @@ def _l3_dispatch(req):
         if action == 'start':
             if state['status'] in _ACTIVE:
                 raise _Problem('已有 S0 正在运行，请刷新查看进度。')
-            return _l3_spawn(req, root, release)
+            return _l3_spawn(req, root, release, preview)
         if action == 'status':
             if state['status'] in ('review', 'sealed') and state['binding'] != req['binding']:
                 return dict(status='failed', reason='服务器配置已变更，请重新检测并执行首次 S0。')

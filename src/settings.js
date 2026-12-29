@@ -11,6 +11,8 @@ import { RuntimeResponse } from './python-runtime.js'
 import { SetupError, SSHError } from './tools.js'
 import { acquireAccess, connectionActions, connectionState } from './connection.js'
 import { managedSite } from './managed.js'
+import { environmentManager } from './environment.js'
+import { inspectEnvironment } from './environment-probe.js'
 import { validModel } from './model.js'
 import { datasetStore, gsmId, validPart } from './datasets.js'
 import { datasetId, maxRows } from './dataset-format.js'
@@ -50,6 +52,19 @@ function addSharedPaths(fields, body) {
 
 export function validateAction(path, body) {
   const keys = names => body && names.length === Object.keys(body).length && names.every(k => Object.hasOwn(body, k))
+  if (path.startsWith('/environment/')) {
+    const hash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
+    if (path === '/environment/start' && keys(['planHash']) && hash(body.planHash)) return
+    if (path === '/environment/remove' && keys(['planHash', 'id']) && hash(body.planHash) && hash(body.id)) return
+    const fields = ['python', 'sourcePath', 'base']
+    if (path !== '/environment/plan' || !keys([...connection, ...fields, 'mode', 'mirror', 'delivery']) ||
+        !fields.every(k => body[k] === '' || (validPath(body[k]) && !/[\p{Cf}\p{Cs}\p{Zl}\p{Zp}]|\/$/u.test(body[k]))) ||
+        !['source', 'fresh', 'controller'].includes(body.mode) || !['pypi', 'tsinghua'].includes(body.mirror) ||
+        !['host', 'remote'].includes(body.delivery) || (body.mode !== 'fresh' && body.mirror !== 'pypi') ||
+        (body.mode === 'controller' && (body.base || body.delivery !== 'host'))) throw Error('PAA_INVALID_ACTION')
+    const { host, user, port, key } = body
+    return validateDraft('/settings/connect', { host, user, port, key })
+  }
   if (path.startsWith('/ai/')) {
     if ((path === '/ai/remove' || path === '/ai/test') && keys([])) return
     if ((path === '/ai/save' || path === '/ai/test') && keys(['token', 'payload']) &&
@@ -203,7 +218,7 @@ function profileState(root, profile, actor) {
 // settings page or a delayed approval from overwriting a newer selection.
 export function createSession(actor, models) {
   let profile, root, state, db, datasets, ai, runtime, revision, site, switching = false, writing = 0, closed = false
-  let history, interpreter
+  let history, interpreter, environments
   let reviewJob, agents, observation
   function settings(profileId) {
     if (closed || !profileId || (profile && profile !== profileId)) throw Error('PAA_PROFILE_MISMATCH')
@@ -225,6 +240,7 @@ export function createSession(actor, models) {
       agents = agentSelection(db, actor, models, Boolean(ai.id()))
       const owner = db.prepare('SELECT owner FROM workspace WHERE id=1').get().owner
       site = managedSite(owner, datasets)
+      environments = environmentManager(db, state, owner)
       interpreter = hostPython(root)
       history = archives(owner, target => ({ ...engineOptions(state, target), interpreter }))
     }
@@ -404,6 +420,9 @@ export function createSession(actor, models) {
       const config = settings(c.scope.profileId)
       if (path.startsWith('/ai/status/')) return reviewStatus(path.slice('/ai/status/'.length))
       if (path.startsWith('/runtime/status/')) return interpreter.status(path.slice('/runtime/status/'.length))
+      if (path === '/environment/current' || path.startsWith('/environment/status/')) {
+        return { status: 200, data: environments.status(path === '/environment/current' ? undefined : path.split('/').at(-1)) }
+      }
       if (input.revision && config.revision !== input.revision) return conflict()
       if (switching) return fail(409, '正在切换服务器，请稍后重试。')
       if (path === '/runtime/info') return interpreter.inspect(c.signal)
@@ -431,19 +450,25 @@ export function createSession(actor, models) {
             (path === '/settings/disconnect' && config.paused)) return conflict()
       } else if (config.paused) {
         return fail(409, 'SSH 已断开，请先在「服务器环境」重新连接。')
-      } else if (config.mode === 'none' && !path.startsWith('/settings/') && !path.startsWith('/setup/')) {
+      } else if (config.mode === 'none' && !path.startsWith('/settings/') && !path.startsWith('/setup/') && !path.startsWith('/environment/')) {
         return fail(409, '请先在「服务器环境」配置服务器。')
       }
       const change = changing.has(path)
-      const access = acquireAccess(state, change)
+      const access = acquireAccess(state, change || path === '/environment/remove')
       if (!access) return inProgress()
       try {
         // Another generation may have committed between the first read and lock acquisition.
         if (db.prepare('SELECT version FROM server WHERE id=1').get().version !== config.version) return conflict()
+        if (path === '/environment/plan') return { status: 200, data: await environments.plan(config, body, c.signal) }
+        if (path === '/environment/start') return { status: 200, data: environments.start(config, body) }
+        if (path === '/environment/remove') {
+          if (writing || !await idle(config, c.signal)) return busy()
+          return { status: 200, data: await environments.remove(config, body, c.signal) }
+        }
         if (change) return await switchTo(config, body, c.signal, path)
         return await online(config, input, c, send)
       } catch (error) {
-        const probing = path.startsWith('/setup/') || path === '/settings/check' || path === '/settings/connect'
+        const probing = path.startsWith('/setup/') || path.startsWith('/environment/') || path === '/settings/check' || path === '/settings/connect'
         if ((error instanceof SSHError || (path === '/settings/reconnect' && error instanceof SetupError)) &&
             (!probing || connection.every(k => config[k] === body[k]))) {
           observation = { revision: config.revision, error: error.message }
@@ -470,7 +495,10 @@ export function createSession(actor, models) {
         }
         return history.read(config, input, c, send)
       }
-      if (path === '/setup/inspect') return { status: 200, data: await site.inspect(body, false, c.signal) }
+      if (path === '/setup/inspect') {
+        const draft = { ...body, registered: environments.registered(body) }
+        return { status: 200, data: await inspectEnvironment(site, draft, c.signal) }
+      }
       if (path.startsWith('/tune/') || path.startsWith('/l3/') || path.startsWith('/datasets/')) {
         if (method !== 'GET') writing++
         try {
@@ -549,6 +577,7 @@ export function createSession(actor, models) {
 
   return {
     settings,
+    environmentReview: (body, revision) => environments.review(body, revision),
     agent: () => agents.current(),
     datasetInfo: id => datasets.list().find(item => item.id === id),
     async dispatch(input, c, send) {
@@ -564,6 +593,7 @@ export function createSession(actor, models) {
       closed = true
       ai?.close()
       reviewJob?.controller.abort()
+      await environments?.close()
       await reviewJob?.done
       db?.close()
       await Promise.all([runtime?.close(), history?.close(), interpreter?.close()])

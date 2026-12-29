@@ -22,6 +22,11 @@ def execute(args, *, cwd, timeout):
 
 class NativeFreezeTest(unittest.TestCase):
     def test_holdout_and_dev_freeze_without_launch(self):
+        for revision in ('baa9befa381511cd4d56f83980951e5a45fffc6d', '783af667fbfac46de4c3e914122e7f8daf0cb23d'):
+            with self.subTest(revision=revision):
+                self.freeze(revision)
+
+    def freeze(self, revision):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             engine = root / 'engine'
@@ -36,7 +41,7 @@ class NativeFreezeTest(unittest.TestCase):
             site = json.loads((engine / 'config/site.example.json').read_bytes())
             site.update(python=sys.executable, gpus='0', port=30030, remote_root=str(root),
                         sglang=dict(path=str(root / 'absent'), pythonpath=str(root / 'absent/python'),
-                                    commit=s0['_S0_COMMIT'], fingerprint='a' * 64))
+                                    commit=revision, fingerprint='a' * 64))
             site['gates'].pop('stress', None)
             for key, filename in s0['_S0_QUALITY'].items():
                 site['quality'][key] = str(quality / filename)
@@ -89,10 +94,13 @@ class NativeFreezeTest(unittest.TestCase):
             return hashlib.sha256(path.read_bytes()).hexdigest()
 
         save(job / 'quality/provenance.json', dict(n_tasks=1319, input_sha256=site['quality']['input_sha256']))
-        source = dict(path=site['sglang']['path'], commit=s0['_S0_COMMIT'], clean=True, merge_in_progress=False,
+        source = dict(path=site['sglang']['path'], commit=site['sglang']['commit'], clean=True, merge_in_progress=False,
                       changed_files=0, untracked_files=0, dirty_sha256=None)
         confirmation = json.loads((run / 'launch-confirmation.json').read_bytes())
         confirmation['sglang_source'] = source
+        for change in (dict(commit='b' * 40), dict(clean=False)):
+            with self.assertRaisesRegex(ValueError, '源码提交'):
+                s0['_s0_launch'](site, dict(confirmation, sglang_source={**source, **change}))
         save(stage / 'launch-confirmation-0.json', confirmation)
         save(run / 'sglang-source.json', dict(state=source))
         scripts = {str(p): sha(p) for p in driver.parent.glob('*.py')}

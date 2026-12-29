@@ -1,3 +1,4 @@
+import { remoteInterpreter } from './inference-host.js'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -123,6 +124,7 @@ import fcntl`],
             work.mkdir(parents=True)`],
   ]],
   ['api/paa.py', '7761a219d6c4fb577870e07a11ee270afb24379d0796922c6fb8ad3e25f21b61', [
+    remoteInterpreter,
     ['class PAARunCreate(CaptureRequest):', `from . import agh_runs
 
 class PAARunCreate(CaptureRequest):

@@ -167,11 +167,17 @@ class SourceIdentityTest(unittest.TestCase):
     def test_deep_experiments_still_require_the_reference_and_pinned_commit(self):
         deep = runpy.run_path(str(SRC / 'diagnostics.py'))['source']
         pinned = 'baa9befa381511cd4d56f83980951e5a45fffc6d'
+        nightly = '783af667fbfac46de4c3e914122e7f8daf0cb23d'
         site = {'sglang': {'path': str(self.repo), 'pythonpath': str(self.package.parent)}}
         for head, expected, path, allowed in [(pinned, pinned, self.repo, True),
-                                               ('a' * 40, 'a' * 40, self.repo, False),
+                                               (nightly, nightly, self.repo, True),
+                                               ('', '', self.repo, False),
                                                (pinned, 'a' * 40, self.repo, False),
                                                (pinned, pinned, self.repo.parent, False)]:
-            (self.repo / 'sglang-source.json').write_text(json.dumps({'state': {'path': str(path), 'commit': expected}}))
+            (self.repo / 'sglang-source.json').write_text(json.dumps({'state': {'path': str(path), 'commit': expected, 'clean': True}}))
             with patch.dict(deep.__globals__, commit=lambda _: head):
                 self.assertEqual(deep(site, self.repo), allowed)
+        site['sglang']['commit'] = nightly
+        (self.repo / 'sglang-source.json').write_text(json.dumps({'state': {'path': str(self.repo), 'commit': pinned, 'clean': True}}))
+        with patch.dict(deep.__globals__, commit=lambda _: pinned):
+            self.assertFalse(deep(site, self.repo))

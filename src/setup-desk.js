@@ -1,5 +1,6 @@
 import rack from './setup-rack.html'
 import { raw } from './i18n.js'
+import { frameworkVersion } from './environment-view.js'
 
 const headings = {
   login: '连接设置', report: '环境检测', workspace: '初始化工作区', l3: 'L3 环境初始化向导',
@@ -140,7 +141,7 @@ export function mountDesk(panel, { signal, connectionLabels }, onOpen) {
       for (const gpu of inventory.gpus) names.set(gpu.name, (names.get(gpu.name) || 0) + 1)
       if (names.size) title.replaceChildren(raw([...names].map(([name, n]) => `${name} × ${n}`).join(' · ')))
       else title.textContent = '未检测到显卡'
-      subtitle.replaceChildren('SGLang · ', inventory.version ? raw(inventory.version) : '未识别版本')
+      subtitle.replaceChildren('SGLang · ', frameworkVersion(inventory))
     }
   }
   return { open, close, connection, equipment, get current() { return current } }

@@ -47,6 +47,26 @@ test('the local runtime installer requires approval and cannot accept a source o
   await assert.rejects(effect.handler(input, { ...operator, admission: { prepared } }), /ADMISSION/)
 })
 
+test('environment plans accept only pinned origins and never grant a free-form install or delete', async () => {
+  const draft = { host: 'gpu-1', user: 'worker', port: 22, key: '', mode: 'fresh', base: '/data',
+    sourcePath: '', python: '', delivery: 'host', mirror: 'tsinghua' }
+  const prepare = (action, body) => effect.prepare({ path: `/environment/${action}`, method: 'POST', body }, operator)
+  const plan = await prepare('plan', draft)
+  assert.match(plan.presentation.title.en, /read-only/)
+  await assert.rejects(effect.handler(plan.input, operator), /ADMISSION/)
+  for (const change of [{ mirror: 'https://example.org' }, { host: '-Fproxy' }, { base: '/data/../etc' },
+    { delivery: 'shell' }, { sourcePath: 'relative' }, { mode: 'controller' }, { commit: 'master' }, { packages: [] }]) {
+    await assert.rejects(prepare('plan', { ...draft, ...change }), /PAA_/)
+  }
+  const planHash = 'a'.repeat(64)
+  await assert.rejects(prepare('start', { planHash, ...draft }), /PAA_/)
+  await assert.rejects(prepare('remove', { planHash, id: '/data' }), /PAA_/)
+  await assert.rejects(prepare('start', { planHash }), /计划/)
+  await assert.rejects(prepare('remove', { planHash, id: 'b'.repeat(64) }), /计划/)
+  assert.deepEqual((await read.handler({ path: '/environment/current' }, operator)).data, { status: 'idle' })
+  await assert.rejects(read.handler({ path: '/environment/status/malformed' }, operator), /ROUTE/)
+})
+
 test('server settings only accept typed SSH fields, never shell input, credentials or local programs', async () => {
   const body = { host: 'gpu-1', user: 'worker', port: 22, key: '' }
   const prepare = draft => effect.prepare({ path: '/settings/connect', method: 'POST', body: draft }, operator)

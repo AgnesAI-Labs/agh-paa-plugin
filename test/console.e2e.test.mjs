@@ -3096,7 +3096,7 @@ test('L3 binds a reviewed plan to exact idle GPUs and enables a sealed reference
   await page.clock.install()
   const workspace = '/home/demo/.agh/paa/isolated'
   const model = '/data/models/模型 Qwen'
-  const source = { pythonPath: '/srv/sglang/python', commit: 'ab'.repeat(20), fingerprint: 'd'.repeat(64), sharedPaths: '/srv/shared/lib' }
+  const source = { pythonPath: '/srv/sglang/python', commit: '783af667fbfac46de4c3e914122e7f8daf0cb23d', fingerprint: 'd'.repeat(64), sharedPaths: '/srv/shared/lib' }
   const python = '/opt/sg/bin/python'
   const inventory = { source, python, models: [{ path: stalePath, ready: false }, { path: model, ready: true, quant: 'BF16' }],
     checks: [], gpus: [], tunable: false }
@@ -3136,7 +3136,7 @@ test('L3 binds a reviewed plan to exact idle GPUs and enables a sealed reference
           ] } }
       }
       if (path === '/l3/start') {
-        job = { ...chosen, status: 'queued', step: 'check', id }
+        job = { ...chosen, sourceCommit: preview.sourceCommit, sourceOfficial: preview.sourceOfficial, status: 'queued', step: 'check', id }
         return { status: 200, data: job }
       }
       assert.equal(path, '/l3/activate')
@@ -3204,6 +3204,9 @@ test('L3 binds a reviewed plan to exact idle GPUs and enables a sealed reference
   await field('nsys').fill(chosen.nsys)
   await check.click()
   await expect(start).toBeVisible()
+  const plan = wizard.locator('[data-plan]')
+  await expect(plan).not.toContainText('官方基线版本')
+  await expect(plan).not.toContainText('其他提交')
   await expect(wizard.locator('[data-inputs]')).toBeHidden()
   await expect(ninja).toContainText('/opt/sg/bin/ninja · 1.12.1')
   await expect(ninja).not.toContainText('未通过')
@@ -3212,8 +3215,11 @@ test('L3 binds a reviewed plan to exact idle GPUs and enables a sealed reference
   await gpu(0).uncheck()
   await expect(start).toBeHidden()
   await gpu(0).check()
+  preview.sourceCommit = 'baa9befa381511cd4d56f83980951e5a45fffc6d'
+  preview.sourceOfficial = true
   await check.click()
   await expect(start).toBeVisible()
+  await expect(plan).toContainText(`${preview.sourceCommit} · 官方基线版本`)
   await studio.open('login')
   await page.locator('#setup [name=host]').fill('different')
   await expect(start).toBeHidden()
@@ -3228,7 +3234,15 @@ test('L3 binds a reviewed plan to exact idle GPUs and enables a sealed reference
   await gpu(2).check()
   await gpu(0).check()
   await field('nsys').fill(chosen.nsys)
+  preview.sourceCommit = source.commit
+  preview.sourceOfficial = false
   await check.click()
+  await expect(plan).toContainText(`${source.commit} · 其他提交 · 独立 S0 验证`)
+  await switchLanguage(page, 'en')
+  await expect(plan).toContainText(`${source.commit} · Other commit · Separate S0 validation`)
+  await expect(wizard).toContainText('Patches cannot be applied across commits.')
+  await expect(wizard).toContainText('search public knowledge offline')
+  await switchLanguage(page, 'zh-CN')
   await expect(wizard.locator('[data-plan]')).toContainText(model)
   await expect(wizard.locator('[data-plan]')).toContainText(builtin.id)
   await expect(wizard.locator('[data-plan]')).toContainText('--tp-size')
@@ -3253,6 +3267,7 @@ test('L3 binds a reviewed plan to exact idle GPUs and enables a sealed reference
   await expect(activate).toBeVisible()
   await expect(wizard.locator('[data-evidence]')).toContainText('请求数：41 · 零错误 · 输出长度通过')
   await expect(wizard.locator('[data-evidence]')).toContainText(seal)
+  await expect(wizard.locator('[data-evidence]')).toContainText(`${source.commit} · 其他提交 · 独立 S0 验证`)
   await shot('mobile-l3-review', '[data-job]', 390, 844)
   await shot('l3-review', '[data-job]', 1250, 900)
   assert.equal(scans, 4)
@@ -3485,6 +3500,223 @@ test('a late S0 response cannot overwrite a different server or re-enable a reti
   await expect(page.locator('#l3-body')).toBeHidden()
 })
 
+async function environmentStudio(t, fixture) {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1320, height: 900 } })
+  const settings = { configured: false, revision: '9'.repeat(64), port: 22 }
+  const effects = []
+  const ssh = { host: 'gpu-demo', user: 'test', key: '', port: 2222 }
+  const controller = { ready: true, version: '3.12.10', platform: 'linux-x64', managed: false }
+  const info = { version: '', python: '', modelPath: '', source: null, environments: [], controller,
+    deployment: { ready: false, checks: [] }, services: [], checks: [], gpus: [], models: [], tunable: false, deepReady: false }
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  t.after(() => assert.deepEqual(errors, []))
+  await openConsole(page, await browserHost(), {
+    approvalPath: fixture.approvalPath,
+    read(path) {
+      if (path === '/settings') return settings
+      if (path === '/knowledge/public') return publicKnowledge
+      return fixture.read(path)
+    },
+    execute({ path, body, revision }) {
+      assert.equal(revision, settings.revision)
+      effects.push({ path, body })
+      if (path === '/setup/inspect') return { status: 200, data: { ...info, ...fixture.inspect(body) } }
+      if (path === '/environment/plan') {
+        const { mode, python, sourcePath, base } = body
+        return { status: 200, data: { mode, python, sourcePath, base, planHash: '8'.repeat(64), target: `${base || '/home/test'}/.agh/env`,
+          requiredBytes: 2 ** 33, freeBytes: 2 ** 36, packages: [], origins: [], issues: [], managed: [], ready: true, ...fixture.plan(body) } }
+      }
+      return { status: 200, data: fixture.apply(path, body) }
+    },
+  })
+  const studio = setupStudio(page)
+  const env = name => studio.report.locator(`[data-env-${name}]`)
+  const field = name => studio.root.locator(`form [name=${name}]`)
+  async function shot(name, target) {
+    await target.evaluate(el => el.scrollIntoView({ block: 'center' }))
+    assert.ok(await studio.root.locator('.setup-scroll').evaluate(el => el.scrollWidth <= el.clientWidth))
+    if (process.env.PAA_SCREENSHOTS) await page.screenshot({ path: `${process.env.PAA_SCREENSHOTS}/${name}.png`, animations: 'disabled' })
+  }
+  await studio.open('login')
+  for (const [name, value] of Object.entries(ssh)) if (value) await field(name).fill(String(value))
+  await studio.inspect.click()
+  await expect(env('options')).toBeVisible()
+  return { page, studio, env, field, shot, effects, ssh }
+}
+
+test('environment matching keeps L1/L2 independent and rechecks exact source only after approval', async t => {
+  const commit = 'a1'.repeat(20)
+  const path = '/data/managed/source'
+  const python = '/opt/env/bin/python'
+  const source = { root: path, pythonPath: `${path}/python`, commit, dirty: false, fingerprint: '4'.repeat(64) }
+  const exact = { python: '/opt/other/bin/python', pythonVersion: '3.12', version: '', commit, sourceCommit: commit,
+    sourcePath: '/opt/other/source', repo: '', exact: true, compatible: true, recommended: false, issues: [] }
+  const broken = { ...exact, python, pythonVersion: '3.10', version: '0.5.19.dev20260901+ga1a1a1a1a1', repo: '/srv/sglang',
+    sourcePath: '/srv/sglang', sourceCommit: 'b'.repeat(40), compatible: false, exact: false, recommended: true,
+    versions: { torch: '2.13.0+cu130', flashinfer: '0.6.18' }, issues: ['Python 3.10 < 3.11', 'torch 2.13 < 2.14'] }
+  const id = 'da7079ce-7fa6-47b0-8c6c-4bdd98d4d6ea'
+  const { page, studio, env, effects, ssh, shot } = await environmentStudio(t, {
+    approvalPath: '/environment/start',
+    inspect(body) {
+      if (body.sourcePath === path) return { python, source, environments: [{ ...exact, python, sourcePath: path, recommended: true }] }
+      return { python: body.python || python, environments: [exact, broken], tunable: true, toolkit: '13.0' }
+    },
+    plan() { return { commit, packages: ['sglang 0.5.19.dev'], origins: ['/srv/sglang'] } },
+    apply(route) {
+      assert.equal(route, '/environment/start')
+      return { id, status: 'running', progress: 47, detail: 'Checking source' }
+    },
+    read(route) {
+      assert.equal(route, `/environment/status/${id}`)
+      return { id, status: 'ready', progress: 100, python, sourcePath: path }
+    },
+  })
+  await expect(env('select')).toHaveValue('1')
+  await expect(env('mode')).toHaveValue('source')
+  await expect(studio.next).toBeEnabled()
+  await env('diff').locator('summary').click()
+  await expect(env('issues').locator('li')).toHaveText(broken.issues)
+  await expect(env('packages')).toContainText('0.6.18')
+  await shot('environment-mismatch', env('candidate'))
+  await env('select').selectOption('0')
+  await expect(env('match')).toContainText('静态匹配')
+  await env('use').click()
+  await expect.poll(() => effects.at(-1).body.sourcePath).toBe(exact.sourcePath)
+  await expect(env('select')).toHaveValue('0')
+  await env('recommended').click()
+  await expect(env('comparing')).toBeVisible()
+  await expect(env('mode')).toHaveValue('source')
+  await env('review').click()
+  await expect(env('facts')).toContainText(commit)
+  assert.deepEqual(effects.at(-1), { path: '/environment/plan', body: {
+    ...ssh, mode: 'source', python, sourcePath: broken.repo, base: '', delivery: 'remote', mirror: 'pypi',
+  } })
+  await env('select').selectOption('0')
+  await expect(env('start')).toBeHidden()
+  await env('select').selectOption('1')
+  await env('review').click()
+  await expect(env('start')).toBeVisible()
+  await switchLanguage(page, 'en')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await env('guide').locator('summary').click()
+  await expect(env('guide')).toContainText('CUDA Toolkit · 13.0')
+  await englishPanel(page, '#setup')
+  await shot('environment-source-plan-mobile-dark-en', env('preview'))
+  assert.equal(effects.filter(e => e.path === '/environment/start').length, 0)
+  await env('start').click()
+  await expect(env('progress')).toHaveAttribute('value', '47')
+  await expect(studio.install).toBeDisabled()
+  await expect(env('match')).toContainText('Static check')
+  assert.deepEqual(effects.at(-2), { path: '/environment/start', body: { planHash: '8'.repeat(64) } })
+  assert.deepEqual(effects.at(-1), { path: '/setup/inspect', body: { ...effects[0].body, python, sourcePath: path } })
+  await expect(studio.next).toBeEnabled()
+  await expect(studio.root.locator('[data-host]')).not.toContainText(ssh.host)
+})
+
+test('environment setup prepares the controller first and keeps managed cleanup available with insufficient space', async t => {
+  let controllerReady = false
+  const managed = [{ mode: 'fresh', path: '/data/<old>/env', active: false, id: 'a'.repeat(64) },
+    { mode: 'source', path: '/data/active', active: true, id: 'b'.repeat(64) }]
+  const { page, studio, env, field, effects, ssh, shot } = await environmentStudio(t, {
+    inspect: () => controllerReady ? {} : { controller: { ready: false, version: '', managed: false, platform: 'linux-x64' } },
+    plan({ mode, base }) {
+      if (mode === 'controller') return { packages: ['Python 3.12.10'], origins: ['github.com'] }
+      return { managed, ready: !base, freeBytes: base ? 2 ** 30 : 2 ** 35, issues: base ? ['Insufficient disk space'] : [],
+        packages: ['Python 3.12.10', 'sglang==0.5.22', 'torch==2.14.1'], origins: ['https://pypi.org/'] }
+    },
+    apply(route) {
+      if (route === '/environment/remove') return { removed: true }
+      assert.equal(route, '/environment/start')
+      controllerReady = true
+      return { id: 'ff8939da-d431-498d-bbe0-8fc1b22d02fa', status: 'ready', progress: 100, python: '/controller/bin/python', sourcePath: '' }
+    },
+  })
+  await expect(studio.next).toBeDisabled()
+  await expect(env('inference')).toBeHidden()
+  await env('review').click()
+  await expect(env('versions')).toContainText('Python 3.12')
+  assert.deepEqual(effects.at(-1).body, { ...ssh, mode: 'controller', base: '', python: '', sourcePath: '', mirror: 'pypi', delivery: 'host' })
+  await shot('environment-controller', env('preview'))
+  await env('start').click()
+  await expect(env('empty')).toBeVisible()
+  assert.deepEqual(effects.at(-1), effects[0])
+  await env('review').click()
+  await expect(env('versions')).toContainText('sglang==0.5.22')
+  await expect(env('facts')).toContainText('https://pypi.org/')
+  await env('storage').locator('summary').click()
+  await env('base').fill('/data/../unsafe')
+  await expect(env('start')).toBeHidden()
+  await env('review').click()
+  assert.ok(await env('base').evaluate(el => !el.validity.valid))
+  await env('base').fill('/data')
+  await env('mirror').selectOption('tsinghua')
+  await env('delivery').selectOption('host')
+  await env('review').click()
+  await expect(env('blockers')).toContainText('Insufficient disk space')
+  assert.deepEqual(effects.at(-1).body, { ...ssh, mode: 'fresh', base: '/data', python: '', sourcePath: '', mirror: 'tsinghua', delivery: 'host' })
+  await expect(env('start')).toBeHidden()
+  await env('managed').locator('summary').first().click()
+  await expect(env('list').locator('button')).toHaveCount(1)
+  await expect(env('list').locator('old')).toHaveCount(0)
+  await env('list').locator('summary').click()
+  await switchLanguage(page, 'en')
+  await englishPanel(page, '#setup')
+  await shot('environment-disk-cleanup-en', env('managed'))
+  assert.equal(effects.at(-1).path, '/environment/plan')
+  await env('list').locator('button').click()
+  await expect(studio.next).toBeHidden()
+  assert.deepEqual(effects.at(-1), { path: '/environment/remove', body: { planHash: '8'.repeat(64), id: managed[0].id } })
+  await studio.edit.click()
+  await studio.tab('paths')
+  await expect(field('python')).toHaveValue('')
+})
+
+test('fresh environment retries only after review and never applies stale or unbound job paths', async t => {
+  const id = '6ab69ecb-beae-4043-b233-61aeb58fcbc2'
+  const ready = { id, status: 'ready', progress: 100, python: '/data/env/bin/python', sourcePath: '/data/env/source' }
+  const late = Promise.withResolvers()
+  let started = false, attempts = 0
+  const { studio, env, field, effects } = await environmentStudio(t, {
+    inspect: () => ({}),
+    plan: () => ({ packages: ['sglang==0.5.22'] }),
+    apply(route) {
+      assert.equal(route, '/environment/start')
+      if (++attempts === 1) return { id, status: 'failed', progress: 15, detail: 'Connection interrupted' }
+      return { id, status: 'running', progress: 25, detail: 'Downloading' }
+    },
+    read(route) {
+      if (route === '/environment/current') return { ...ready, host: 'gpu-demo', user: 'test', port: 2222 }
+      assert.equal(route, `/environment/status/${id}`)
+      started = true
+      return late.promise
+    },
+  })
+  await env('review').click()
+  await env('start').click()
+  await expect(env('detail')).toHaveText('Connection interrupted')
+  await env('retry').click()
+  await expect(env('start')).toBeVisible()
+  assert.equal(attempts, 1)
+  await env('start').click()
+  await expect.poll(() => started).toBe(true)
+  await studio.edit.click()
+  await field('host').fill('another-server')
+  late.resolve(ready)
+  await studio.open('report')
+  await env('current').click()
+  await expect(env('result')).toContainText('gpu-demo')
+  await studio.edit.click()
+  await expect(field('host')).toHaveValue('another-server')
+  await studio.tab('paths')
+  await expect(field('python')).toHaveValue('')
+  await expect(field('sourcePath')).toHaveValue('')
+  assert.deepEqual(effects.map(e => e.path), ['/setup/inspect', '/environment/plan', '/environment/start', '/environment/plan', '/environment/start'])
+})
+
 test('source inspection binds installation and L1 tuning to the selected checkout and interpreter', async t => {
   const browser = await chromium.launch()
   t.after(() => browser.close())
@@ -3576,7 +3808,7 @@ test('source inspection binds installation and L1 tuning to the selected checkou
   await expect(links.locator('li')).toHaveCount(5)
   await expect(links).toContainText('仓库内目录 · python/sglang/common → /srv/sglang/common')
   await expect(page.locator('#setup [data-benchmark]')).toContainText(source.benchmark)
-  await expect(page.locator('#setup [data-version]')).toContainText('未识别版本')
+  await expect(page.locator('#setup [data-version]')).toContainText(`Git ${source.commit.slice(0, 12)}`)
   assert.equal(calls[2].body.sourcePath, source.root)
   assert.equal(calls[2].body.python, '')
   assert.ok(!('sourceHash' in calls[2].body))

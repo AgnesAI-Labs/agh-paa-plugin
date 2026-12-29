@@ -143,7 +143,8 @@ class RemoteDevelopmentTests(unittest.TestCase):
         model = dict(path=str(self.model), name=self.model.name, quant='FP16', config_sha256=sha(self.model / 'config.json'),
                      input_identity_sha256=self.tools['_site_model_identity'](self.model))
         site = dict(stack=dict(model=model, gpu=dict(sm='SM120')), gpus='0', port=30030,
-                    sglang=dict(path=str(self.source), pythonpath=str(self.source / 'python'), fingerprint=source['fingerprint']),
+                    sglang=dict(path=str(self.source), pythonpath=str(self.source / 'python'),
+                                commit=source['commit'], fingerprint=source['fingerprint']),
                     python=sys.executable, nsys=sys.executable, server=dict(args=['--model-path', str(self.model)]),
                     gates=dict(hit_gain_bound_min=0.005, ref_err_ratio=1.1))
         site['executables_sha256'] = self.tools['_site_executables'](site)
@@ -437,6 +438,30 @@ def check_resume_gpu(run, driver, state):
         next((self.run / 'S3/development').glob('*/*/package/manifest.json')).write_text('{}')
         with self.assertRaisesRegex(ValueError, '开发记录'):
             checks['s4_spec'](self.run, cid)
+
+    def test_preflight_and_measurement_pin_the_same_non_reference_checkout(self):
+        source = self.tools['sg_source'](str(self.source))
+        req = dict(sourcePath=source['pythonPath'], sourceHash=source['fingerprint'])
+        selected = self.tools['_site_sglang'](req, PLUGIN / 'engine', ())
+        self.assertEqual(selected['commit'], source['commit'])
+        self.assertNotEqual(selected['commit'], self.tools['_SITE_REV'])
+        pin = runpy.run_path(str(self.driver.with_name('common.py')))['pin_sglang_source']
+        self.run.joinpath('sglang-source.json').unlink()
+        site = dict(sglang=selected)
+        self.assertEqual(pin(self.run, site)['commit'], selected['commit'])
+        self.assertTrue(pin(self.run, site)['clean'])
+        (self.source / 'python/sglang/srt/layers/project.py').write_text('modified = True')
+        with self.assertRaisesRegex(ValueError, 'source changed'):
+            pin(self.run, site)
+        with self.assertRaisesRegex(ValueError, '干净'):
+            self.tools['_site_sglang'](req, PLUGIN / 'engine', ())
+
+    def test_other_reference_commit_blocks_source_collection_before_development(self):
+        pin = self.run / 'sglang-source.json'
+        original = json.loads(pin.read_bytes())['state']
+        for change in (dict(commit='a' * 40), dict(clean=False)):
+            dump(pin, dict(state={**original, **change}))
+            self.assertIn('源码提交', self.invoke('collect', 'conflict'))
 
     def test_context_only_returns_authorized_tracked_sources_and_minimal_summaries(self):
         bundle = self.invoke('collect')

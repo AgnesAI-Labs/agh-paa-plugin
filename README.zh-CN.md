@@ -25,12 +25,12 @@ AGH PAA 是 [Agnes Harness（AGH）](https://github.com/AgnesAI-Labs/agnes-harne
 | 机器 | SSH 模式要求 |
 | --- | --- |
 | AGH 主机 | AGH Extension API `^5.33.0`（5.x 中的 5.33.0 或更高版本）、Node.js ≥ 24.10、`tar` 和 OpenSSH 客户端。支持 Apple 芯片的 macOS、使用 glibc 的 Linux x64、Windows x64。 |
-| GPU 服务器 | Linux、Git、非交互式 SSH 可直接调用的 `python3` **3.12**、`nvidia-smi`、空闲 NVIDIA GPU、CUDA 版 PyTorch、兼容的 SGLang，以及含 `config.json` 和 `safetensors` 权重的本地模型目录。 |
+| GPU 服务器 | Linux、Git、`nvidia-smi`、空闲 NVIDIA GPU、兼容的驱动，以及含 `config.json` 和 `safetensors` 权重的本地模型目录。可以复用已有 SGLang 环境，或按下方步骤准备。工作区使用 Python 3.12。 |
 
 **Git 安装**（需要 Git）。在 AGH 主机上执行：
 
 ```sh
-agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.25.1'
+agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.27.0'
 ```
 
 首次调用本地引擎时，插件只下载 AGH 主机对应的 [Python 3.12 运行时](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/tag/runtime-v1)，工作台显示进度。插件按[内置清单](./runtime-lock.json)核对大小和 SHA-256 后再解压，使用前还会校验解释器。缓存位于 `AGH_HOME/data/paa/python/`（Windows 为 `py/`），升级插件时只要运行时摘要不变就可复用。这个过程不会在 GPU 服务器上安装 Python。
@@ -39,10 +39,10 @@ agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.25.1'
 
 下载失败时，请检查 AGH 主机能否通过 HTTPS 访问 `github.com`、`release-assets.githubusercontent.com` 和 `objects.githubusercontent.com`，然后刷新对应页面重试。只有查询会自动继续。如果提交操作因运行时尚未就绪而被拦截，请等待准备完成后重新提交。
 
-**离线安装**。下载[完整插件包](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.25.1/agh-paa-plugin-0.25.1.tgz)，按同一发布页的 `SHA256SUMS` 核对文件摘要，传到 AGH 主机。在 **插件 → 安装或创建 → 从本地或链接安装插件** 中选择 **本地文件**（不是“文件夹或归档路径”），或执行：
+**离线安装**。下载[完整插件包](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.27.0/agh-paa-plugin-0.27.0.tgz)，按同一发布页的 `SHA256SUMS` 核对文件摘要，传到 AGH 主机。在 **插件 → 安装或创建 → 从本地或链接安装插件** 中选择 **本地文件**（不是“文件夹或归档路径”），或执行：
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.25.1.tgz
+agh plugins add ./agh-paa-plugin-0.27.0.tgz
 ```
 
 完整包内置三个平台的运行时。GitHub 自动生成的源码压缩包和单独的运行时压缩包都不是离线插件包。SSH、模型调用以及可选的 OpenCode 安装仍需访问各自的服务。
@@ -74,7 +74,15 @@ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes gpu-lab true
 | 模型目录 | GPU 服务器。可填写模型目录或其父目录。 |
 | SGLang 源码目录（可选） | GPU 服务器。使用源码版时，填写仓库根目录或其 `python/` 子目录。 |
 
-点击 **检测环境**，核对解释器、模型和显卡，再点击 **初始化工作区 → 初始化并使用**。插件会在服务器的 `~/.agh/paa/` 下创建隔离的运行环境，不会安装 GPU 驱动、CUDA 或 SGLang。此时可以跳过 L3 向导。
+点击 **检测环境**。插件只读检查包元数据和 Git 提交，不会启动推理解释器。可以选用推荐的 Python 和源码，也可以手填路径。AGH 本地运行时、远端工作区控制器和推理 Python 各有用途，只有远端工作区指定使用 3.12。
+
+- **缺少工作区 Python**：在 Linux x86_64 上准备好可写的私有主目录、`tar`、`flock` 和 `sha256sum`。审批后由 AGH 传输已校验的 Linux 运行时，安装到独立的 `~/.agh-paa-python-<摘要>`，不替换系统 Python。
+- **保留推理环境，准备匹配源码**：为可确认版本的安装包独立检出对应提交。优先使用服务器已有的 Git 对象，否则从官方 SGLang 仓库获取。不会切换原仓库分支，不会根据有歧义的短哈希猜测版本。
+- **新建隔离推理环境**：需要 Linux x86_64、glibc ≥ 2.34 和支持 CUDA 13 的 NVIDIA 驱动。查看[版本清单](./src/environment-profiles.json)和[依赖锁](./src/environment-wheels.json)。计划包括 SGLang 0.5.22、带开发头文件的 Python 3.12、CUDA 版 PyTorch、ninja 和配套依赖。仅 wheel 下载量约 4.45 GB，请确认数据盘空间。插件不安装系统驱动、CUDA Toolkit、Nsight Systems 或模型权重。
+
+GPU 服务器不能访问外网时，选择 **AGH 主机下载后通过 SSH 上传**。AGH 主机需有 Git 用于下载源码，并可通过 HTTPS 访问 GitHub、PyPI 或清华镜像及 NVIDIA 软件包索引。两种方式都不接受任意下载链接，安装前校验文件。请在 AGH 核对目标与来源。中断后重新预览相同计划可续传；已完成的匹配环境会重新校验，不会覆盖。在计划里只能清理所选位置下归属已核实且未使用的托管目录。
+
+准备完成后，核对路径、模型和显卡，再点击 **初始化工作区 → 初始化并使用**。此次独立审批会在服务器 `~/.agh/paa/` 下部署运行器并切换配置。此时可以跳过 L3 向导。
 
 ### 3. 对比吞吐量
 
@@ -104,7 +112,9 @@ L1 和 L2 **只测吞吐量，不评判回答质量**。上线前请用实际业
 
 在 **公开经验** 中，每个光点代表一条经验。选择星群可按分类筛选，也可以搜索标题、摘要或 ID，点击条目查看完整摘要。
 
-**在 GPU 服务器上**单独检出官方 SGLang `v0.5.22`（`baa9befa3815`），保持 Git 工作树干净，不能用安装包或修改版代替。推理虚拟环境需要 CUDA 版 PyTorch、NumPy、Transformers 和可执行的 `ninja`。另需安装 NVIDIA Nsight Systems（`nsys`）。本地模型目录还需要分词器和 `chat_template.jinja`。
+**L3 需要干净的 Git 源码**，只有安装包不够。官方基线为 `v0.5.22`（`baa9befa3815`），也可选择其他可信提交，包括 nightly 构建对应的准确提交。向导按源码的 `python/pyproject.toml` 核对关键依赖，不会安装软件。还需 CUDA 版 PyTorch、`ninja`、[NVIDIA Nsight Systems](https://developer.nvidia.com/nsight-systems)、模型分词器和 `chat_template.jinja`。未找到 `nsys` 时可填写绝对路径。静态匹配不等于上卡验证：S0 验证模型启动和请求，完整实验才衡量性能和质量。
+
+**切换提交后**，需重新检测环境、初始化工作区并完成 S0。预检通过不代表一定能启动或采集性能数据。S1 基线测量和 S2 性能分析使用 S0 封存的源码。S3 仍可检索公开经验，但不跨提交复用补丁，助手会基于本次源码开发。
 
 1. **固定参考配置。** 在 **服务器环境 → L3 环境向导** 中选择模型和显卡，同步 GSM8K，检查依赖与启动参数，执行 41 条请求的冒烟测试。通过后核对结果，点击 **确认封存 S0 并启用 L3**。仅通过冒烟测试不会启用 L3。
 2. **选择智能助手。** 打开 **服务器环境 → L3 智能助手**，[选择并测试 AGH 模型](./docs/2026-12-24-agh-model-access.md#配置账户)。它负责分析实验，与 GPU 服务器上被测的 SGLang 模型不同。在托管 SSH 工作区新建 L3 实验需要此账户，封存 S0 不需要。

@@ -10,7 +10,6 @@ import time
 
 _S0_APPROVAL = '确认 GSM8K（1319 题）、所选显卡与启动参数，执行 41 请求冒烟'
 _S0_PROTOCOL = 'GSM8K (1319 questions)'
-_S0_COMMIT = 'baa9befa381511cd4d56f83980951e5a45fffc6d'
 _S0_INPUTS = {'benchmark-selection': 'benchmark_selection', 'workload': 'workload',
               'workload-dev': 'dev_workload', 'probes': 'probe'}
 _S0_QUALITY = {'inputs': 'full-inputs.json', 'tasks': 'full-tasks.json', 'grader': 'grading.py'}
@@ -53,9 +52,10 @@ def _s0_launch(site, confirmation):
               and confirmation['gpus'] == site['gpus'] and confirmation['server_args'] == identity['args']
               and confirmation['server_env'] == identity['env'], '启动确认与站点不一致')
     source = confirmation['sglang_source']
-    _s0_check(sg['commit'] == _S0_COMMIT and source == dict(path=sg['path'], commit=_S0_COMMIT,
-              clean=True, merge_in_progress=False, changed_files=0, untracked_files=0, dirty_sha256=None),
-              '请使用未修改的 SGLang v0.5.22 官方源码')
+    _s0_check(re.fullmatch('[a-f0-9]{40}', sg['commit'])
+              and source == dict(path=sg['path'], commit=sg['commit'], clean=True, merge_in_progress=False,
+                                 changed_files=0, untracked_files=0, dirty_sha256=None),
+              '请使用预检时确认的干净 SGLang 源码提交')
     return source
 
 
@@ -98,7 +98,7 @@ def l3_smoke(req, engine, job, site_file, execute, progress):
                         blocked=(Path(req['workspace']), Path(req['model'])))
     _s0_check(current and current['fingerprint'] == req['sourceHash'] and current['dirty'] is False
               and current['root'] == site['sglang']['path'] and current['pythonPath'] == site['sglang']['pythonpath']
-              and current['commit'] == _S0_COMMIT, 'SGLang 源码发生变化')
+              and current['commit'] == site['sglang']['commit'], 'SGLang 源码发生变化')
     tools = l3_model_tools(engine)
     _, size = tools['require_model'](site)
     # drive.py supports session resume; this approval always requires a fresh measurement.

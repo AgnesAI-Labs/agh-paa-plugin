@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile, readdir } from 'node:fs/promises'
 import { main } from '../dist/index.js'
+import { pythonCommand } from '../src/controller.js'
 
 // Route only this isolated profile's SSH subprocess to a temporary home. Both
 // the GPU-side snapshot program and packaged API run without a network or GPU.
@@ -24,11 +25,10 @@ test('managed archives use the original site DB, retain live records, paginate a
     process.env.PATH = `${home}:${original.PATH}`
     for (const key of Object.keys(process.env)) if (key.startsWith('PAA_')) delete process.env[key]
     await writeFile(join(home, 'ssh'), `#!/usr/bin/env python3
-import os, sys, shlex
+import os, sys
 assert sys.argv[-2] == 'worker@archive.invalid'
-cmd = shlex.split(sys.argv[-1])
-assert cmd[0] == 'python3' and '-' in cmd
-os.execv(sys.executable, [sys.executable, '-I', '-B', *cmd[1:]])
+assert sys.argv[-1] == ${JSON.stringify(pythonCommand + ' -')}
+os.execl('/bin/sh', 'sh', '-c', sys.argv[-1])
 `, { mode: 0o700 })
     const services = new Map()
     main.apply({ effect(start) { cleanup.push(start()) }, services: { register: service => services.set(service.name, service) } })

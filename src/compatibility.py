@@ -55,10 +55,7 @@ def _check_environment(req, state, driver):
     # inference environment, the old driver, a grader or a GPU probe.
     _site_nsys(site, external)
     require(_site_executables(site) == site['executables_sha256'], '推理解释器或 Nsight Systems 已变化。')
-    versions = _site_python(req, external)
-    recorded = site['stack']['versions']
-    require(all(recorded.get(key) == versions.get(key) for key in versions.keys() | {'flashinfer', 'sglang_kernel'}),
-            '推理环境依赖版本与原 S0 不一致。')
+    _site_verify_versions(req, external, site)
 
 
 def handle(req):

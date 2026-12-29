@@ -73,8 +73,8 @@ var agnes = {
         apiVersion: "1.0.0",
         requires: []
       }],
-      network: ["127.0.0.1", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "registry.npmjs.org", "api.deepseek.com"],
-      exec: ["tar", "python3.12", "git", "ssh", "node", "opencode", "tar.exe", "python.exe", "ssh.exe", "node.exe", "opencode.exe"],
+      network: ["127.0.0.1", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "registry.npmjs.org", "api.deepseek.com", "files.pythonhosted.org", "pypi.tuna.tsinghua.edu.cn", "pypi.nvidia.com", "pypi.nvidia.cn"],
+      exec: ["tar", "python3.12", "git", "ssh", "node", "opencode", "tar.exe", "python.exe", "git.exe", "ssh.exe", "node.exe", "opencode.exe"],
       filesystem: { read: ["data/paa/*"], write: ["data/paa/*"] },
       services: [
         {
@@ -206,15 +206,15 @@ var agnes = {
 };
 
 // src/settings.js
-import { createHash as createHash9, randomUUID as randomUUID4 } from "node:crypto";
+import { createHash as createHash10, randomUUID as randomUUID5 } from "node:crypto";
 import { accessSync, constants as constants4, mkdirSync as mkdirSync2, statSync } from "node:fs";
 import { isIP } from "node:net";
 import { homedir } from "node:os";
-import { delimiter as delimiter2, isAbsolute as isAbsolute2, join as join12 } from "node:path";
+import { delimiter as delimiter3, isAbsolute as isAbsolute3, join as join15 } from "node:path";
 import { DatabaseSync as DatabaseSync2 } from "node:sqlite";
 
 // src/diagnostics.js
-import { execFile as execFile2 } from "node:child_process";
+import { execFile as execFile3 } from "node:child_process";
 
 // src/host.js
 import { execFile } from "node:child_process";
@@ -239,6 +239,189 @@ function extract(archive, cwd, signal) {
     env: toolEnv(),
     windowsHide: true
   });
+}
+
+// src/controller.js
+import { execFile as execFile2, spawn } from "node:child_process";
+import { createReadStream as createReadStream2 } from "node:fs";
+import { lstat as lstat2, mkdir, rename, rm } from "node:fs/promises";
+import { join as join2 } from "node:path";
+import { fileURLToPath } from "node:url";
+import { pipeline as pipeline2 } from "node:stream/promises";
+import { promisify as promisify2 } from "node:util";
+
+// runtime-lock.json
+var runtime_lock_default = {
+  version: "runtime-v1",
+  python: "3.12.16",
+  images: {
+    "darwin-arm64": {
+      file: "darwin-arm64.tar.gz",
+      bytes: 21251247,
+      sha256: "2212ffd228df4370f124d77df3f088cfebeaabfdd2d97918385de0c8a49edef3",
+      executable: "bin/python3.12",
+      executableSha256: "2ad0907eef28bbbd3644a81cb95122e8f75ed7c33b2a8abc953f9480b3d1ef95"
+    },
+    "linux-x64": {
+      file: "linux-x64.tar.gz",
+      bytes: 38300081,
+      sha256: "b2c4c779845728baaa79f4496a7dbcde497c4772017d78c46ed06be9a48e50e8",
+      executable: "bin/python3.12",
+      executableSha256: "9a073c8d6862d78257f05069dbc1b426903e394403c0666d28a8ed2a33839976"
+    },
+    "win32-x64": {
+      file: "win32-x64.tar.gz",
+      bytes: 18680598,
+      sha256: "3cc2ed84107b5af1ebd2aef78985270d5ffd4753fe4b24e0a52f8992b7821815",
+      executable: "python.exe",
+      executableSha256: "480a41649fc676142204482e0d688ddda9bd68048d7e86b43b9ed7e55127dd54"
+    }
+  }
+};
+
+// src/runtime-download.js
+import { createHash } from "node:crypto";
+import { createReadStream, createWriteStream } from "node:fs";
+import { lstat } from "node:fs/promises";
+import { pipeline } from "node:stream/promises";
+var release = "https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/";
+var assetHosts = /* @__PURE__ */ new Set(["release-assets.githubusercontent.com", "objects.githubusercontent.com"]);
+var RuntimeIntegrityError = class extends Error {
+  constructor() {
+    super("PAA_RUNTIME_INTEGRITY");
+  }
+};
+async function verifyArchive(file, image2, signal) {
+  const info = await lstat(file);
+  if (!info.isFile() || info.size !== image2.bytes) throw new RuntimeIntegrityError();
+  const hash2 = createHash("sha256");
+  for await (const chunk of createReadStream(file, { signal })) hash2.update(chunk);
+  if (hash2.digest("hex") !== image2.sha256) throw new RuntimeIntegrityError();
+}
+async function asset(image2, signal) {
+  let url = `${release}${image2.version}/${image2.file}`;
+  for (let hop = 0; hop <= 3; hop++) {
+    const response = await fetch(url, {
+      signal,
+      redirect: "manual",
+      credentials: "omit",
+      headers: { "Accept-Encoding": "identity" }
+    });
+    if (response.status === 200 && response.body) return response;
+    await response.body?.cancel();
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const next = new URL(response.headers.get("location"));
+    if (next.protocol !== "https:" || next.username || next.password || next.port || !assetHosts.has(next.hostname)) break;
+    url = next.href;
+  }
+  throw Error("PAA_RUNTIME_DOWNLOAD");
+}
+async function downloadRuntime(image2, destination2, signal, onProgress = () => {
+}) {
+  const response = await asset(image2, signal);
+  const length = response.headers.get("content-length");
+  if (length !== null && Number(length) !== image2.bytes) {
+    await response.body.cancel();
+    throw new RuntimeIntegrityError();
+  }
+  const hash2 = createHash("sha256");
+  let received = 0;
+  await pipeline(response.body, async function* (chunks) {
+    for await (const chunk of chunks) {
+      received += chunk.length;
+      if (received > image2.bytes) throw new RuntimeIntegrityError();
+      hash2.update(chunk);
+      onProgress(received);
+      yield chunk;
+    }
+  }, createWriteStream(destination2, { flags: "wx", mode: 384 }), { signal });
+  if (received !== image2.bytes || hash2.digest("hex") !== image2.sha256) throw new RuntimeIntegrityError();
+}
+
+// src/controller.js
+var image = { ...runtime_lock_default.images["linux-x64"], version: runtime_lock_default.version };
+var directory = `.agh-paa-python-${image.sha256}`;
+var root2 = `"$HOME/${directory}"`;
+var run2 = promisify2(execFile2);
+var ssh = () => systemTool("OpenSSH/ssh.exe", "ssh");
+var pythonCommand = `if [ -x ${root2}/bin/python3.12 ]; then
+  test ! -L ${root2} && test "$(stat -c %u:%a ${root2})" = "$(id -u):700" || exit 126
+  py=${root2}/bin/python3.12
+  printf '%s  %s\\n' ${image.executableSha256} "$py" | sha256sum -c - >/dev/null || exit 126
+elif command -v python3.12 >/dev/null; then py=python3.12; else py=python3; fi; exec "$py" -I -S -B`;
+var systemCheck = `set -eu; test "$(uname -sm)" = 'Linux x86_64'; command -v tar >/dev/null; command -v sha256sum >/dev/null; command -v flock >/dev/null; test -w "$HOME"; test -n "$HOME"; test "$(cd "$HOME" && pwd -P)" = "$HOME"; test "$(stat -c %u "$HOME")" = "$(id -u)"; test -z "$(find "$HOME" -maxdepth 0 -perm /022 -print)"`;
+async function controllerPlan(args2, signal) {
+  const script = `${systemCheck}; printf '%s\\n' "$HOME"; df -Pk "$HOME" | awk 'END {print $4}'`;
+  const { stdout } = await run2(ssh(), args2(script), { signal, timeout: 15e3, maxBuffer: 4096, windowsHide: true });
+  const [home, free, extra] = stdout.trimEnd().split("\n");
+  if (!/^\/[^\p{Cc}\p{Cf}]+$/u.test(home) || !/^\d+$/.test(free) || extra !== void 0) throw Error("PAA_CONTROLLER_PROBE");
+  const freeBytes = Number(free) * 1024;
+  const requiredBytes = 384 * 1024 ** 2;
+  const target = `${home}/${directory}`;
+  return {
+    mode: "controller",
+    base: home,
+    target,
+    python: "",
+    sourcePath: "",
+    commit: "",
+    requiredBytes,
+    freeBytes,
+    packages: [`CPython ${runtime_lock_default.python} \xB7 Linux x86_64`, image.sha256],
+    origins: ["AGH / github.com/AgnesAI-Labs/agh-paa-plugin"],
+    issues: freeBytes >= requiredBytes ? [] : ["\u78C1\u76D8\u53EF\u7528\u7A7A\u95F4\u4E0D\u8DB3\u3002"],
+    managed: []
+  };
+}
+async function linuxArchive(cache, signal) {
+  const bundled = fileURLToPath(new URL(image.file, import.meta.url));
+  const cached = join2(cache, image.file);
+  for (const path of [bundled, cached]) {
+    if (await lstat2(path).catch((e) => {
+      if (e.code !== "ENOENT") throw e;
+    })) {
+      await verifyArchive(path, image, signal);
+      return path;
+    }
+  }
+  await mkdir(cache, { mode: 448, recursive: true });
+  const staging = `${cached}.part`;
+  await rm(staging, { force: true });
+  try {
+    await downloadRuntime(image, staging, signal);
+    await rename(staging, cached);
+    return cached;
+  } finally {
+    await rm(staging, { force: true });
+  }
+}
+async function bootstrapController(args2, cache, signal) {
+  const path = await linuxArchive(cache, signal);
+  const script = `${systemCheck}
+umask 077
+cd "$HOME"
+exec 9<.
+flock -n 9
+out=${root2}
+tmp=$(mktemp -d "$HOME/.paa-python.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+cat > "$tmp/archive"
+printf '%s  %s\\n' ${image.sha256} "$tmp/archive" | sha256sum -c - >/dev/null
+if [ ! -e "$out" ] && [ ! -L "$out" ]; then
+  mkdir "$tmp/root"
+  tar -xzf "$tmp/archive" --no-same-owner -C "$tmp/root"
+  "$tmp/root/bin/python3.12" -I -S -B -c 'import sys,ssl,venv,tomllib; assert sys.version.split()[0]=="${runtime_lock_default.python}"'
+  mv -Tn "$tmp/root" "$out"
+fi
+test ! -L "$out"; test "$(stat -c %a "$out")" = 700
+printf '%s  %s\\n' ${image.executableSha256} "$out/bin/python3.12" | sha256sum -c - >/dev/null
+"$out/bin/python3.12" -I -S -B -c 'import sys,ssl,venv,tomllib; assert sys.version.split()[0]=="${runtime_lock_default.python}"'`;
+  const child = spawn(ssh(), args2(script), { signal, windowsHide: true, stdio: ["pipe", "ignore", "ignore"] });
+  const done = new Promise((resolve2, reject) => {
+    child.once("error", reject);
+    child.once("close", (code) => code === 0 ? resolve2() : reject(Error("PAA_CONTROLLER_INSTALL")));
+  });
+  await Promise.all([pipeline2(createReadStream2(path), child.stdin, { signal }), done]);
 }
 
 // src/inference_env.py
@@ -363,6 +546,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import stat
 import subprocess
@@ -453,7 +637,16 @@ def site_shape(site):
 
 def environment(site):
     python = absolute(site['python'])
-    return readable(python, os.X_OK) and readable(python.parent.parent / 'pyvenv.cfg')
+    root = python.parent.parent
+    if not readable(python, os.X_OK):
+        return False
+    if readable(root / 'pyvenv.cfg'):
+        return True
+    records = [p for p in (root / 'conda-meta').glob('python-3.*.json') if readable(p) and not p.is_symlink()]
+    if len(records) != 1 or records[0].stat().st_size > 4 * 1024 * 1024:
+        return False
+    record = json.loads(records[0].read_bytes())
+    return record.get('name') == 'python' and bool(re.fullmatch(r'3\\.\\d{1,2}\\.\\d+', record.get('version', '')))
 
 
 def dependencies(site):
@@ -467,8 +660,11 @@ def source(site, reference):
     root = absolute(sg['path'])
     package = absolute(sg['pythonpath']) / 'sglang'
     pinned = document(reference / 'sglang-source.json')['state']
-    return (readable(package / 'launch_server.py') and package.resolve().is_relative_to(root.resolve())
-            and str(root) == pinned['path'] and commit(root) == pinned['commit'] == 'baa9befa381511cd4d56f83980951e5a45fffc6d')
+    revision = pinned.get('commit')
+    return (isinstance(revision, str) and re.fullmatch('[a-f0-9]{40}', revision) is not None
+            and pinned.get('clean') is True and sg.get('commit', revision) == revision
+            and readable(package / 'launch_server.py') and package.resolve().is_relative_to(root.resolve())
+            and str(root) == pinned['path'] and commit(root) == revision)
 
 
 def model(site):
@@ -594,9 +790,9 @@ def main(encoded):
     if site:
         items.extend([
             ('\u7AD9\u70B9\u53C2\u6570', lambda: site_shape(site), 'GPU \u6570\u91CF\u3001\u5F20\u91CF\u5E76\u884C\u53C2\u6570\u548C TPOT \u76EE\u6807\u5DF2\u914D\u7F6E\u3002', '\u8BF7\u4F7F\u7528\u6B63\u5F0F\u6A21\u677F\u5E76\u68C0\u67E5 gpus\u3001server.args\u3001server.env \u548C gates\u3002'),
-            ('\u63A8\u7406\u865A\u62DF\u73AF\u5883', lambda: environment(site), '\u89E3\u91CA\u5668\u53EF\u6267\u884C\u4E14\u5B58\u5728 pyvenv.cfg\u3002', '\u8BF7\u68C0\u67E5 python \u7EDD\u5BF9\u8DEF\u5F84\u548C\u865A\u62DF\u73AF\u5883\u3002'),
+            ('\u63A8\u7406\u865A\u62DF\u73AF\u5883', lambda: environment(site), '\u5DF2\u8BC6\u522B\u53EF\u6267\u884C\u7684\u865A\u62DF\u73AF\u5883\u89E3\u91CA\u5668\u3002', '\u8BF7\u68C0\u67E5 python \u7EDD\u5BF9\u8DEF\u5F84\u548C\u865A\u62DF\u73AF\u5883\u3002'),
             ('\u63A8\u7406\u4F9D\u8D56', lambda: dependencies(site), '\u627E\u5230 PyTorch\u3001NumPy\u3001Transformers \u5305\u6587\u4EF6\uFF0C\u672A\u6267\u884C\u5BFC\u5165\u3002', '\u8BF7\u68C0\u67E5\u865A\u62DF\u73AF\u5883\u5185\u7684 PyTorch\u3001NumPy \u548C Transformers \u5B89\u88C5\u3002'),
-            ('SGLang', lambda: source(site, reference), '\u542F\u52A8\u6A21\u5757\u53EF\u8BFB\uFF0C\u6E90\u7801\u8DEF\u5F84\u53CA v0.5.22 \u63D0\u4EA4\u4E0E\u53C2\u8003\u8BB0\u5F55\u4E00\u81F4\u3002', '\u8BF7\u68C0\u67E5 sglang.path\u3001pythonpath\u3001Git \u63D0\u4EA4\u53CA\u53C2\u8003\u6E90\u7801\u8BB0\u5F55\u3002'),
+            ('SGLang', lambda: source(site, reference), '\u542F\u52A8\u6A21\u5757\u53EF\u8BFB\uFF0C\u6E90\u7801\u8DEF\u5F84\u53CA Git \u63D0\u4EA4\u4E0E\u53C2\u8003\u8BB0\u5F55\u4E00\u81F4\u3002', '\u8BF7\u68C0\u67E5 sglang.path\u3001pythonpath\u3001Git \u63D0\u4EA4\u53CA\u53C2\u8003\u6E90\u7801\u8BB0\u5F55\u3002'),
             ('\u7AD9\u70B9\u6A21\u578B', lambda: model(site), '\u914D\u7F6E\u3001\u6743\u91CD\u6216\u7D22\u5F15\u3001\u5206\u8BCD\u5668\u53CA\u5BF9\u8BDD\u6A21\u677F\u53EF\u89C1\u3002', '\u8BF7\u68C0\u67E5 stack.model.path\u3001\u914D\u7F6E\u3001\u6743\u91CD\u3001\u5206\u8BCD\u5668\u53CA\u5BF9\u8BDD\u6A21\u677F\u3002'),
             ('\u7AD9\u70B9 GSM8K', lambda: quality(site), '\u9898\u76EE\u3001\u4EFB\u52A1\u548C\u8BC4\u5206\u7A0B\u5E8F\u53EF\u8BFB\u3002', '\u8BF7\u68C0\u67E5 quality.inputs\u3001tasks\u3001grader \u7684\u7EDD\u5BF9\u8DEF\u5F84\u548C\u8BFB\u53D6\u6743\u9650\u3002'),
             ('Nsight Systems', lambda: readable(absolute(site['nsys']), os.X_OK), 'nsys \u5177\u5907\u6267\u884C\u6743\u9650\uFF0C\u672A\u542F\u52A8\u91C7\u96C6\u3002', '\u8BF7\u68C0\u67E5 nsys \u7EDD\u5BF9\u8DEF\u5F84\u4E0E\u6267\u884C\u6743\u9650\u3002'),
@@ -656,12 +852,12 @@ async function diagnose(config, full, signal) {
   signal?.throwIfAborted();
   const { driver, site, reference, runs: runs2 } = config;
   const hello = "printf 'PAA_SSH_OK\\n'";
-  const args2 = sshArgs(config, full ? `${hello}; exec python3 -I -S -B -` : hello);
+  const args2 = sshArgs(config, full ? `${hello}; ${pythonCommand} -` : hello);
   const input = full ? `${probe}
 main('${Buffer.from(JSON.stringify({ driver, site, reference, runs: runs2 })).toString("base64")}')
 ` : "";
   const { error: error2, stdout, stderr } = await new Promise((resolve2) => {
-    const child = execFile2(systemTool("OpenSSH/ssh.exe", "ssh"), args2, {
+    const child = execFile3(systemTool("OpenSSH/ssh.exe", "ssh"), args2, {
       windowsHide: true,
       signal,
       timeout: full ? 22e3 : 9e3,
@@ -696,10 +892,10 @@ function validPosixPath(value) {
   return typeof value === "string" && value.startsWith("/") && value.length > 1 && value.length <= 512 && !/[\\\p{Cc}]|\/\/|\/\.{1,2}(?:\/|$)/u.test(value);
 }
 var device = /^(?:con|prn|aux|nul|conin\$|conout\$|clock\$|(?:com|lpt)[0-9¹²³]) *(?:\.|$)/i;
-function validDrivePath(value, directory = false) {
+function validDrivePath(value, directory2 = false) {
   if (typeof value !== "string" || !/^[a-zA-Z]:[\\/]/.test(value) || /[\p{Cc}\p{Cs}\p{Bidi_Control}\p{Zl}\p{Zp}<>"|?*]/u.test(value)) return false;
-  if (directory && value.length === 3) return true;
-  const tail = directory ? value.slice(3).replace(/[\\/]$/, "") : value.slice(3);
+  if (directory2 && value.length === 3) return true;
+  const tail = directory2 ? value.slice(3).replace(/[\\/]$/, "") : value.slice(3);
   return tail.split(/[\\/]/).every((part) => part && part.length <= 255 && !/[:]|[. ]$/.test(part) && !device.test(part));
 }
 function validKeyPath(value, hostPlatform) {
@@ -707,13 +903,13 @@ function validKeyPath(value, hostPlatform) {
 }
 
 // src/runtime.js
-import { execFile as execFile4, spawn } from "node:child_process";
+import { execFile as execFile5, spawn as spawn2 } from "node:child_process";
 import { createHash as createHash7 } from "node:crypto";
-import { createReadStream as createReadStream4 } from "node:fs";
-import { lstat as lstat4, mkdir as mkdir3, mkdtemp as mkdtemp3, rename as rename3, rm as rm3, symlink } from "node:fs/promises";
-import { delimiter, dirname as dirname2, join as join7, toNamespacedPath as toNamespacedPath3 } from "node:path";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
-import { promisify as promisify3 } from "node:util";
+import { createReadStream as createReadStream5 } from "node:fs";
+import { lstat as lstat5, mkdir as mkdir4, mkdtemp as mkdtemp3, rename as rename4, rm as rm4, symlink } from "node:fs/promises";
+import { delimiter, dirname as dirname2, join as join8, toNamespacedPath as toNamespacedPath3 } from "node:path";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
+import { promisify as promisify4 } from "node:util";
 
 // src/serve.py
 var serve_default = `"""Private AGH entrypoint for the isolated host engine."""
@@ -919,7 +1115,7 @@ def _archive_runs(run_dir, root, run_id, mode, limit):
                    '-o', 'ForwardAgent=no', '-p', os.getenv('PAA_SSH_PORT', '22')]
         if key := os.getenv('PAA_SSH_KEY'):
             command.extend(['-i', key])
-        command.extend(['--', target, 'python3 -I -S -B -'])
+        command.extend(['--', target, os.getenv('PAA_REMOTE_COMMAND', 'python3 -I -S -B') + ' -'])
     else:
         command = [sys.executable, '-I', '-S', '-B', '-X', 'utf8', '-']
     try:
@@ -1133,71 +1329,10 @@ print(json.dumps({'deleted': hide(*sys.argv[1:])}))
 
 // src/python-runtime.js
 import { randomUUID, createHash as createHash2 } from "node:crypto";
-import { constants, createReadStream as createReadStream2 } from "node:fs";
-import { access, lstat as lstat2, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
-import { join as join2 } from "node:path";
-import { fileURLToPath } from "node:url";
-
-// src/runtime-download.js
-import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
-import { lstat } from "node:fs/promises";
-import { pipeline } from "node:stream/promises";
-var release = "https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/";
-var assetHosts = /* @__PURE__ */ new Set(["release-assets.githubusercontent.com", "objects.githubusercontent.com"]);
-var RuntimeIntegrityError = class extends Error {
-  constructor() {
-    super("PAA_RUNTIME_INTEGRITY");
-  }
-};
-async function verifyArchive(file, image, signal) {
-  const info = await lstat(file);
-  if (!info.isFile() || info.size !== image.bytes) throw new RuntimeIntegrityError();
-  const hash2 = createHash("sha256");
-  for await (const chunk of createReadStream(file, { signal })) hash2.update(chunk);
-  if (hash2.digest("hex") !== image.sha256) throw new RuntimeIntegrityError();
-}
-async function asset(image, signal) {
-  let url = `${release}${image.version}/${image.file}`;
-  for (let hop = 0; hop <= 3; hop++) {
-    const response = await fetch(url, {
-      signal,
-      redirect: "manual",
-      credentials: "omit",
-      headers: { "Accept-Encoding": "identity" }
-    });
-    if (response.status === 200 && response.body) return response;
-    await response.body?.cancel();
-    if (![301, 302, 303, 307, 308].includes(response.status)) break;
-    const next = new URL(response.headers.get("location"));
-    if (next.protocol !== "https:" || next.username || next.password || next.port || !assetHosts.has(next.hostname)) break;
-    url = next.href;
-  }
-  throw Error("PAA_RUNTIME_DOWNLOAD");
-}
-async function downloadRuntime(image, destination, signal, onProgress = () => {
-}) {
-  const response = await asset(image, signal);
-  const length = response.headers.get("content-length");
-  if (length !== null && Number(length) !== image.bytes) {
-    await response.body.cancel();
-    throw new RuntimeIntegrityError();
-  }
-  const hash2 = createHash("sha256");
-  let received = 0;
-  await pipeline(response.body, async function* (chunks) {
-    for await (const chunk of chunks) {
-      received += chunk.length;
-      if (received > image.bytes) throw new RuntimeIntegrityError();
-      hash2.update(chunk);
-      onProgress(received);
-      yield chunk;
-    }
-  }, createWriteStream(destination, { flags: "wx", mode: 384 }), { signal });
-  if (received !== image.bytes || hash2.digest("hex") !== image.sha256) throw new RuntimeIntegrityError();
-}
-
-// src/python-runtime.js
+import { constants, createReadStream as createReadStream3 } from "node:fs";
+import { access, lstat as lstat3, mkdir as mkdir2, mkdtemp, rename as rename2, rm as rm2 } from "node:fs/promises";
+import { join as join3 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 var active = /* @__PURE__ */ new Map();
 var platform = `${process.platform}-${process.arch}`;
 var invalid = "Python \u8FD0\u884C\u65F6\u6821\u9A8C\u5931\u8D25\uFF0C\u672A\u542F\u52A8\u5F15\u64CE\u3002\u8BF7\u91CD\u65B0\u4E0B\u8F7D\u6216\u4F7F\u7528\u53EF\u4FE1\u7684\u5B8C\u6574\u79BB\u7EBF\u5B89\u88C5\u5305\u3002";
@@ -1216,67 +1351,67 @@ var error = (detail, status2 = 503) => ({ status: status2, data: { runtimeError:
 var status = (job) => job.result ?? { status: 202, data: { runtime: { ...job.progress } } };
 async function stat(path) {
   try {
-    return await lstat2(path);
+    return await lstat3(path);
   } catch (err) {
     if (err.code !== "ENOENT") throw err;
   }
 }
-async function executable(dir, image, signal) {
-  const file = join2(dir, image.executable);
+async function executable(dir, image2, signal) {
+  const file = join3(dir, image2.executable);
   if (!(await stat(dir))?.isDirectory()) return false;
-  if (!windows && !(await stat(join2(dir, "bin")))?.isDirectory()) return false;
+  if (!windows && !(await stat(join3(dir, "bin")))?.isDirectory()) return false;
   if (!(await stat(file))?.isFile()) return false;
   if (!windows) await access(file, constants.X_OK);
   const hash2 = createHash2("sha256");
-  for await (const bytes of createReadStream2(file, { signal })) hash2.update(bytes);
-  return hash2.digest("hex") === image.executableSha256;
+  for await (const bytes of createReadStream3(file, { signal })) hash2.update(bytes);
+  return hash2.digest("hex") === image2.executableSha256;
 }
-async function install(cache, target, image, bundled, job) {
+async function install(cache, target, image2, bundled, job) {
   const signal = AbortSignal.any([job.controller.signal, AbortSignal.timeout(3e5)]);
-  await mkdir(cache, { recursive: true, mode: 448 });
-  if (!(await lstat2(cache)).isDirectory()) return error(corrupt);
+  await mkdir2(cache, { recursive: true, mode: 448 });
+  if (!(await lstat3(cache)).isDirectory()) return error(corrupt);
   if (!await stat(target)) {
-    const tmp = await mkdtemp(join2(cache, ".install-"));
+    const tmp = await mkdtemp(join3(cache, ".install-"));
     try {
       let archive = bundled;
       if (await stat(bundled)) {
         job.progress.phase = "install";
-        await verifyArchive(archive, image, signal);
+        await verifyArchive(archive, image2, signal);
       } else {
-        archive = join2(tmp, image.file);
+        archive = join3(tmp, image2.file);
         job.progress.phase = "download";
         job.started.resolve();
-        await downloadRuntime(image, archive, signal, (received) => {
+        await downloadRuntime(image2, archive, signal, (received) => {
           job.progress.received = received;
         });
         job.progress.phase = "install";
       }
-      const tree = join2(tmp, "tree");
-      await mkdir(tree, { mode: 448 });
+      const tree = join3(tmp, "tree");
+      await mkdir2(tree, { mode: 448 });
       await extract(archive, tree, signal);
-      if (!await executable(tree, image, signal)) throw new RuntimeIntegrityError();
+      if (!await executable(tree, image2, signal)) throw new RuntimeIntegrityError();
       signal.throwIfAborted();
       try {
-        await rename(tree, target);
+        await rename2(tree, target);
         return { status: 200, data: { ready: true } };
       } catch (err) {
         if (!["EEXIST", "ENOTEMPTY", "EPERM"].includes(err.code) || !await stat(target)) throw err;
       }
     } finally {
-      await rm(tmp, { recursive: true, force: true });
+      await rm2(tmp, { recursive: true, force: true });
     }
   }
-  return await executable(target, image, signal) ? { status: 200, data: { ready: true } } : error(corrupt);
+  return await executable(target, image2, signal) ? { status: 200, data: { ready: true } } : error(corrupt);
 }
-function begin(cache, target, image, bundled) {
+function begin(cache, target, image2, bundled) {
   const job = {
-    progress: { job: randomUUID(), phase: "check", platform, version: image.version, received: 0, bytes: image.bytes },
+    progress: { job: randomUUID(), phase: "check", platform, version: image2.version, received: 0, bytes: image2.bytes },
     users: /* @__PURE__ */ new Set(),
     controller: new AbortController(),
     started: Promise.withResolvers()
   };
   active.set(target, job);
-  job.done = install(cache, target, image, bundled, job).then(
+  job.done = install(cache, target, image2, bundled, job).then(
     (result) => {
       job.result = result;
     },
@@ -1289,10 +1424,10 @@ function begin(cache, target, image, bundled) {
   });
   return job;
 }
-function pythonRuntime(root2, image) {
-  const cache = join2(root2, windows ? "py" : "python");
-  const target = image && join2(cache, windows ? image.sha256.slice(0, 32) : image.sha256);
-  const bundled = image && fileURLToPath(new URL(image.file, import.meta.url));
+function pythonRuntime(root3, image2) {
+  const cache = join3(root3, windows ? "py" : "python");
+  const target = image2 && join3(cache, windows ? image2.sha256.slice(0, 32) : image2.sha256);
+  const bundled = image2 && fileURLToPath2(new URL(image2.file, import.meta.url));
   const owner = /* @__PURE__ */ Symbol();
   let current;
   function joinJob(job) {
@@ -1301,10 +1436,10 @@ function pythonRuntime(root2, image) {
     return job;
   }
   function start() {
-    return joinJob(active.get(target) ?? begin(cache, target, image, bundled));
+    return joinJob(active.get(target) ?? begin(cache, target, image2, bundled));
   }
   async function inspect2(signal) {
-    if (!image) return error(unsupported, 501);
+    if (!image2) return error(unsupported, 501);
     const pending = active.get(target);
     if (pending) return status(joinJob(pending));
     const previous = current;
@@ -1312,20 +1447,20 @@ function pythonRuntime(root2, image) {
     const info = (state) => ({ status: 200, data: {
       state,
       platform,
-      python: image.python,
-      version: image.version,
-      bytes: image.bytes
+      python: image2.python,
+      version: image2.version,
+      bytes: image2.bytes
     } });
     try {
       const dir = await stat(cache);
       if (dir && !dir.isDirectory()) return error(corrupt);
       if (dir && await stat(target)) {
-        ready = await executable(target, image, signal);
+        ready = await executable(target, image2, signal);
         if (ready) return info("ready");
         return error(corrupt);
       }
       if (!await stat(bundled)) return info("missing");
-      await verifyArchive(bundled, image, signal);
+      await verifyArchive(bundled, image2, signal);
       return info("bundled");
     } catch (err) {
       signal.throwIfAborted();
@@ -1337,7 +1472,7 @@ function pythonRuntime(root2, image) {
   return {
     inspect: inspect2,
     prepare() {
-      if (!image) return error(unsupported, 501);
+      if (!image2) return error(unsupported, 501);
       return status(start());
     },
     status(id) {
@@ -1345,8 +1480,8 @@ function pythonRuntime(root2, image) {
     },
     async get(signal, query = false) {
       signal.throwIfAborted();
-      if (!image) throw Error("PAA_UNSUPPORTED_PLATFORM");
-      if (current?.result?.status === 200) return join2(target, image.executable);
+      if (!image2) throw Error("PAA_UNSUPPORTED_PLATFORM");
+      if (current?.result?.status === 200) return join3(target, image2.executable);
       const job = start();
       await job.started.promise;
       signal.throwIfAborted();
@@ -1354,7 +1489,7 @@ function pythonRuntime(root2, image) {
         throw new RuntimeResponse(error("\u6B63\u5728\u51C6\u5907\u672C\u673A Python \u8FD0\u884C\u65F6\uFF0C\u672C\u6B21\u64CD\u4F5C\u672A\u6267\u884C\u3002\u8BF7\u7B49\u5F85\u5B89\u88C5\u5B8C\u6210\u540E\u91CD\u65B0\u63D0\u4EA4\u3002"));
       }
       if (job.result?.status !== 200) throw new RuntimeResponse(status(job));
-      return join2(target, image.executable);
+      return join3(target, image2.executable);
     },
     async close() {
       const job = current;
@@ -1372,7 +1507,7 @@ function pythonRuntime(root2, image) {
 // src/opencode-host.js
 import { createHash as createHash3 } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { join as join3 } from "node:path";
+import { join as join4 } from "node:path";
 var calls = [
   [
     "api/opencode_stage.py",
@@ -1406,9 +1541,9 @@ var worker = 'var __knownSymbol = (name, symbol) => (symbol = Symbol[name]) ? sy
 var hostRevision = createHash3("sha256").update(worker).update(prelude).update(JSON.stringify(calls)).digest("hex");
 var workerName = "agh-review.mjs";
 async function installReviewBridge(dir) {
-  await writeFile(join3(dir, workerName), worker, { mode: 384, flag: "wx" });
+  await writeFile(join4(dir, workerName), worker, { mode: 384, flag: "wx" });
   for (const [file, expected, source, target] of calls) {
-    const path = join3(dir, file);
+    const path = join4(dir, file);
     const body = await readFile(path, "utf8");
     if (createHash3("sha256").update(body).digest("hex") !== expected || !body.includes(source)) {
       throw Error("PAA_REVIEW_ENGINE_INCOMPATIBLE");
@@ -1418,15 +1553,15 @@ async function installReviewBridge(dir) {
 }
 
 // src/opencode-install.js
-import { execFile as execFile3 } from "node:child_process";
+import { execFile as execFile4 } from "node:child_process";
 import { createHash as createHash4 } from "node:crypto";
-import { constants as constants2, createReadStream as createReadStream3, createWriteStream as createWriteStream2 } from "node:fs";
-import { chmod, lstat as lstat3, mkdir as mkdir2, mkdtemp as mkdtemp2, rename as rename2, rm as rm2 } from "node:fs/promises";
-import { dirname, join as join4, resolve, toNamespacedPath as toNamespacedPath2 } from "node:path";
-import { pipeline as pipeline2 } from "node:stream/promises";
-import { promisify as promisify2 } from "node:util";
+import { constants as constants2, createReadStream as createReadStream4, createWriteStream as createWriteStream2 } from "node:fs";
+import { chmod, lstat as lstat4, mkdir as mkdir3, mkdtemp as mkdtemp2, rename as rename3, rm as rm3 } from "node:fs/promises";
+import { dirname, join as join5, resolve, toNamespacedPath as toNamespacedPath2 } from "node:path";
+import { pipeline as pipeline3 } from "node:stream/promises";
+import { promisify as promisify3 } from "node:util";
 var version = "1.19.6";
-var unpack = promisify2(execFile3);
+var unpack = promisify3(execFile4);
 var executable2 = windows ? "opencode.exe" : "opencode";
 var release2 = {
   "darwin-arm64": {
@@ -1452,13 +1587,13 @@ function binaryPath(state) {
   return resolve(state, `opencode-${version}`, executable2);
 }
 async function verified(file, signal, displayCache) {
-  const info = await lstat3(file);
+  const info = await lstat4(file);
   if (!info.isFile() || !windows && (info.mode & 4095) !== 448) return false;
   const stamp = displayCache && `${info.dev}:${info.ino}:${info.size}:${info.ctimeMs}:${info.mtimeMs}`;
   if (displayCache && displayCache.stamp === stamp) return true;
   const digest3 = createHash4("sha256");
   const flags = constants2.O_RDONLY | (windows ? 0 : constants2.O_NOFOLLOW);
-  for await (const chunk of createReadStream3(file, { flags, signal })) digest3.update(chunk);
+  for await (const chunk of createReadStream4(file, { flags, signal })) digest3.update(chunk);
   if (digest3.digest("hex") !== release2.sha256) return false;
   if (displayCache) displayCache.stamp = stamp;
   return true;
@@ -1468,7 +1603,7 @@ async function installed(state, signal, displayCache) {
   if (!release2) return false;
   const file = binaryPath(state);
   try {
-    return (await lstat3(dirname(file))).isDirectory() && await verified(file, signal, displayCache);
+    return (await lstat4(dirname(file))).isDirectory() && await verified(file, signal, displayCache);
   } catch (error2) {
     signal?.throwIfAborted();
     if (["ENOENT", "ENOTDIR", "ELOOP", "EACCES", "EPERM"].includes(error2.code)) return false;
@@ -1487,7 +1622,7 @@ async function download(archive, signal) {
   }
   let bytes = 0;
   const digest3 = createHash4("sha512");
-  await pipeline2(response.body, async function* (chunks) {
+  await pipeline3(response.body, async function* (chunks) {
     for await (const chunk of chunks) {
       bytes += chunk.length;
       if (bytes > release2.bytes) throw Error("OpenCode \u5B89\u88C5\u5305\u8FC7\u5927\u3002");
@@ -1501,16 +1636,16 @@ async function ensureInstalled(state, signal) {
   if (!release2) throw Error("\u5F53\u524D AGH \u4E3B\u673A\u5E73\u53F0\u4E0D\u652F\u6301\u81EA\u52A8\u5B89\u88C5 OpenCode\u3002");
   const file = binaryPath(state);
   if (await installed(state, signal)) return file;
-  const root2 = dirname(file);
+  const root3 = dirname(file);
   let failure2 = "OpenCode \u5B89\u88C5\u76EE\u5F55\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5 AGH \u4E3B\u673A\u76EE\u5F55\u6743\u9650\u3002";
   try {
-    await mkdir2(root2, { recursive: true, mode: 448 });
-    if (!(await lstat3(root2)).isDirectory()) throw Error(failure2);
-    const stage = await mkdtemp2(join4(root2, ".install-"));
+    await mkdir3(root3, { recursive: true, mode: 448 });
+    if (!(await lstat4(root3)).isDirectory()) throw Error(failure2);
+    const stage = await mkdtemp2(join5(root3, ".install-"));
     try {
-      const archive = join4(stage, "package.tgz");
+      const archive = join5(stage, "package.tgz");
       const entry = `package/bin/${executable2}`;
-      const candidate = join4(stage, entry);
+      const candidate = join5(stage, entry);
       failure2 = "OpenCode \u4E0B\u8F7D\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5 AGH \u4E3B\u673A\u5230 registry.npmjs.org \u7684\u7F51\u7EDC\u8FDE\u63A5\u548C\u78C1\u76D8\u7A7A\u95F4\u3002";
       const valid2 = await download(archive, signal);
       failure2 = "OpenCode \u5B89\u88C5\u5305\u6821\u9A8C\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002";
@@ -1529,13 +1664,13 @@ async function ensureInstalled(state, signal) {
       signal?.throwIfAborted();
       failure2 = "OpenCode \u5B89\u88C5\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5 AGH \u4E3B\u673A\u76EE\u5F55\u6743\u9650\u3002";
       try {
-        await rename2(candidate, file);
+        await rename3(candidate, file);
       } catch (error2) {
         if (!windows || !await installed(state, signal)) throw error2;
       }
       return file;
     } finally {
-      await rm2(stage, { recursive: true, force: true });
+      await rm3(stage, { recursive: true, force: true });
     }
   } catch {
     signal?.throwIfAborted();
@@ -1543,10 +1678,207 @@ async function ensureInstalled(state, signal) {
   }
 }
 
-// src/agh-host.js
+// src/inference-host.js
 import { createHash as createHash5 } from "node:crypto";
 import { readFile as readFile2, writeFile as writeFile2 } from "node:fs/promises";
-import { join as join5 } from "node:path";
+import { join as join6 } from "node:path";
+
+// src/capture_history.py
+var capture_history_default = `"""Read-only UI projection of local OpenCode receipts, never raw traces or tool usage."""
+import json
+import math
+import os
+from pathlib import Path
+import re
+
+
+METRICS = 'line count bs total_ms mean_us p50_us p95_us max_us ctx_min ctx_p50 ctx_max'.split()
+
+
+def public_rows(rows, lines):
+    if [row['line'] for row in rows] != lines:
+        raise ValueError('\u8865\u91C7\u884C\u4E0E\u8BF7\u6C42\u4E0D\u4E00\u81F4')
+    result = [{key: row[key] for key in METRICS} for row in rows]
+    if any(type(v) not in (float, int) or not math.isfinite(v) or v < 0 for row in result for v in row.values()):
+        raise ValueError('\u8865\u91C7\u7EDF\u8BA1\u65E0\u6548')
+    return result
+
+
+def _read(path):
+    if path.resolve() != path or not path.is_file() or path.stat().st_size > 1024 * 1024:
+        raise ValueError('\u8865\u91C7\u8BB0\u5F55\u65E0\u6548')
+    return json.loads(path.read_bytes())
+
+
+def local_history(rid, owner=None):
+    if (os.getenv('PAA_SSH_TARGET') or not os.getenv('PAA_RUNS_ROOT')
+            or not re.fullmatch(r'\\d{8}-api-[a-f0-9]{24}', rid or '')):
+        return []
+    run = Path(os.environ['PAA_RUNS_ROOT']).resolve() / rid
+    folder = run / 'S3/development'
+    history = []
+    try:
+        if folder.resolve() != folder or not (folder / 'captures.json').is_file():
+            return []
+        from .dev_s4 import verify_demand_capture
+        from .dev_candidate import sha
+        state = _read(run / 'state.json')
+        if owner and state.get('task_owner') != owner:
+            return []
+        summary = folder / 'captures.json'
+        items = _read(summary)['captures']
+        verify_demand_capture(run, state, dict(demand_sha256=sha(summary)))
+        # Both pending-N (paused) and N (submitted) retain numbered requests.
+        covered = {'latency': set(), 'replay': set()}
+        index = 0
+        for session in sorted(folder.iterdir()):
+            if not session.name.isdecimal() or session.is_symlink() or not session.is_dir():
+                continue
+            for trial in sorted(session.iterdir()):
+                if not re.fullmatch(r'(pending-)?[1-3]', trial.name) or trial.is_symlink() or not trial.is_dir():
+                    continue
+                requests = (p for p in trial.glob('request-*.json') if re.fullmatch(r'request-\\d+\\.json', p.name))
+                for path in sorted(requests, key=lambda p: int(p.stem[8:])):
+                    data = _read(path)
+                    mode, lines = data['mode'], sorted(set(data['lines']))
+                    actual = mode
+                    rows, new = [], []
+                    if data['reused']:
+                        if mode == 'latency' and not set(lines) <= covered[mode]:
+                            actual = 'replay'
+                    else:
+                        item = items[index]
+                        index += 1
+                        actual, new = item['mode'], item['lines']
+                        if new != sorted(set(lines) - covered[actual]):
+                            return history
+                        rows = public_rows(item['rows'], new)
+                        covered[actual].update(new)
+                    if not set(lines) <= covered[actual] or mode not in ('latency', actual):
+                        return history
+                    history.append(dict(attempt=int(trial.name[-1]), mode=mode, actual_mode=actual, lines=lines,
+                                        reason=data['reason'][:480], status='completed' if new else 'reused',
+                                        collected=new, reused=sorted(set(lines) - set(new)), rows=rows))
+    except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError):
+        # A rename during polling must not make the whole experiment unavailable.
+        return history
+    return history
+`;
+
+// src/round_clock.py
+var round_clock_default = "# Snapshot and resume share the GPU host's clock. This is display time only;\n# never add interrupted samples to the benchmark or alter frozen inputs.\ndef round_clock(run, stage, candidate, previous, until):\n    import json, math, os, re\n    try:\n        if stage == 'S1':\n            candidate = None\n            folder = run / stage\n            labels = ['AA0', 'AA1', 'AA2', 'AA3']\n        elif stage in ('S5', 'S6') and re.fullmatch('[A-Z][A-Z0-9_]{1,63}', candidate or ''):\n            folder = run / 'cand' / candidate / stage\n            name, pattern = ('ab', '[OQ][0-9]+') if stage == 'S5' else ('quality', 'q[OQ][0-9]+')\n            contract = folder / (name + '-frozen.json')\n            if contract.resolve() != contract:\n                return\n            labels = [label for label, _ in json.loads(contract.read_bytes())['sessions'] if re.fullmatch(pattern, label)]\n        else:\n            return\n        for number, label in enumerate(labels, 1):\n            session = folder / label\n            if (session / 'done.json').is_file():\n                continue\n            key = [stage, candidate, label, number]\n            carried = previous.get('seconds', 0) if previous and previous.get('key') == key else 0\n            launch = session / 'launch.json'\n            if launch.resolve() != launch:\n                return\n            # A second pause can arrive before the replacement server was ready.\n            seconds = carried\n            if launch.is_file():\n                with launch.open('rb') as stream:\n                    started = os.fstat(stream.fileno()).st_mtime\n                    startup = json.load(stream).get('startup_s', 0)\n                seconds += max(0, until - started + startup)\n            elif not carried:\n                return\n            if math.isfinite(seconds) and seconds >= 0:\n                return dict(key=key, seconds=seconds)\n            return\n    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):\n        return  # A missing or incomplete launch record is not timing evidence.\n\n\ndef display_round(run, item, record, until):\n    stage = item.get('next_stage')\n    if stage not in ('S1', 'S5', 'S6') or stage != record.get('stage'):\n        return\n    info = item.get(stage.lower())\n    if not info:\n        return\n    clock = round_clock(run, stage, item.get('candidate'), record.get('clock'), until)\n    if not clock:\n        info.pop('round_elapsed_minutes', None)\n        return\n    _, _, label, number = clock['key']\n    info.update(current_round=number, round_elapsed_minutes=int(clock['seconds'] // 60))\n    if stage != 'S1':\n        info.update(current_session=label)\n";
+
+// src/graph_coverage.py
+var graph_coverage_default = "# Embedded in run_control. The driver deduplicates coverage by shape alone.\n# Reconstruct only a missing Graph row, never an eager hit or a measured time.\ndef _graph_coverage(run, record):\n    import hashlib, json, os, re\n\n    def raw(path, limit=16 << 20):\n        if (path.resolve() != path or not path.is_file() or path.stat().st_size > limit\n                or path.stat().st_nlink != 1):\n            raise ValueError('S4 \u8BC1\u636E\u6587\u4EF6\u5F02\u5E38')\n        return path.read_bytes()\n\n    def load(path):\n        return json.loads(raw(path))\n\n    def sha(data):\n        return hashlib.sha256(data).hexdigest()\n\n    def count(n):\n        return type(n) is int and n > 0\n\n    if record.get('stage') != 'S4' or load(run/'.api-job.json') != record:\n        return\n    cid = record['args'][2]\n    if not re.fullmatch(r'DEV_[0-9A-F]{16}', cid):\n        return\n    work = run/'S4-api'/cid\n    cand = run/'cand'/cid\n    dest = cand/'S4-smoke'\n    session = dest/'smoke'\n    state = load(run/'state.json')\n    if (record['args'][4] != str(work) or state.get('current_cand') != cid or state.get('baseline')\n            or state['cands'][cid].get('stages') or state['cands'][cid].get('result')\n            or any(os.path.lexists(f) for f in (cand/'S4.json', dest/'smoke.json', dest/'hit-share.json'))\n            or load(work/'status.json') != {'status': 'failed', 'step': 'smoke'}\n            or f'candidate smoke lacks eager/Graph coverage of {cid} on every rank'.encode() not in raw(work/'worker.log')):\n        return\n    site = raw(run/'site.json')\n    contract = load(dest/'smoke-frozen.json')\n    if (sha(site) != state['site_sha256'] or not str(json.loads(site)['gpus']).isdigit()\n            or contract['site_sha256'] != state['site_sha256'] or contract['stage'] != 'smoke'\n            or contract['candidate'] != cid or contract['sessions'] != [['smoke', 'O']]\n            or contract['files'][str(cand/'patch.py')] != sha(raw(cand/'patch.py'))):\n        return\n\n    # done.json freezes every JSON output, including the per-process counter\n    # and hook status. It deliberately does NOT cover the first-hit JSONL.\n    done = raw(session/'done.json')\n    files = json.loads(done)['files']\n    if set(files) | {'done.json'} != {p.name for p in session.glob('*.json')} or 'done.json' in files:\n        return\n    for name, digest in files.items():\n        if sha(raw(session/name)) != digest:\n            return\n    summary = load(session/'summary.json')\n    if not (summary['zero_errors'] is True and summary['output_lengths_ok'] is True and summary['requests'] == 41):\n        return\n    sources = [name for name in files if name.startswith('hits-')]\n    if len(sources) != 1:\n        return\n    source = sources[0]\n    hits = load(session/source)\n    pid = hits['pid']\n    hook = f'hit-hooks-{pid}.json'\n    if (not count(pid) or source != f'hits-{cid}-{pid}-dev0.json' or hits['schema'] != 1\n            or hits['candidate'] != cid or hits['device'] != 0 or 'untagged' in hits['graphs']\n            or hook not in files or load(session/hook)['status'] != 'installed'):\n        return\n    eager = session/f'coverage-{cid}-{pid}.jsonl'\n    row = load(eager)\n    if (set(row) != {'M', 'N', 'K', 'device', 'capturing'} or row['device'] != 0 or row['capturing'] is not False\n            or not all(count(row[k]) for k in ('M','N','K'))):\n        return\n    shape = {k: row[k] for k in ('M','N','K')}\n    matches = [(key, graph['replays'], call['calls']) for key, graph in hits['graphs'].items()\n               if key.startswith('target:DecodeCudaGraphRunner@') and count(graph['replays'])\n               for call in graph['calls_per_replay'] if call['hit'] is True and count(call['calls'])\n               and call['shape'] == shape and all(count(v) for v in call['shape'].values())]\n    if len(matches) != 1:\n        return\n    graph, replays, calls = matches[0]\n    proof = dict(shape, device=0, capturing=True, evidence_source='derived_from_frozen_hitcount',\n                 source=source, source_sha256=files[source], done_sha256=sha(done), hook_sha256=files[hook],\n                 pid=pid, graph=graph, calls_per_replay=calls, replays=replays, hit_calls=calls*replays)\n    output = session/f'coverage-{cid}-derived-from-hitcount-{pid}.jsonl'\n    if (set(session.glob('coverage-*.jsonl')) - {eager, output}\n            or (os.path.lexists(output) and load(output) != proof)):\n        return\n    return output, proof\n\n\ndef graph_coverage(run, record):\n    try:\n        return _graph_coverage(run, record)\n    except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, RecursionError, RuntimeError):\n        return None\n\n\ndef restore_graph_coverage(run, record, archive):\n    # Called with the control, drive and stage locks held. Normal S4 resume\n    # still verifies the worker, frozen contract and all actual gate results.\n    import json, os\n    extra = graph_coverage(run, record)\n    if extra is None:\n        raise ValueError('S4 \u56FE\u8986\u76D6\u51ED\u8BC1\u4E0D\u5B8C\u6574\u6216\u5DF2\u53D8\u5316\uFF0C\u5DF2\u4FDD\u7559\u539F\u4EF6\u3002')\n    output, proof = extra\n    work = run/'S4-api'/record['args'][2]\n    if archive.resolve() != archive:\n        raise ValueError('S4 \u7559\u6863\u8DEF\u5F84\u65E0\u6548')\n    archive.mkdir(parents=True, exist_ok=False)\n    for old in (run/'.api-job.json', work/'status.json', work/'worker.log', output.parent/'done.json'):\n        (archive/old.name).write_bytes(old.read_bytes())\n    if not os.path.lexists(output):\n        with output.open('x', encoding='utf8') as stream:\n            stream.write(json.dumps(proof, sort_keys=True) + '\\n')\n    if graph_coverage(run, record) != extra:\n        raise ValueError('S4 \u6062\u590D\u524D\u6838\u5BF9\u5931\u8D25')\n";
+
+// src/inference-host.js
+var hooks = [
+  ["run_control.py", "cc70587b578eefe1165845bf2436028200b953ef0b6a6ddebe9d5e20e98c6ca2", [
+    ["def owners(token):", `${round_clock_default}
+${graph_coverage_default}
+def owners(token):`],
+    ["            status = json.loads(marker.read_bytes())['status']", `            pause = json.loads(marker.read_bytes())
+            status = pause['status']
+            if status == 'paused' and 'at' in pause and job.is_file():
+                display_round(run, item, json.loads(job.read_bytes()), pause['at'])`],
+    ["        if any(owners(record['token'])):", `        if any(owners(record['token'])):
+            if record.get('clock'):
+                import time
+                display_round(run, item, record, time.time())`],
+    ["        elif job.exists() and item['status']!='failed' and record['stage']==item['next_stage']:", `        elif item.get('status') == 'failed' and item.get('next_stage') == 'S4':
+            if graph_coverage(run, record):
+                item.update(status='interrupted', required_action=None, control='resume')
+        elif job.exists() and item['status']!='failed' and record['stage']==item['next_stage']:`],
+    ["            item.update(status='interrupted',required_action=None,control='resume')", `            item.update(status='interrupted',required_action=None,control='resume')
+            # The last worker status can still be running after a crash. Without
+            # a confirmed stop timestamp, launch.json cannot give a duration.
+            info = item.get(record['stage'].lower())
+            if info:
+                info.pop('round_elapsed_minutes', None)`],
+    ["def launch_stage(stage_name, argv, **options):", "def launch_stage(stage_name, argv, *, clock=None, **options):"],
+    ["    temp.write_text(json.dumps(record))", `    if clock:
+        record['clock'] = clock
+    temp.write_text(json.dumps(record))`],
+    // Accept exact predecessors with equivalent Git setup or comment-only changes.
+    // Still run today's trusted worker, never code or a digest supplied by a client.
+    ["    if (name!=stage or hashlib.sha256(worker.encode()).hexdigest()!=record['digest']", `    current = hashlib.sha256(worker.encode()).hexdigest()
+    predecessors = {
+        '5dd88a1695c1079f5b97392881087bde7fccaee2a00392acc24d9a1714720ada': ('1001b252cefdc568642b2f38b82a30f4b114dbaf28af59d97b9675a2b4313421',),
+        'b3a29b29d60a5a8c859eed1d7b556371b293c90850cffe78c23d1fb62bb3ae7b': ('d0b639f91bd7166d7be0132517bfdb798ad2e5dcf2aa55b65d49f920b2abb646',
+                                                                             'b7fd167c212b814ab7add79051eb086e6f1a6d63b8964e631646ce0f615f8e4f'),
+        '1a2f34346d3b6cc574df5ed9bd524aa7b8958efbf902ff9ff61e883f95faac6c': ('f012486aca5e670835de323f9182160ae364c04c111f3cfc547e760b25c82f6b',
+                                                                             'b977ae9e978da54c83ba7153a5fc01addb5cbc2ce8ad825d7012c8cbd6310ff2'),
+        'a8f10f3f19f868fbfc22e65a26e886b6d9dc9af06c3532dde8279eff3a3c8855': ('3c737e696e14ab9dec418014b2092c689a50ca5ea803685b01c8f8443dccf840',
+                                                                             '13946076cf32d9959ba29f801b3116d2e4d2d0a3e009ddcf69caf5710bb14d8c'),
+    }
+    if (name!=stage or record['digest'] not in (current, *predecessors.get(current, ()))`],
+    ["    for path in partial:", `    if name == 'S4' and (work/'status.json').is_file() and not marker.exists():
+        if json.loads(checked(work/'status.json').read_bytes()).get('status') == 'failed':
+            if partial:
+                raise ValueError('S4 \u5B58\u5728\u672A\u5B8C\u6210\u6D4B\u91CF\uFF0C\u4E0D\u80FD\u8F6C\u5F55\u56FE\u8986\u76D6\u3002')
+            restore_graph_coverage(run, record, archive)
+    clock = record.get('clock')
+    if marker.exists():
+        pause = json.loads(marker.read_bytes())
+        if pause.get('status') == 'paused' and 'at' in pause:
+            clock = round_clock(run, name, cid, clock, pause['at'])
+    for path in partial:`],
+    ["                     cwd=binary.parent.parent,", "                     clock=clock, cwd=binary.parent.parent,"],
+    ["def launch_stage(", `${inference_env_default}
+def launch_stage(`],
+    ["    directory = Path(argv[4])", `    directory = Path(argv[4])
+    raw = (directory/'site.json').read_bytes()
+    if hashlib.sha256(raw).hexdigest() != json.loads((directory/'state.json').read_bytes())['site_sha256']:
+        raise ValueError('\u4EFB\u52A1\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u505C\u6B62\u542F\u52A8')
+    path = _inference_path(json.loads(raw)['python'], os.environ.get('PATH', ''))
+    env = dict(os.environ, PATH=path)`],
+    ["subprocess.Popen(argv, **options)", "subprocess.Popen(argv, env=env, **options)"],
+    ["env=dict(os.environ,PAA_JOB_TOKEN=token)", "env=dict(env,PAA_JOB_TOKEN=token)"]
+  ]],
+  ["research_capture.py", "0624bbc177cbbe777809b13092367fe3858cac57adbb92c9f820e2513b93f6c3", [
+    ["def capture(", `${inference_env_default}
+def capture(`],
+    ["    env['PYTHONDONTWRITEBYTECODE']", `    env['PATH'] = _inference_path(site['python'], env.get('PATH', ''))
+    env['PYTHONDONTWRITEBYTECODE']`]
+  ]],
+  ["dev_probe.py", "1dec7388516f77645d36475ed353e304f98215b3647e0d26be78471e7c9f10a5", [
+    ["def measure(", `${inference_env_default}
+def measure(`],
+    ["    env.update(PAA_DEV_MODEL_DIR=", `    env['PATH'] = _inference_path(site['python'], env.get('PATH', ''))
+    env.update(PAA_DEV_MODEL_DIR=`]
+  ]]
+];
+var remoteInterpreter = [
+  'shlex.join(["python3", "-", *args])',
+  'os.getenv("PAA_REMOTE_COMMAND", "python3 -I -S -B") + " " + shlex.join(["-", *args])'
+];
+var localSnapshot = ["paa.py", "7761a219d6c4fb577870e07a11ee270afb24379d0796922c6fb8ad3e25f21b61", [
+  remoteInterpreter,
+  ["    return rows[0]", `    from .capture_history import local_history
+    row = rows[0]
+    if row.get('capture_policy') == 'on_demand' and row.get('s3'):
+        row['s3']['capture_history'] = local_history(row['run_id'])
+    return row`]
+]];
+var inferenceRevision = createHash5("sha256").update(JSON.stringify([hooks, localSnapshot])).update(capture_history_default).digest("hex");
+async function installInference(dir, managed = false) {
+  await writeFile2(join6(dir, "api/capture_history.py"), capture_history_default, { mode: 384, flag: "wx" });
+  for (const [name, hash2, replacements] of managed ? hooks : [...hooks, localSnapshot]) {
+    const path = join6(dir, "api", name);
+    let body = await readFile2(path, "utf8");
+    if (createHash5("sha256").update(body).digest("hex") !== hash2) throw Error(`PAA_INFERENCE_VERSION: ${name}`);
+    for (const [before, after] of replacements) {
+      if (!body.includes(before)) throw Error(`PAA_INFERENCE_HOOK: ${name}`);
+      body = body.replace(before, () => after);
+    }
+    await writeFile2(path, body);
+  }
+}
+
+// src/agh-host.js
+import { createHash as createHash6 } from "node:crypto";
+import { readFile as readFile3, writeFile as writeFile3 } from "node:fs/promises";
+import { join as join7 } from "node:path";
 
 // src/agh_flow.py
 var agh_flow_default = `"""Host-only transport and approval gates for the pinned PAA advancement protocol."""
@@ -2595,14 +2927,16 @@ def _state(run, driver, runner, selected=None, *, preparing=False):
              and math.isfinite(ratio) and ratio > 0, '\u51BB\u7ED3\u7684\u5B9E\u6D4B\u95E8\u69DB\u65E0\u6548\u3002')
     _require(not state.get('current_cand') and not state.get('cands'), '\u5DF2\u6709\u5019\u9009\u5B9E\u9A8C\uFF0C\u4E0D\u80FD\u91CD\u590D\u5F00\u53D1\u3002')
     source = Path(site['sglang']['path'])
+    pinned = read(run / 'sglang-source.json')['state']
     _require(source.resolve() == source and Path(site['sglang']['pythonpath']) == source / 'python'
-             and Path(read(run / 'sglang-source.json')['state']['path']) == source,
+             and Path(pinned['path']) == source,
              '\u6846\u67B6\u6E90\u7801\u8DEF\u5F84\u4E0E\u51BB\u7ED3\u914D\u7F6E\u4E0D\u4E00\u81F4\u3002')
     # git status \u4E4B\u524D\u62D2\u7EDD\u8FC7\u6EE4\u5668\u3001\u94A9\u5B50\u3001\u91CD\u5B9A\u5411\u548C\u9690\u85CF\u7684\u5DE5\u4F5C\u6811\u6539\u52A8\u3002
     info = runner['sg_source'](str(source))
     _require(info and info['dirty'] is False and not info['links']['external']
+             and pinned.get('clean') is True and info['commit'] == site['sglang']['commit'] == pinned['commit']
              and info['fingerprint'] == site['sglang']['fingerprint']
-             and runner['_site_clean'](source, info['commit']), '\u5B98\u65B9\u6E90\u7801\u6307\u7EB9\u6216\u5DE5\u4F5C\u6811\u53D1\u751F\u53D8\u5316\u3002')
+             and runner['_site_clean'](source, info['commit']), 'SGLang \u6E90\u7801\u63D0\u4EA4\u3001\u6307\u7EB9\u6216\u5DE5\u4F5C\u6811\u53D1\u751F\u53D8\u5316\u3002')
     model = site['stack']['model']
     folder = Path(model['path'])
     _require(folder.resolve() == folder and not site.get('remote_env'), '\u6A21\u578B\u8DEF\u5F84\u6216\u5F00\u53D1\u73AF\u5883\u4E0D\u5B89\u5168\u3002')
@@ -3529,7 +3863,7 @@ def fulfill(rid, attempt, bundle, request):
 
 // src/agh-host.js
 var sources = { "api/agh_flow.py": agh_flow_default, "api/agh_runs.py": agh_runs_default, "api/agh_remote.py": agh_remote_default, "api/agh_demand.py": agh_demand_default };
-var sha = (text2) => createHash5("sha256").update(text2).digest("hex");
+var sha = (text2) => createHash6("sha256").update(text2).digest("hex");
 var policies = `    optimization: Literal['autonomous']
     attempts: int = Field(default=3, ge=1, le=5, strict=True)
     hours: int = Field(default=6, ge=1, le=24, strict=True)
@@ -3643,6 +3977,7 @@ import fcntl`],
             work.mkdir(parents=True)`]
   ]],
   ["api/paa.py", "7761a219d6c4fb577870e07a11ee270afb24379d0796922c6fb8ad3e25f21b61", [
+    remoteInterpreter,
     ["class PAARunCreate(CaptureRequest):", `from . import agh_runs
 
 class PAARunCreate(CaptureRequest):
@@ -3713,11 +4048,11 @@ ${policies}`],
 var agentRevision = sha(JSON.stringify([edits, sources, installAgent.toString()]));
 async function installAgent(dir) {
   for (const [name, content] of Object.entries(sources)) {
-    await writeFile2(join5(dir, name), content, { mode: 384, flag: "wx" });
+    await writeFile3(join7(dir, name), content, { mode: 384, flag: "wx" });
   }
   for (const [name, hash2, hooks2] of edits) {
-    const file = join5(dir, name);
-    let body = await readFile2(file, "utf8");
+    const file = join7(dir, name);
+    let body = await readFile3(file, "utf8");
     if (sha(body) !== hash2) throw Error(`PAA_AGENT_VERSION: ${name}`);
     body = body.replaceAll("\r\n", "\n");
     for (const [prefix, replacement, suffix] of hooks2) {
@@ -3727,199 +4062,7 @@ async function installAgent(dir) {
       body = body.slice(0, start) + replacement + body.slice(end);
     }
     if (name === "tools/drive_run.py") body = body.replaceAll("PAA_OPENCODE_BIN", "PAA_AGH_PORT");
-    await writeFile2(file, body.replaceAll("DeepSeek", "AGH"));
-  }
-}
-
-// src/inference-host.js
-import { createHash as createHash6 } from "node:crypto";
-import { readFile as readFile3, writeFile as writeFile3 } from "node:fs/promises";
-import { join as join6 } from "node:path";
-
-// src/capture_history.py
-var capture_history_default = `"""Read-only UI projection of local OpenCode receipts, never raw traces or tool usage."""
-import json
-import math
-import os
-from pathlib import Path
-import re
-
-
-METRICS = 'line count bs total_ms mean_us p50_us p95_us max_us ctx_min ctx_p50 ctx_max'.split()
-
-
-def public_rows(rows, lines):
-    if [row['line'] for row in rows] != lines:
-        raise ValueError('\u8865\u91C7\u884C\u4E0E\u8BF7\u6C42\u4E0D\u4E00\u81F4')
-    result = [{key: row[key] for key in METRICS} for row in rows]
-    if any(type(v) not in (float, int) or not math.isfinite(v) or v < 0 for row in result for v in row.values()):
-        raise ValueError('\u8865\u91C7\u7EDF\u8BA1\u65E0\u6548')
-    return result
-
-
-def _read(path):
-    if path.resolve() != path or not path.is_file() or path.stat().st_size > 1024 * 1024:
-        raise ValueError('\u8865\u91C7\u8BB0\u5F55\u65E0\u6548')
-    return json.loads(path.read_bytes())
-
-
-def local_history(rid, owner=None):
-    if (os.getenv('PAA_SSH_TARGET') or not os.getenv('PAA_RUNS_ROOT')
-            or not re.fullmatch(r'\\d{8}-api-[a-f0-9]{24}', rid or '')):
-        return []
-    run = Path(os.environ['PAA_RUNS_ROOT']).resolve() / rid
-    folder = run / 'S3/development'
-    history = []
-    try:
-        if folder.resolve() != folder or not (folder / 'captures.json').is_file():
-            return []
-        from .dev_s4 import verify_demand_capture
-        from .dev_candidate import sha
-        state = _read(run / 'state.json')
-        if owner and state.get('task_owner') != owner:
-            return []
-        summary = folder / 'captures.json'
-        items = _read(summary)['captures']
-        verify_demand_capture(run, state, dict(demand_sha256=sha(summary)))
-        # Both pending-N (paused) and N (submitted) retain numbered requests.
-        covered = {'latency': set(), 'replay': set()}
-        index = 0
-        for session in sorted(folder.iterdir()):
-            if not session.name.isdecimal() or session.is_symlink() or not session.is_dir():
-                continue
-            for trial in sorted(session.iterdir()):
-                if not re.fullmatch(r'(pending-)?[1-3]', trial.name) or trial.is_symlink() or not trial.is_dir():
-                    continue
-                requests = (p for p in trial.glob('request-*.json') if re.fullmatch(r'request-\\d+\\.json', p.name))
-                for path in sorted(requests, key=lambda p: int(p.stem[8:])):
-                    data = _read(path)
-                    mode, lines = data['mode'], sorted(set(data['lines']))
-                    actual = mode
-                    rows, new = [], []
-                    if data['reused']:
-                        if mode == 'latency' and not set(lines) <= covered[mode]:
-                            actual = 'replay'
-                    else:
-                        item = items[index]
-                        index += 1
-                        actual, new = item['mode'], item['lines']
-                        if new != sorted(set(lines) - covered[actual]):
-                            return history
-                        rows = public_rows(item['rows'], new)
-                        covered[actual].update(new)
-                    if not set(lines) <= covered[actual] or mode not in ('latency', actual):
-                        return history
-                    history.append(dict(attempt=int(trial.name[-1]), mode=mode, actual_mode=actual, lines=lines,
-                                        reason=data['reason'][:480], status='completed' if new else 'reused',
-                                        collected=new, reused=sorted(set(lines) - set(new)), rows=rows))
-    except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError):
-        # A rename during polling must not make the whole experiment unavailable.
-        return history
-    return history
-`;
-
-// src/round_clock.py
-var round_clock_default = "# Snapshot and resume share the GPU host's clock. This is display time only;\n# never add interrupted samples to the benchmark or alter frozen inputs.\ndef round_clock(run, stage, candidate, previous, until):\n    import json, math, os, re\n    try:\n        if stage == 'S1':\n            candidate = None\n            folder = run / stage\n            labels = ['AA0', 'AA1', 'AA2', 'AA3']\n        elif stage in ('S5', 'S6') and re.fullmatch('[A-Z][A-Z0-9_]{1,63}', candidate or ''):\n            folder = run / 'cand' / candidate / stage\n            name, pattern = ('ab', '[OQ][0-9]+') if stage == 'S5' else ('quality', 'q[OQ][0-9]+')\n            contract = folder / (name + '-frozen.json')\n            if contract.resolve() != contract:\n                return\n            labels = [label for label, _ in json.loads(contract.read_bytes())['sessions'] if re.fullmatch(pattern, label)]\n        else:\n            return\n        for number, label in enumerate(labels, 1):\n            session = folder / label\n            if (session / 'done.json').is_file():\n                continue\n            key = [stage, candidate, label, number]\n            carried = previous.get('seconds', 0) if previous and previous.get('key') == key else 0\n            launch = session / 'launch.json'\n            if launch.resolve() != launch:\n                return\n            # A second pause can arrive before the replacement server was ready.\n            seconds = carried\n            if launch.is_file():\n                with launch.open('rb') as stream:\n                    started = os.fstat(stream.fileno()).st_mtime\n                    startup = json.load(stream).get('startup_s', 0)\n                seconds += max(0, until - started + startup)\n            elif not carried:\n                return\n            if math.isfinite(seconds) and seconds >= 0:\n                return dict(key=key, seconds=seconds)\n            return\n    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):\n        return  # A missing or incomplete launch record is not timing evidence.\n\n\ndef display_round(run, item, record, until):\n    stage = item.get('next_stage')\n    if stage not in ('S1', 'S5', 'S6') or stage != record.get('stage'):\n        return\n    info = item.get(stage.lower())\n    if not info:\n        return\n    clock = round_clock(run, stage, item.get('candidate'), record.get('clock'), until)\n    if not clock:\n        info.pop('round_elapsed_minutes', None)\n        return\n    _, _, label, number = clock['key']\n    info.update(current_round=number, round_elapsed_minutes=int(clock['seconds'] // 60))\n    if stage != 'S1':\n        info.update(current_session=label)\n";
-
-// src/graph_coverage.py
-var graph_coverage_default = "# Embedded in run_control. The driver deduplicates coverage by shape alone.\n# Reconstruct only a missing Graph row, never an eager hit or a measured time.\ndef _graph_coverage(run, record):\n    import hashlib, json, os, re\n\n    def raw(path, limit=16 << 20):\n        if (path.resolve() != path or not path.is_file() or path.stat().st_size > limit\n                or path.stat().st_nlink != 1):\n            raise ValueError('S4 \u8BC1\u636E\u6587\u4EF6\u5F02\u5E38')\n        return path.read_bytes()\n\n    def load(path):\n        return json.loads(raw(path))\n\n    def sha(data):\n        return hashlib.sha256(data).hexdigest()\n\n    def count(n):\n        return type(n) is int and n > 0\n\n    if record.get('stage') != 'S4' or load(run/'.api-job.json') != record:\n        return\n    cid = record['args'][2]\n    if not re.fullmatch(r'DEV_[0-9A-F]{16}', cid):\n        return\n    work = run/'S4-api'/cid\n    cand = run/'cand'/cid\n    dest = cand/'S4-smoke'\n    session = dest/'smoke'\n    state = load(run/'state.json')\n    if (record['args'][4] != str(work) or state.get('current_cand') != cid or state.get('baseline')\n            or state['cands'][cid].get('stages') or state['cands'][cid].get('result')\n            or any(os.path.lexists(f) for f in (cand/'S4.json', dest/'smoke.json', dest/'hit-share.json'))\n            or load(work/'status.json') != {'status': 'failed', 'step': 'smoke'}\n            or f'candidate smoke lacks eager/Graph coverage of {cid} on every rank'.encode() not in raw(work/'worker.log')):\n        return\n    site = raw(run/'site.json')\n    contract = load(dest/'smoke-frozen.json')\n    if (sha(site) != state['site_sha256'] or not str(json.loads(site)['gpus']).isdigit()\n            or contract['site_sha256'] != state['site_sha256'] or contract['stage'] != 'smoke'\n            or contract['candidate'] != cid or contract['sessions'] != [['smoke', 'O']]\n            or contract['files'][str(cand/'patch.py')] != sha(raw(cand/'patch.py'))):\n        return\n\n    # done.json freezes every JSON output, including the per-process counter\n    # and hook status. It deliberately does NOT cover the first-hit JSONL.\n    done = raw(session/'done.json')\n    files = json.loads(done)['files']\n    if set(files) | {'done.json'} != {p.name for p in session.glob('*.json')} or 'done.json' in files:\n        return\n    for name, digest in files.items():\n        if sha(raw(session/name)) != digest:\n            return\n    summary = load(session/'summary.json')\n    if not (summary['zero_errors'] is True and summary['output_lengths_ok'] is True and summary['requests'] == 41):\n        return\n    sources = [name for name in files if name.startswith('hits-')]\n    if len(sources) != 1:\n        return\n    source = sources[0]\n    hits = load(session/source)\n    pid = hits['pid']\n    hook = f'hit-hooks-{pid}.json'\n    if (not count(pid) or source != f'hits-{cid}-{pid}-dev0.json' or hits['schema'] != 1\n            or hits['candidate'] != cid or hits['device'] != 0 or 'untagged' in hits['graphs']\n            or hook not in files or load(session/hook)['status'] != 'installed'):\n        return\n    eager = session/f'coverage-{cid}-{pid}.jsonl'\n    row = load(eager)\n    if (set(row) != {'M', 'N', 'K', 'device', 'capturing'} or row['device'] != 0 or row['capturing'] is not False\n            or not all(count(row[k]) for k in ('M','N','K'))):\n        return\n    shape = {k: row[k] for k in ('M','N','K')}\n    matches = [(key, graph['replays'], call['calls']) for key, graph in hits['graphs'].items()\n               if key.startswith('target:DecodeCudaGraphRunner@') and count(graph['replays'])\n               for call in graph['calls_per_replay'] if call['hit'] is True and count(call['calls'])\n               and call['shape'] == shape and all(count(v) for v in call['shape'].values())]\n    if len(matches) != 1:\n        return\n    graph, replays, calls = matches[0]\n    proof = dict(shape, device=0, capturing=True, evidence_source='derived_from_frozen_hitcount',\n                 source=source, source_sha256=files[source], done_sha256=sha(done), hook_sha256=files[hook],\n                 pid=pid, graph=graph, calls_per_replay=calls, replays=replays, hit_calls=calls*replays)\n    output = session/f'coverage-{cid}-derived-from-hitcount-{pid}.jsonl'\n    if (set(session.glob('coverage-*.jsonl')) - {eager, output}\n            or (os.path.lexists(output) and load(output) != proof)):\n        return\n    return output, proof\n\n\ndef graph_coverage(run, record):\n    try:\n        return _graph_coverage(run, record)\n    except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, RecursionError, RuntimeError):\n        return None\n\n\ndef restore_graph_coverage(run, record, archive):\n    # Called with the control, drive and stage locks held. Normal S4 resume\n    # still verifies the worker, frozen contract and all actual gate results.\n    import json, os\n    extra = graph_coverage(run, record)\n    if extra is None:\n        raise ValueError('S4 \u56FE\u8986\u76D6\u51ED\u8BC1\u4E0D\u5B8C\u6574\u6216\u5DF2\u53D8\u5316\uFF0C\u5DF2\u4FDD\u7559\u539F\u4EF6\u3002')\n    output, proof = extra\n    work = run/'S4-api'/record['args'][2]\n    if archive.resolve() != archive:\n        raise ValueError('S4 \u7559\u6863\u8DEF\u5F84\u65E0\u6548')\n    archive.mkdir(parents=True, exist_ok=False)\n    for old in (run/'.api-job.json', work/'status.json', work/'worker.log', output.parent/'done.json'):\n        (archive/old.name).write_bytes(old.read_bytes())\n    if not os.path.lexists(output):\n        with output.open('x', encoding='utf8') as stream:\n            stream.write(json.dumps(proof, sort_keys=True) + '\\n')\n    if graph_coverage(run, record) != extra:\n        raise ValueError('S4 \u6062\u590D\u524D\u6838\u5BF9\u5931\u8D25')\n";
-
-// src/inference-host.js
-var hooks = [
-  ["run_control.py", "cc70587b578eefe1165845bf2436028200b953ef0b6a6ddebe9d5e20e98c6ca2", [
-    ["def owners(token):", `${round_clock_default}
-${graph_coverage_default}
-def owners(token):`],
-    ["            status = json.loads(marker.read_bytes())['status']", `            pause = json.loads(marker.read_bytes())
-            status = pause['status']
-            if status == 'paused' and 'at' in pause and job.is_file():
-                display_round(run, item, json.loads(job.read_bytes()), pause['at'])`],
-    ["        if any(owners(record['token'])):", `        if any(owners(record['token'])):
-            if record.get('clock'):
-                import time
-                display_round(run, item, record, time.time())`],
-    ["        elif job.exists() and item['status']!='failed' and record['stage']==item['next_stage']:", `        elif item.get('status') == 'failed' and item.get('next_stage') == 'S4':
-            if graph_coverage(run, record):
-                item.update(status='interrupted', required_action=None, control='resume')
-        elif job.exists() and item['status']!='failed' and record['stage']==item['next_stage']:`],
-    ["            item.update(status='interrupted',required_action=None,control='resume')", `            item.update(status='interrupted',required_action=None,control='resume')
-            # The last worker status can still be running after a crash. Without
-            # a confirmed stop timestamp, launch.json cannot give a duration.
-            info = item.get(record['stage'].lower())
-            if info:
-                info.pop('round_elapsed_minutes', None)`],
-    ["def launch_stage(stage_name, argv, **options):", "def launch_stage(stage_name, argv, *, clock=None, **options):"],
-    ["    temp.write_text(json.dumps(record))", `    if clock:
-        record['clock'] = clock
-    temp.write_text(json.dumps(record))`],
-    // Accept exact predecessors with equivalent Git setup or comment-only changes.
-    // Still run today's trusted worker, never code or a digest supplied by a client.
-    ["    if (name!=stage or hashlib.sha256(worker.encode()).hexdigest()!=record['digest']", `    current = hashlib.sha256(worker.encode()).hexdigest()
-    predecessors = {
-        '5dd88a1695c1079f5b97392881087bde7fccaee2a00392acc24d9a1714720ada': ('1001b252cefdc568642b2f38b82a30f4b114dbaf28af59d97b9675a2b4313421',),
-        'b3a29b29d60a5a8c859eed1d7b556371b293c90850cffe78c23d1fb62bb3ae7b': ('d0b639f91bd7166d7be0132517bfdb798ad2e5dcf2aa55b65d49f920b2abb646',
-                                                                             'b7fd167c212b814ab7add79051eb086e6f1a6d63b8964e631646ce0f615f8e4f'),
-        '1a2f34346d3b6cc574df5ed9bd524aa7b8958efbf902ff9ff61e883f95faac6c': ('f012486aca5e670835de323f9182160ae364c04c111f3cfc547e760b25c82f6b',
-                                                                             'b977ae9e978da54c83ba7153a5fc01addb5cbc2ce8ad825d7012c8cbd6310ff2'),
-        'a8f10f3f19f868fbfc22e65a26e886b6d9dc9af06c3532dde8279eff3a3c8855': ('3c737e696e14ab9dec418014b2092c689a50ca5ea803685b01c8f8443dccf840',
-                                                                             '13946076cf32d9959ba29f801b3116d2e4d2d0a3e009ddcf69caf5710bb14d8c'),
-    }
-    if (name!=stage or record['digest'] not in (current, *predecessors.get(current, ()))`],
-    ["    for path in partial:", `    if name == 'S4' and (work/'status.json').is_file() and not marker.exists():
-        if json.loads(checked(work/'status.json').read_bytes()).get('status') == 'failed':
-            if partial:
-                raise ValueError('S4 \u5B58\u5728\u672A\u5B8C\u6210\u6D4B\u91CF\uFF0C\u4E0D\u80FD\u8F6C\u5F55\u56FE\u8986\u76D6\u3002')
-            restore_graph_coverage(run, record, archive)
-    clock = record.get('clock')
-    if marker.exists():
-        pause = json.loads(marker.read_bytes())
-        if pause.get('status') == 'paused' and 'at' in pause:
-            clock = round_clock(run, name, cid, clock, pause['at'])
-    for path in partial:`],
-    ["                     cwd=binary.parent.parent,", "                     clock=clock, cwd=binary.parent.parent,"],
-    ["def launch_stage(", `${inference_env_default}
-def launch_stage(`],
-    ["    directory = Path(argv[4])", `    directory = Path(argv[4])
-    raw = (directory/'site.json').read_bytes()
-    if hashlib.sha256(raw).hexdigest() != json.loads((directory/'state.json').read_bytes())['site_sha256']:
-        raise ValueError('\u4EFB\u52A1\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u505C\u6B62\u542F\u52A8')
-    path = _inference_path(json.loads(raw)['python'], os.environ.get('PATH', ''))
-    env = dict(os.environ, PATH=path)`],
-    ["subprocess.Popen(argv, **options)", "subprocess.Popen(argv, env=env, **options)"],
-    ["env=dict(os.environ,PAA_JOB_TOKEN=token)", "env=dict(env,PAA_JOB_TOKEN=token)"]
-  ]],
-  ["research_capture.py", "0624bbc177cbbe777809b13092367fe3858cac57adbb92c9f820e2513b93f6c3", [
-    ["def capture(", `${inference_env_default}
-def capture(`],
-    ["    env['PYTHONDONTWRITEBYTECODE']", `    env['PATH'] = _inference_path(site['python'], env.get('PATH', ''))
-    env['PYTHONDONTWRITEBYTECODE']`]
-  ]],
-  ["dev_probe.py", "1dec7388516f77645d36475ed353e304f98215b3647e0d26be78471e7c9f10a5", [
-    ["def measure(", `${inference_env_default}
-def measure(`],
-    ["    env.update(PAA_DEV_MODEL_DIR=", `    env['PATH'] = _inference_path(site['python'], env.get('PATH', ''))
-    env.update(PAA_DEV_MODEL_DIR=`]
-  ]]
-];
-var localSnapshot = ["paa.py", "7761a219d6c4fb577870e07a11ee270afb24379d0796922c6fb8ad3e25f21b61", [
-  ["    return rows[0]", `    from .capture_history import local_history
-    row = rows[0]
-    if row.get('capture_policy') == 'on_demand' and row.get('s3'):
-        row['s3']['capture_history'] = local_history(row['run_id'])
-    return row`]
-]];
-var inferenceRevision = createHash6("sha256").update(JSON.stringify([hooks, localSnapshot])).update(capture_history_default).digest("hex");
-async function installInference(dir, managed = false) {
-  await writeFile3(join6(dir, "api/capture_history.py"), capture_history_default, { mode: 384, flag: "wx" });
-  for (const [name, hash2, replacements] of managed ? hooks : [...hooks, localSnapshot]) {
-    const path = join6(dir, "api", name);
-    let body = await readFile3(path, "utf8");
-    if (createHash6("sha256").update(body).digest("hex") !== hash2) throw Error(`PAA_INFERENCE_VERSION: ${name}`);
-    for (const [before, after] of replacements) {
-      if (!body.includes(before)) throw Error(`PAA_INFERENCE_HOOK: ${name}`);
-      body = body.replace(before, () => after);
-    }
-    await writeFile3(path, body);
+    await writeFile3(file, body.replaceAll("DeepSeek", "AGH"));
   }
 }
 
@@ -4402,55 +4545,56 @@ async function openChannel({ selection, invoke, current, reserve }, lifetime) {
 }
 
 // src/runtime.js
-var unpack2 = promisify3(execFile4);
+var unpack2 = promisify4(execFile5);
 var images = define_PAA_IMAGES_default;
 var engineImage = images.engine;
 var platform2 = `${process.platform}-${process.arch}`;
-var hostPython = (root2) => pythonRuntime(root2, images[platform2]);
+var hostPython = (root3) => pythonRuntime(root3, images[platform2]);
 var privateDir = { recursive: true, mode: 448 };
 async function installed2(target) {
   try {
-    return (await lstat4(target)).isDirectory();
+    return (await lstat5(target)).isDirectory();
   } catch (error2) {
     if (error2.code !== "ENOENT") throw error2;
     return false;
   }
 }
-async function install2(root2, image, data, signal, adapter) {
-  const hash2 = createHash7("sha256").update(image.sha256).update(inferenceRevision).update(adapter?.revision ?? "").digest("hex");
-  const target = join7(root2, windows ? hash2.slice(0, 32) : hash2);
+async function install2(root3, image2, data, signal, adapter) {
+  const hash2 = createHash7("sha256").update(image2.sha256).update(inferenceRevision).update(adapter?.revision ?? "").digest("hex");
+  const target = join8(root3, windows ? hash2.slice(0, 32) : hash2);
   if (await installed2(target)) return target;
-  const archive = fileURLToPath2(new URL(image.file, import.meta.url));
+  const archive = fileURLToPath3(new URL(image2.file, import.meta.url));
   const digest3 = createHash7("sha256");
-  for await (const bytes of createReadStream4(archive, { signal })) digest3.update(bytes);
-  if (digest3.digest("hex") !== image.sha256) throw Error("PAA_IMAGE_INTEGRITY");
-  await mkdir3(root2, privateDir);
-  const tmp = await mkdtemp3(join7(root2, ".install-"));
+  for await (const bytes of createReadStream5(archive, { signal })) digest3.update(bytes);
+  if (digest3.digest("hex") !== image2.sha256) throw Error("PAA_IMAGE_INTEGRITY");
+  await mkdir4(root3, privateDir);
+  const tmp = await mkdtemp3(join8(root3, ".install-"));
   try {
     await extract(archive, tmp, signal);
     await installInference(tmp, adapter?.install === installAgent);
     if (adapter) await adapter.install(tmp);
-    await symlink(data, join7(tmp, "data"), windows ? "junction" : "dir");
+    await symlink(data, join8(tmp, "data"), windows ? "junction" : "dir");
     try {
-      await rename3(tmp, target);
+      await rename4(tmp, target);
     } catch (error2) {
       const conflict2 = error2.code === "ENOTEMPTY" || error2.code === "EEXIST" || windows && (error2.code === "EPERM" || error2.code === "EACCES");
       if (!conflict2 || !await installed2(target)) throw error2;
     }
     return target;
   } finally {
-    await rm3(tmp, { recursive: true, force: true });
+    await rm4(tmp, { recursive: true, force: true });
   }
 }
 async function prepare({ state, env: overrides, review: review2, managed, archive }, python, signal) {
   if (windows && !system32) throw Error("PAA_WINDOWS_ROOT_INVALID");
-  const data = join7(state, "data");
-  await mkdir3(data, privateDir);
+  const data = join8(state, "data");
+  await mkdir4(data, privateDir);
   const env = windows ? Object.fromEntries(Object.entries(process.env).map(([key, value]) => [key.toUpperCase(), value])) : { ...process.env };
   Object.assign(env, overrides, { PYTHONDONTWRITEBYTECODE: "1", PYTHONNOUSERSITE: "1", PYTHONUTF8: "1" });
   delete env.PYTHONHOME;
   delete env.PYTHONPATH;
   env.PAA_ARCHIVE = archive ? "1" : "0";
+  env.PAA_REMOTE_COMMAND = pythonCommand;
   delete env.VIRTUAL_ENV;
   delete env.PERF_AGENT_KB;
   for (const name of Object.keys(env)) if (name.startsWith("PAA_AGH_")) delete env[name];
@@ -4460,11 +4604,11 @@ async function prepare({ state, env: overrides, review: review2, managed, archiv
     delete env.PAA_RUN_DIR;
   }
   if (!env.PAA_SSH_TARGET && !env.PAA_RUNS_ROOT) {
-    env.PAA_RUNS_ROOT = toNamespacedPath3(join7(state, "runs"));
-    await mkdir3(env.PAA_RUNS_ROOT, privateDir);
+    env.PAA_RUNS_ROOT = toNamespacedPath3(join8(state, "runs"));
+    await mkdir4(env.PAA_RUNS_ROOT, privateDir);
   }
   const adapter = managed ? { revision: agentRevision, install: installAgent } : review2 ? { revision: hostRevision, install: installReviewBridge } : null;
-  const cwd = await install2(join7(state, windows ? "e" : "engine"), images.engine, data, signal, adapter);
+  const cwd = await install2(join8(state, windows ? "e" : "engine"), images.engine, data, signal, adapter);
   if (adapter) {
     delete env.DEEPSEEK_API_KEY;
     delete env.NODE_OPTIONS;
@@ -4483,20 +4627,20 @@ async function prepare({ state, env: overrides, review: review2, managed, archiv
       PAA_REVIEW_NODE: process.execPath,
       PAA_REVIEW_STATE: review2.state,
       PAA_REVIEW_ID: review2.id,
-      PAA_REVIEW_WORKER: join7(cwd, workerName)
+      PAA_REVIEW_WORKER: join8(cwd, workerName)
     });
   }
   const paths2 = [dirname2(python)];
-  if (windows) paths2.push(join7(system32, "OpenSSH"), system32);
+  if (windows) paths2.push(join8(system32, "OpenSSH"), system32);
   if (env.PATH) paths2.push(env.PATH);
   else if (!windows) paths2.push("/usr/bin:/bin");
   env.PATH = paths2.join(delimiter);
   return { python: toNamespacedPath3(python), cwd: toNamespacedPath3(cwd), env };
 }
 async function storedBusy(interpreter, state, signal, query = false) {
-  const database = join7(state, "data", "tasks.db");
+  const database = join8(state, "data", "tasks.db");
   try {
-    await lstat4(database);
+    await lstat5(database);
   } catch (error2) {
     if (error2.code === "ENOENT") return false;
     throw error2;
@@ -4535,7 +4679,7 @@ function createRuntime(options) {
     let child;
     try {
       lifetime.signal.throwIfAborted();
-      child = spawn(python, ["-I", "-B", "-X", "utf8", "-c", `${host_busy_default}
+      child = spawn2(python, ["-I", "-B", "-X", "utf8", "-c", `${host_busy_default}
 ${history_default}
 ${command}`], {
         cwd,
@@ -4588,8 +4732,8 @@ ${command}`], {
   return {
     async busy(signal, query = false) {
       if (!current?.child) return storedBusy(options.interpreter, options.state, signal, query);
-      const { origin, token } = await current.ready;
-      const response = await fetch(origin + "/internal/busy", {
+      const { origin: origin2, token } = await current.ready;
+      const response = await fetch(origin2 + "/internal/busy", {
         headers: { Authorization: `Bearer ${token}` },
         signal,
         redirect: "error"
@@ -4609,11 +4753,11 @@ ${command}`], {
           throw Error("PAA_START_FAILED", { cause: error2 });
         });
       }
-      const { origin, token } = await current.ready;
+      const { origin: origin2, token } = await current.ready;
       lifetime.signal.throwIfAborted();
       init.signal.throwIfAborted();
       init.headers.Authorization = `Bearer ${token}`;
-      return fetch(origin + path, init);
+      return fetch(origin2 + path, init);
     },
     async close() {
       if (lifetime.signal.aborted) return;
@@ -4636,7 +4780,7 @@ ${command}`], {
 
 // src/tools.js
 import { createHash as createHash8 } from "node:crypto";
-import { execFile as execFile5 } from "node:child_process";
+import { execFile as execFile6 } from "node:child_process";
 var sha256 = (value) => createHash8("sha256").update(value).digest("hex");
 var SetupError = class extends Error {
 };
@@ -4645,9 +4789,9 @@ var SSHError = class extends SetupError {
 async function remote(config, source, req, signal) {
   signal.throwIfAborted();
   const file = systemTool("OpenSSH/ssh.exe", "ssh");
-  const args2 = sshArgs(config, "python3 -I -S -B -");
+  const args2 = sshArgs(config, `${pythonCommand} -`);
   const text2 = Buffer.from(JSON.stringify(req)).toString("base64");
-  const program = `${source}
+  const program2 = `${source}
 
 import base64, json
 try:
@@ -4659,20 +4803,20 @@ except (KeyError, TypeError, OSError, RuntimeError):
 print(json.dumps(_result, allow_nan=False))
 `;
   const { error: error2, stdout, stderr } = await new Promise((resolve2) => {
-    const child = execFile5(
+    const child = execFile6(
       file,
       args2,
       { signal, windowsHide: true, maxBuffer: 1048576, timeout: 23500, killSignal: "SIGKILL" },
       (error3, stdout2, stderr2) => resolve2({ error: error3, stdout: stdout2, stderr: stderr2 })
     );
     child.stdin?.on("error", () => {
-    }).end(program);
+    }).end(program2);
   });
   signal.throwIfAborted();
   if (error2) {
     if (error2.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") throw new SetupError("\u7ED3\u679C\u8FC7\u5927\uFF0C\u8BF7\u7F29\u5C0F\u76EE\u5F55\u8303\u56F4\u3002");
     if (error2.code === 255 || error2.code === "ENOENT" || error2.killed) throw new SSHError(failure(error2, stderr));
-    if (error2.code === 127) throw new SetupError("\u8FDC\u7AEF\u7F3A\u5C11 python3\uFF0C\u8BF7\u5728 SSH \u975E\u4EA4\u4E92\u73AF\u5883\u4E2D\u51C6\u5907 Python 3.12\u3002");
+    if (error2.code === 127) throw Object.assign(new SetupError("\u8FDC\u7AEF\u7F3A\u5C11 python3\uFF0C\u8BF7\u5728 SSH \u975E\u4EA4\u4E92\u73AF\u5883\u4E2D\u51C6\u5907 Python 3.12\u3002"), { code: "PAA_PYTHON_MISSING" });
     throw new SetupError("\u8FDC\u7A0B\u68C0\u67E5\u672A\u5B8C\u6210\uFF0C\u8BF7\u6838\u5BF9 Python 3.12\u3001Git \u548C\u6587\u4EF6\u6743\u9650\u3002");
   }
   let result;
@@ -4688,7 +4832,7 @@ print(json.dumps(_result, allow_nan=False))
 
 // src/connection.js
 import { DatabaseSync } from "node:sqlite";
-import { join as join8 } from "node:path";
+import { join as join9 } from "node:path";
 var connectionActions = {
   "/settings/disconnect": "\u65AD\u5F00 SSH \u8FDE\u63A5\u5E76\u4FDD\u7559\u914D\u7F6E",
   "/settings/reconnect": "\u53EA\u8BFB\u68C0\u67E5\u5E76\u91CD\u65B0\u8FDE\u63A5\u5DF2\u4FDD\u5B58\u7684 SSH \u670D\u52A1\u5668",
@@ -4702,7 +4846,7 @@ function connectionState(config, observation) {
   return observation ? "connected" : "unchecked";
 }
 function acquireAccess(state, exclusive) {
-  const gate = new DatabaseSync(join8(state, "access.db"));
+  const gate = new DatabaseSync(join9(state, "access.db"));
   try {
     gate.exec(exclusive ? "BEGIN EXCLUSIVE" : "BEGIN; SELECT count(*) FROM sqlite_schema");
     return gate;
@@ -5196,7 +5340,7 @@ def path_lines(item):
             yield path
 
 
-def packages(python):
+def packages(python, distributions=None):
     """Inspect a single interpreter prefix, without evaluating .pth files or mixing ABIs."""
     path = Path(python)
     binary = Path(os.path.realpath(path))
@@ -5210,8 +5354,10 @@ def packages(python):
     editable, paths = [], []
     benchmark = ''
     folder = _site_packages(python, binary)
-    if folder:
-        for item in entries(folder, 8192):
+    if folder and not any(os.path.islink(p) for p in (folder, folder.parent, folder.parent.parent)):
+        for index, item in enumerate(entries(folder, 8193)):
+            if index == 8192:
+                return None  # Cannot rule out duplicate installations in a truncated site.
             if len(paths) < 64 and (item.suffix == '.pth' or item.name.lower() == 'sglang.egg-link'):
                 paths.extend(path_lines(item))
                 continue
@@ -5221,26 +5367,33 @@ def packages(python):
             if name == 'ninja':
                 versions[name] = _ninja_version(item)
                 continue
-            if name not in ('sglang', 'torch') or item.is_symlink():
+            if name == 'sglang' and distributions is not None:
+                distributions.append((item, ''))
+            if name not in ('sglang', 'torch') or os.path.islink(item):
                 continue
-            metadata = read_file(item / 'METADATA', 4096, prefix=True).decode('ascii', 'replace')
-            version = re.search(r'(?m)^Version: ([0-9][a-zA-Z0-9+_.!-]{0,63})\\r?$', metadata)
-            if not re.search(r'(?im)^Name: ' + name + r'\\r?$', metadata):
+            metadata = read_file(item / 'METADATA', 4096, prefix=True).replace(b'\\r\\n', b'\\n').partition(b'\\n\\n')[0]
+            metadata = metadata.decode('ascii', 'replace')
+            names = re.findall(r'(?im)^Name: ([\\w.-]+)$', metadata)
+            values = re.findall(rf'(?im)^Version: ({_SG_VERSION})$', metadata)
+            if len(names) != 1 or names[0].lower() != name or len(values) != 1:
                 continue
+            version = values[0]
             if name == 'sglang':
+                if distributions is not None:
+                    distributions[-1] = (item, version)
                 url = editable_url(item) if len(editable) < 16 else ''
                 if url:
-                    editable.append((url, version[1] if version else ''))
+                    editable.append((url, version))
                     continue
-            if version and regular(folder / name / '__init__.py'):
-                versions[name] = version[1]
+            if _sg_file(folder / name / '__init__.py', True):
+                versions[name] = version
                 if name == 'sglang':
                     benchmark = sg_benchmark(folder / name)
     return versions, benchmark, editable + [(p, '') for p in paths]
 
 
 def python_candidates(home):
-    for key in ('VIRTUAL_ENV', 'CONDA_PREFIX'):
+    for key in ('VIRTUAL_ENV', 'CONDA_PREFIX', 'UV_PROJECT_ENVIRONMENT'):
         prefix = absolute(os.environ.get(key))
         if prefix:
             yield str(Path(prefix) / 'bin/python')
@@ -5252,14 +5405,15 @@ def python_candidates(home):
         if absolute(line.strip()):
             yield str(Path(line.strip()) / 'bin/python')
     for base in (home / '.conda', home / 'miniconda3', home / 'anaconda3', home / 'miniforge3',
-                 Path('/opt/conda'), Path('/opt/miniconda3'), Path('/opt/anaconda3')):
+                 home / 'mambaforge', home / 'micromamba', Path('/opt/conda'), Path('/opt/miniconda3'),
+                 Path('/opt/anaconda3'), Path('/opt/miniforge3')):
         yield str(base / 'bin/python')
         for env in entries(base / 'envs', 24):
             if not env.name.startswith('.'):
                 yield str(env / 'bin/python')
 
 
-def choose_python(candidates, hints, resolve, explicit, shared_paths, home):
+def choose_python(candidates, hints, resolve, explicit, shared_paths, home, distributions=None):
     # A site, process or editable mapping belongs to its interpreter only.
     # Consult unrelated filesystem hints only after checking installed packages.
     fixed, fixed_issue = resolve(explicit, shared_paths) if explicit else (None, None)
@@ -5268,7 +5422,7 @@ def choose_python(candidates, hints, resolve, explicit, shared_paths, home):
     for python in dict.fromkeys(candidates):
         if not python:
             continue
-        inventory = packages(python)
+        inventory = packages(python, distributions)
         if inventory is None:
             continue
         versions, benchmark, editable = inventory
@@ -5294,7 +5448,8 @@ def choose_python(candidates, hints, resolve, explicit, shared_paths, home):
                         break
         if source or issue or explicit:
             benchmark = source['benchmark'] if source else ''
-            versions.pop('sglang', None)
+            if not source:
+                versions.pop('sglang', None)
         torch = versions.get('torch', '')
         rank = (bool(torch and '+cpu' not in torch), bool(benchmark), bool(source or issue or 'sglang' in versions))
         if rank > score:
@@ -5303,7 +5458,7 @@ def choose_python(candidates, hints, resolve, explicit, shared_paths, home):
             if rank[0] and benchmark:
                 break
     python, versions, source, benchmark, issue = best
-    if not explicit and not source and not benchmark and not issue:
+    if not explicit and not source and not benchmark and not issue and not distributions:
         paths = search_path(os.environ.get('PYTHONPATH', '')) + hints.get('', [])
         paths.extend(str(base / 'sglang') for base in (home, home / 'src', home / 'workspace',
                                                       Path('/data'), Path('/opt'), Path('/workspace'), Path('/sgl-workspace')))
@@ -5516,20 +5671,33 @@ def handle(req):
                 if row['python']:
                     hints.setdefault(row['python'], []).insert(0, row.get('sourcePath', path))
                 break
-    pythons = ([absolute(req['python'])] if req.get('python') else
-               [*(s['python'] for s in running), *hints, *python_candidates(home)])
-    python, versions, source, benchmark, issue = choose_python(pythons, hints, resolve, explicit, shared_paths, home)
+    preferred = absolute(req.get('python'))
+    environments = {}
+    if 'environment_scan' in globals():
+        # Reuse the exact discovery decision (including source grants and model
+        # exclusions) when rendering checks for the recommended interpreter.
+        scope = dict(hints=hints, resolve=resolve, blocked=blocked, services=running, choices={})
+        rows = environment_scan(req, scope)
+        environments['environments'] = rows
+        selected_python = preferred or (rows[0]['python'] if rows else '')
+        choice = scope['choices'].get(selected_python)
+        if not choice:
+            choice = choose_python([], hints, resolve, explicit, shared_paths, home)
+    else:
+        pythons = [preferred] if preferred else [*(s['python'] for s in running), *hints, *python_candidates(home)]
+        choice = choose_python(pythons, hints, resolve, explicit, shared_paths, home)
+    python, versions, source, benchmark, issue = choice
     python = python or absolute(req.get('python'))
     check('\u63A8\u7406 Python', versions is not None, python if versions is not None else '\u8BF7\u6307\u5B9A\u6258\u7BA1\u76EE\u5F55\u5916\u53EF\u6267\u884C\u7684 Linux Python\u3002')
     if versions is not None:
         executable, detail = _ninja_inventory(python, versions.get('ninja', ''))
         checks.append(dict(label='ninja\uFF08JIT\uFF09', ok=executable, optional=True, detail=detail))
     versions = versions or {}
-    version = source['version'] if source else versions.get('sglang', '')
+    version = versions.get('sglang') or (source['version'] if source else '')
     torch = versions.get('torch', '')
     if source:
         kind = '\u53EF\u7F16\u8F91\u5B89\u88C5' if source['kind'] == 'editable' else '\u6E90\u7801'
-        check('SGLang', True, '%s\uFF1A%s\uFF08%s\uFF09' % (kind, source['root'], version or '\u7248\u672C\u672A\u77E5'))
+        check('SGLang', True, '%s\uFF1A%s\uFF08%s\uFF09' % (kind, source['root'], source['version'] or '\u7248\u672C\u672A\u77E5'))
     elif issue:
         check('SGLang', False, issue['message'])
     elif explicit:
@@ -5561,356 +5729,9 @@ def handle(req):
     check('NVIDIA GPU', idle, '\u6309\u8BBE\u5907\u53EF\u89C1\u6027\u9650\u5236\u68C0\u6D4B\u5230 %d \u5F20\uFF0C\u7A7A\u95F2 %d \u5F20\u3002\u5360\u7528\u4E0D\u660E\u6216\u542F\u7528 MIG \u65F6\u4E0D\u8C03\u4F18\u3002' % (len(cards), idle)
           if cards else '\u8BF7\u68C0\u67E5 nvidia-smi\u3001\u8BBE\u5907\u6743\u9650\u53CA CUDA_VISIBLE_DEVICES / NVIDIA_VISIBLE_DEVICES\u3002')
     return dict(framework='sglang', version=version, python=python, modelPath=selected or absolute(req.get('modelPath')),
-                checks=checks, services=running, models=candidates, gpus=cards,
+                checks=checks, services=running, models=candidates, gpus=cards, **environments,
                 source=source, sourceIssue=issue, benchmark=benchmark,
                 tunable=bool(linux and benchmark and torch and '+cpu' not in torch and selected and idle and cuda))
-`;
-
-// src/release.py
-var release_default = `"""One SSH request. Only a fresh, verified staging tree may run bundled validators."""
-import base64
-import binascii
-import fcntl
-import hashlib
-import io
-import json
-import os
-from pathlib import Path
-import re
-import shutil
-import stat
-import subprocess
-import sys
-import tarfile
-import tempfile
-import zlib
-
-
-DRIVERS = ('source-override-code', 'source-override-code-all-metrics')
-IDENTITY = ('owner', 'release', 'engineHash', 'runnerHash')
-SNAPSHOT = 'drivers/knowledge/kb/network/lxe-inference-optimization/'
-CATALOG_SHA256 = '6d1bad95395f9d5ab66ad96293d7bf36061d3a223bb23ca2352e0c6e1c014320'
-# Detached commit and SHA-256 of \`sha256sum\` records sorted by tracked path.
-# Unlike a Git status check this includes ignored additions, even under hidden paths.
-CHECKOUT = ('bea1b8e51c6f3073152bdcf9f7d63eff3e814504',
-            'a984e2a84a0f5b88f0de8e0dcbb93c9606714c557e2552e9543228696a7968d6')
-ENGINE_LIMIT = 16 * 1024 * 1024
-RUNNER_LIMIT = 1024 * 1024
-CORRUPT = '\u90E8\u7F72\u5185\u5BB9\u6216\u6743\u9650\u5DF2\u53D8\u5316\uFF0C\u5DF2\u4FDD\u7559\u539F\u7248\u672C\u3002\u8BF7\u68C0\u67E5\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u3002'
-UNSAFE = '\u5DE5\u4F5C\u533A\u5FC5\u987B\u662F\u5F53\u524D\u7528\u6237\u79C1\u6709\u7684\u771F\u5B9E\u76EE\u5F55\uFF08\u6743\u9650 0700\uFF09\uFF0C\u4E0D\u80FD\u662F\u7B26\u53F7\u94FE\u63A5\u3002'
-BAD_CATALOG = '\u516C\u5F00\u7ECF\u9A8C\u76EE\u5F55\u4E0E\u53D1\u5E03\u5FEB\u7167\u4E0D\u7B26\u3002'
-BAD_ENGINE = '\u5185\u7F6E\u5F15\u64CE\u5305\u65E0\u6548\u3002\u8BF7\u91CD\u65B0\u5B89\u88C5\u63D2\u4EF6\u3002'
-
-
-class ReleaseError(ValueError):
-    pass
-
-
-def require(ok, message=CORRUPT):
-    if not ok:
-        raise ReleaseError(message)
-
-
-def private_directory(path, create=False):
-    if create:
-        path.mkdir(mode=0o700, exist_ok=True)
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return False
-    require(stat.S_ISDIR(info.st_mode) and info.st_uid == os.geteuid()
-            and stat.S_IMODE(info.st_mode) == 0o700, UNSAFE)
-    return True
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def decode(value, limit):
-    require(isinstance(value, str) and len(value) <= 4 * ((limit + 2) // 3), '\u90E8\u7F72\u5305\u5927\u5C0F\u8D85\u51FA\u9650\u5236\u3002')
-    try:
-        data = base64.b64decode(value, validate=True)
-    except (ValueError, binascii.Error):
-        raise ReleaseError('\u90E8\u7F72\u5305\u7F16\u7801\u65E0\u6548\u3002') from None
-    require(0 < len(data) <= limit, '\u90E8\u7F72\u5305\u4E3A\u7A7A\u6216\u8D85\u51FA\u9650\u5236\u3002')
-    return data
-
-
-def read_file(path, limit, *, checksum=False):
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
-        info = os.fstat(stream.fileno())
-        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
-                and info.st_nlink == 1 and info.st_size <= limit)
-        if checksum and info.st_size > 256 * 1024:
-            return hashlib.file_digest(stream, 'sha256').hexdigest()
-        data = stream.read(limit + 1)
-        require(len(data) == info.st_size)
-        return digest(data) if checksum else data
-
-
-def engine_files(image):
-    # The packaged checkout is a tar of '.', including the shallow Git object database.
-    # Never apply archive permissions, links, devices, or extended attributes.
-    total = 0
-    with tarfile.open(fileobj=io.BytesIO(image), mode='r:gz') as tar:
-        for number, entry in enumerate(tar):
-            name = entry.name.removeprefix('./')
-            total += entry.size
-            require(number < 4096 and 0 <= entry.size <= ENGINE_LIMIT
-                    and total <= 64 * 1024 * 1024, BAD_ENGINE)
-            if name in ('', '.') and entry.isdir():
-                continue
-            parts = name.split('/')
-            require(len(parts) <= 24 and not any(p in ('', '.', '..') for p in parts)
-                    and '\\\\' not in name and not entry.issparse(), BAD_ENGINE)
-            if entry.isdir():
-                yield name, None, 0o700
-            else:
-                require(entry.type in (tarfile.REGTYPE, tarfile.AREGTYPE), BAD_ENGINE)
-                with tar.extractfile(entry) as stream:
-                    yield name, stream.read(), 0o700 if entry.mode & 0o100 else 0o600
-
-
-def layout(root, req, image, runner, install, checkout):
-    # Derive the expected tree from authenticated inputs even on status. A writable
-    # remote manifest is not itself a trust anchor. No archive member is extracted
-    # on status, and no existing release is ever repaired or updated in place.
-    files = {}
-
-    def put(name, data=None, mode=0o600, expected=None):
-        if name in files:
-            require(data is None and files[name] is None, BAD_ENGINE)
-            return
-        parent = name.rpartition('/')[0]
-        if parent:
-            put(parent)
-        path = root / name
-        if data is None:
-            files[name] = None
-            if install:
-                path.mkdir(mode=0o700)
-        elif isinstance(data, Path):
-            with data.open('rb') as source:
-                files[name] = (mode, os.fstat(source.fileno()).st_size, hashlib.file_digest(source, 'sha256').hexdigest())
-            if install:
-                with data.open('rb') as source, os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, mode), 'wb') as stream:
-                    shutil.copyfileobj(source, stream)
-        else:
-            sha = digest(data)
-            require(expected is None or sha == expected, '\u90E8\u7F72\u5305\u4E0E\u6240\u9009\u7248\u672C\u7684 SHA-256 \u4E0D\u7B26\u3002')
-            files[name] = (mode, len(data), sha)
-            if install:
-                with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, mode), 'wb') as stream:
-                    stream.write(data)
-
-    put('engine.tar.gz', image, expected=req['engineHash'])
-    put('runner.py', runner, expected=req['runnerHash'])
-    revision, checkout_sha256 = checkout
-    records = {}
-    for name, data, mode in engine_files(image):
-        put('engine/' + name, data, mode)
-        if name in ('.git/HEAD', '.git/shallow'):
-            require(data == (revision + '\\n').encode(), BAD_ENGINE)
-        if data is None or name.startswith('.git/'):
-            continue
-        sha = files['engine/' + name][2]
-        records[name] = sha
-        if name == SNAPSHOT + 'catalog.jsonl':
-            require(sha == CATALOG_SHA256, BAD_CATALOG)
-            ids = [json.loads(line)['network_id'] for line in io.BytesIO(data) if line.strip()]
-            require(len(ids) == len(set(ids)) == 905 and all(i.startswith('lxe:') for i in ids), BAD_CATALOG)
-    checksum = hashlib.sha256()
-    for name in sorted(records):
-        checksum.update(f'{records[name]}  {name}\\n'.encode())
-    # Pins sources.json, snapshot metadata, both driver toolsets and lookup scripts.
-    require(checksum.hexdigest() == checkout_sha256, BAD_ENGINE)
-    for name, entry in files.items():
-        if entry is None and name.startswith('engine/') and not name.startswith('engine/.git/'):
-            require(any(path.startswith(name[7:] + '/') for path in records) or name == 'engine/.git', BAD_ENGINE)
-    require(all(files.get('engine/.git/' + p) for p in ('HEAD', 'index', 'config', 'shallow')), BAD_ENGINE)
-
-    # Minimal PEP 405 venv: the stdlib stays in the base installation. No symlinks,
-    # activation scripts pointing at staging, pip, user site or dependency downloads.
-    base = Path(sys._base_executable).resolve(strict=True)
-    cfg = (f'home = {base.parent}\\ninclude-system-site-packages = false\\n'
-           f'version = {sys.version.split()[0]}\\nexecutable = {base}\\n')
-    put('venv/pyvenv.cfg', cfg.encode())
-    put('venv/lib/python3.12/site-packages')
-    put('venv/bin/python3', base, 0o700)
-    manifest = {k: req[k] for k in IDENTITY}
-    manifest['files'] = files
-    body = json.dumps(manifest, sort_keys=True, separators=(',', ':')).encode()
-    put('manifest.json', body)
-    manifest_hash = files['manifest.json'][2]
-    require(not req.get('manifestHash') or req['manifestHash'] == manifest_hash)
-    verify_tree(root, files)
-    return manifest_hash
-
-
-def verify_tree(root, expected):
-    # Git refreshes the stat cache in its index. Upstream driver invocations also
-    # generate bytecode; permit only regular cache files, never symlinks or tools.
-    count = 0
-
-    def visit(folder, prefix, cache=False):
-        nonlocal count
-        with os.scandir(folder) as children:
-            for child in children:
-                count += 1
-                require(count <= 12000)
-                name = prefix + child.name
-                info = child.stat(follow_symlinks=False)
-                require(info.st_uid == os.geteuid() and not info.st_mode & 0o022)
-                if cache:
-                    require(child.name.endswith('.pyc') and stat.S_ISREG(info.st_mode) and info.st_nlink == 1)
-                    continue
-                if name not in expected and name.startswith('engine/drivers/') and child.name == '__pycache__':
-                    require(stat.S_ISDIR(info.st_mode))
-                    visit(child.path, name + '/', True)
-                    continue
-                require(name in expected)
-                record = expected.pop(name)
-                if record is None:
-                    require(stat.S_ISDIR(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o700)
-                    visit(child.path, name + '/')
-                else:
-                    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1)
-                    if name == 'engine/.git/index':
-                        require(0 < info.st_size <= ENGINE_LIMIT)
-                        continue
-                    mode, size, sha = record
-                    require(stat.S_IMODE(info.st_mode) == mode and info.st_size == size
-                            and read_file(child.path, size, checksum=True) == sha)
-
-    visit(root, '')
-    require(not expected)
-
-
-def command(args, cwd, error, silent=True):
-    # Do not inherit Python search paths, Git overrides, filters or credentials.
-    env = dict(PATH=os.defpath, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
-               GIT_OPTIONAL_LOCKS='0', GIT_TERMINAL_PROMPT='0')
-    try:
-        result = subprocess.run(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                stdout=subprocess.DEVNULL if silent else subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, timeout=15)
-    except (OSError, subprocess.TimeoutExpired):
-        raise ReleaseError(error) from None
-    require(result.returncode == 0 and not result.stdout, error)
-
-
-def check_git(root, fresh):
-    engine = root / 'engine'
-    git = ['git', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false']
-    command(git + ['rev-parse', '--verify', 'HEAD^{commit}'], engine, '\u9700\u8981 Git \u548C\u5B8C\u6574\u7684\u5185\u7F6E\u5F15\u64CE\u63D0\u4EA4\u3002')
-    bins = ['drivers/' + name + '/bin' for name in DRIVERS]
-    command(git + ['ls-files', '--error-unmatch', '--', *(d + '/run.py' for d in bins)], engine, CORRUPT)
-    if fresh:
-        command(git + ['status', '--porcelain', '--untracked-files=all', '--', *bins], engine,
-                '\u5185\u7F6E\u9A71\u52A8\u4E0E Git \u63D0\u4EA4\u4E0D\u4E00\u81F4\u3002', silent=False)
-
-
-def validate_staging(root):
-    python = root / 'venv/bin/python3'
-    command([python, '-I', '-B', '-c', 'import sys, pathlib, json, fcntl, subprocess; '
-             'assert sys.prefix != sys.base_prefix and pathlib.Path(sys.prefix).samefile("venv"); '
-             'compile(pathlib.Path("runner.py").read_bytes(), "runner.py", "exec")'], root,
-            '\u65E0\u6CD5\u542F\u52A8\u9694\u79BB\u7684 Python 3.12 \u6216\u89E3\u6790\u8C03\u4F18\u7A0B\u5E8F\u3002\u8BF7\u68C0\u67E5\u8FD0\u884C\u73AF\u5883\u3002')
-    command([python, '-I', '-B', '-S', '-c',
-             'import pathlib, sys; [compile(pathlib.Path(p).read_bytes(), p, "exec") for p in sys.argv[1:]]',
-             'engine/drivers/knowledge/lookup.py', 'engine/drivers/knowledge/kb_network.py',
-             'engine/api/research_capture.py', 'engine/tools/lt_capture/research.py', 'engine/tools/lt_capture/collect.py',
-             *(f'engine/drivers/{driver}/{tool}' for driver in DRIVERS for tool in
-               ('bin/run.py', 'bin/drive.py', 'bin/kb.py', 'bin/kb_draft.py', 'kb/tools/kb_validate.py'))],
-            root, '\u65E0\u6CD5\u89E3\u6790\u516C\u5F00\u7ECF\u9A8C\u67E5\u8BE2\u7A0B\u5E8F\u6216\u5185\u7F6E\u9A71\u52A8\u3002')
-
-
-def provision(req, workspace, root, runs, install, checkout):
-    home = Path.home()
-    require(home.is_absolute() and '..' not in home.parts and not home.is_symlink(), UNSAFE)
-    for path in (home / '.agh', workspace.parent, workspace):
-        if not private_directory(path, install):
-            raise ReleaseError('\u5F53\u524D\u7248\u672C\u5C1A\u672A\u90E8\u7F72\u3002')
-    lock = os.open(workspace, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        if install:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise ReleaseError('\u6B63\u5728\u90E8\u7F72\u5176\u4ED6\u7248\u672C\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002') from None
-            image = decode(req.get('engine'), ENGINE_LIMIT)
-            source = req.get('runner')
-            require(isinstance(source, str) and 0 < len(source) <= RUNNER_LIMIT, '\u8C03\u4F18\u7A0B\u5E8F\u65E0\u6548\u3002')
-            runner = source.encode()
-            require(len(runner) <= RUNNER_LIMIT, '\u90E8\u7F72\u5305\u65E0\u6548\u3002')
-        if not private_directory(root.parent, install):
-            raise ReleaseError('\u5F53\u524D\u7248\u672C\u5C1A\u672A\u90E8\u7F72\u3002')
-        if private_directory(root):
-            require(private_directory(runs.parent) and private_directory(runs))
-            if not install:
-                image = read_file(root / 'engine.tar.gz', ENGINE_LIMIT)
-                runner = read_file(root / 'runner.py', RUNNER_LIMIT)
-            manifest = layout(root, req, image, runner, False, checkout)
-            check_git(root, False)
-            return manifest, True
-        require(install, '\u5F53\u524D\u7248\u672C\u5C1A\u672A\u90E8\u7F72\u3002')
-        with tempfile.TemporaryDirectory(prefix='.stage-', dir=root.parent) as temp:
-            stage = Path(temp) / 'release'
-            stage.mkdir(mode=0o700)
-            manifest = layout(stage, req, image, runner, True, checkout)
-            check_git(stage, True)
-            validate_staging(stage)
-            private_directory(runs.parent, True)
-            private_directory(runs, True)
-            require(not private_directory(root))
-            stage.rename(root)
-        return manifest, False
-    finally:
-        os.close(lock)
-
-
-def handle(req, *, status_checkout=None):
-    require(req.get('action') in ('status', 'install'), '\u672A\u77E5\u90E8\u7F72\u64CD\u4F5C\u3002')
-    install = req['action'] == 'install'
-    # Only the appended S0 verifier can supply a historical pin, never a request field.
-    if status_checkout is not None:
-        require(not install and 'manifestHash' in req)
-    allowed = {'action', *IDENTITY}
-    allowed.update(('engine', 'runner') if install else ('manifestHash',))
-    require(req.keys() <= allowed, '\u90E8\u7F72\u8BF7\u6C42\u5305\u542B\u672A\u77E5\u5B57\u6BB5\u3002')
-    for key in (*IDENTITY, *(['manifestHash'] if 'manifestHash' in req else [])):
-        value = req.get(key)
-        require(isinstance(value, str) and re.fullmatch('[0-9a-f]{32}' if key == 'owner' else '[0-9a-f]{64}', value),
-                '\u90E8\u7F72\u6807\u8BC6\u65E0\u6548\u3002')
-    workspace = Path.home() / '.agh/paa' / req['owner']
-    root = workspace / 'releases' / req['release']
-    runs = workspace / 'runs' / req['release']
-    checks = []
-    result = dict(ready=False, workspace=str(workspace), release=req['release'], checks=checks, reused=False,
-                  driver=str(root / 'engine/drivers' / DRIVERS[0] / 'bin/run.py'), runs=str(runs),
-                  runner=str(root / 'runner.py'), interpreter=str(root / 'venv/bin/python3'))
-    try:
-        require(sys.version_info[:2] == (3, 12) and sys.platform in ('linux', 'darwin'), '\u90E8\u7F72\u9700\u8981 Python 3.12\u3002')
-        require(shutil.which('git', path=os.defpath), '\u8BF7\u5148\u5B89\u88C5 Git\u3002')
-        manifest, reused = provision(req, workspace, root, runs, install,
-                                     CHECKOUT if status_checkout is None else status_checkout)
-    except ReleaseError as exc:
-        detail = str(exc)
-    except (tarfile.TarError, zlib.error, EOFError, UnicodeError, NotImplementedError):
-        detail = '\u90E8\u7F72\u5305\u683C\u5F0F\u65E0\u6548\u6216\u5185\u5BB9\u4E0D\u5B8C\u6574\u3002'
-    except OSError:
-        detail = '\u65E0\u6CD5\u8BBF\u95EE\u90E8\u7F72\u6587\u4EF6\u3002\u8BF7\u68C0\u67E5\u8FDC\u7AEF\u76EE\u5F55\u6743\u9650\u3001\u53EF\u7528\u7A7A\u95F4\u548C\u6587\u4EF6\u5B8C\u6574\u6027\u3002'
-    else:
-        checks.append(dict(label='\u7248\u672C\u4E0E\u9A71\u52A8', ok=True, detail='\u5DF2\u6838\u5BF9\u5F15\u64CE\u3001Git \u63D0\u4EA4\u4E0E\u4E24\u5957\u9A71\u52A8\u3002'))
-        checks.append(dict(label='\u516C\u5F00\u7ECF\u9A8C', ok=True, detail='\u5DF2\u6838\u5BF9 905 \u6761\u516C\u5F00\u7ECF\u9A8C\u3001\u6765\u6E90\u4FE1\u606F\u4E0E\u79BB\u7EBF\u67E5\u8BE2\u7A0B\u5E8F\u3002'))
-        checks.append(dict(label='\u8C03\u4F18\u7A0B\u5E8F', ok=True, detail='\u5DF2\u6838\u5BF9\u9694\u79BB\u7684 Python 3.12 \u4E0E\u8C03\u4F18\u7A0B\u5E8F\u3002'))
-        result.update(ready=True, manifestHash=manifest, reused=reused)
-        return result
-    if install:
-        raise ValueError(detail)
-    checks.append(dict(label='\u8FDC\u7AEF\u90E8\u7F72', ok=False, detail=detail))
-    return result
 `;
 
 // src/tuner.py
@@ -6551,6 +6372,1504 @@ def handle(req):
         raise _Problem('\u8C03\u4F18\u4EFB\u52A1\u3001\u6587\u4EF6\u6216\u8DEF\u5F84\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u548C\u6743\u9650\u3002') from None
 `;
 
+// src/l3_site.py
+var l3_site_default = `"""L3 preflight and approved site materialization in the private job."""
+import fcntl
+import hashlib
+from itertools import islice
+import json
+import os
+from pathlib import Path
+import re
+import selectors
+import shutil
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import time
+
+
+_SITE_REV = 'baa9befa381511cd4d56f83980951e5a45fffc6d'
+_SITE_MAX = 128 * 1024 * 1024
+
+
+def _site_digest(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, allow_nan=False, separators=(',', ':')).encode()).hexdigest()
+
+
+def _site_bytes(path, limit=_SITE_MAX):
+    with _regular(path) as stream:
+        info = os.fstat(stream.fileno())
+        if not 0 < info.st_size <= limit:
+            raise _Problem(f'{path.name} \u4E3A\u7A7A\u6216\u8D85\u8FC7 {limit // 1024} KiB\u3002')
+        data = stream.read(info.st_size + 1)
+        if len(data) != info.st_size or info.st_ctime_ns != os.fstat(stream.fileno()).st_ctime_ns:
+            raise _Problem('\u6587\u4EF6\u5728\u68C0\u6D4B\u671F\u95F4\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u3002')
+        return data
+
+
+def _site_external(value, blocked):
+    path = _absolute(value)
+    # The driver expands {root} in every string, including paths.
+    if ('{root}' in value or _sensitive(path) or path.resolve(strict=True) != path
+            or any(path.is_relative_to(p) or p.is_relative_to(path) for p in blocked)):
+        raise _Problem('\u8BF7\u4F7F\u7528\u5DE5\u4F5C\u533A\u5916\u3001\u4E0E\u5176\u4ED6\u8F93\u5165\u5206\u5F00\u4E14\u4E0D\u542B\u7B26\u53F7\u94FE\u63A5\u6216 {root} \u7684\u771F\u5B9E\u8DEF\u5F84\u3002')
+    return path
+
+
+def _site_clean(root, commit):
+    # Never run status/diff/update-index here. Compare the index and raw checkout
+    # to the commit without invoking any clean/smudge filters or textconv tools.
+    def git(*args):
+        return subprocess.check_output(['git', '-C', root, '-c', 'core.fsmonitor=false',
+                                        '-c', 'core.hooksPath=/dev/null', *args],
+                                       stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3,
+                                       env=dict(PATH=os.defpath, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+                                                GIT_ALLOW_PROTOCOL='', GIT_OPTIONAL_LOCKS='0', GIT_NO_LAZY_FETCH='1',
+                                                GIT_NO_REPLACE_OBJECTS='1'))
+
+    # The official driver will later use Git diff to pin the launch. Reject local
+    # command configuration even when it didn't change any versioned files.
+    names = git('config', '--local', '--includes', '--name-only', '--list', '-z').lower().split(b'\\0')
+    if any(k.startswith((b'filter.', b'diff.', b'core.fsmonitor', b'core.hookspath', b'core.worktree',
+                         b'extensions.worktreeconfig')) for k in names):
+        raise _Problem('\u8BF7\u4F7F\u7528\u6CA1\u6709\u81EA\u5B9A\u4E49 Git \u8FC7\u6EE4\u5668\u3001\u94A9\u5B50\u6216\u5DE5\u4F5C\u6811\u91CD\u5B9A\u5411\u7684\u72EC\u7ACB\u68C0\u51FA\u3002')
+    if (git('rev-parse', '--verify', 'HEAD^{commit}').strip() != commit.encode()
+            or (root / os.fsdecode(git('rev-parse', '--git-path', 'MERGE_HEAD').strip())).exists()
+            or git('ls-files', '--others', '--exclude-standard', '-z')):
+        return False
+    tree = git('ls-tree', '-r', '-z', commit).split(b'\\0')
+    index = git('ls-files', '--stage', '-z').split(b'\\0')
+    if len(tree) != len(index) or len(tree) <= 1:
+        return False
+    checked = {root}
+    for item, staged in zip(tree, index):
+        if not item:
+            continue
+        fields, name = item.split(b'\\t', 1)
+        mode, kind, oid = fields.split()
+        if staged != mode + b' ' + oid + b' 0\\t' + name:
+            return False
+        if name.startswith(b'python/sglang/'):
+            continue  # sg_source already compared this entire package to the tree.
+        path = root / os.fsdecode(name)
+        if path.parent not in checked:
+            if path.parent.resolve(strict=True) != path.parent or not path.is_relative_to(root):
+                return False
+            checked.add(path.parent)
+        if kind == b'commit':  # An uninitialized submodule is clean.
+            if path.is_symlink() or (path.exists() and (not path.is_dir() or any(path.iterdir()))):
+                return False
+            continue
+        if mode == b'120000':
+            data = os.fsencode(os.readlink(path))
+            blob = hashlib.sha1(b'blob %d\\0' % len(data) + data)
+        else:
+            with _regular(path) as stream:
+                info = os.fstat(stream.fileno())
+                if mode != (b'100755' if info.st_mode & stat.S_IXUSR else b'100644'):
+                    return False
+                blob = hashlib.sha1(b'blob %d\\0' % info.st_size)
+                if hasattr(hashlib, 'file_digest'):
+                    hashlib.file_digest(stream, lambda: blob)
+                else:  # Read-only inventory may run on Python 3.9 or 3.10.
+                    for chunk in iter(lambda: stream.read(131072), b''):
+                        blob.update(chunk)
+        if blob.hexdigest().encode() != oid:
+            return False
+    return True
+
+
+def _site_sglang(req, engine, blocked):
+    lock = _document(engine / 'config/sglang.lock.json')
+    if lock['commit'] != _SITE_REV or lock['tag'] != 'v0.5.22':
+        raise _Problem('\u5F15\u64CE\u7248\u672C\u9501\u4E0D\u7B26\uFF0C\u8BF7\u91CD\u65B0\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u3002')
+    if not req.get('sourcePath') or not req.get('sourceHash'):
+        raise _Problem('\u5B89\u88C5\u7248\u4E0D\u80FD\u4F5C\u4E3A L3 \u539F\u7248\u3002\u8BF7\u586B\u5199\u5E72\u51C0\u7684 SGLang Git \u6E90\u7801\u8DEF\u5F84\uFF0C\u91CD\u65B0\u68C0\u6D4B\u5E76\u786E\u8BA4\u6307\u7EB9\u3002')
+    path = _site_external(req['sourcePath'], blocked)
+    grants = req.get('sharedPaths', '')
+    source = sg_source(str(path), shared_paths=grants, blocked=blocked)
+    if not source or not re.fullmatch('[a-f0-9]{40}', source['commit']) or source['dirty'] is not False:
+        raise _Problem('\u8BF7\u68C0\u67E5\u7CFB\u7EDF Git\uFF0C\u5E76\u4F7F\u7528\u6709\u5B8C\u6574\u63D0\u4EA4\u8BB0\u5F55\u7684\u5E72\u51C0 SGLang \u6E90\u7801\u3002')
+    root = _site_external(source['root'], blocked)
+    if (source['fingerprint'] != req['sourceHash'] or source['sharedPaths'] != grants or source['links']['external']
+            or Path(source['pythonPath']) != root / 'python' or path not in (root, root / 'python')):
+        raise _Problem('\u6E90\u7801\u6307\u7EB9\u6216\u5BFC\u5165\u8DEF\u5F84\u4E0D\u7B26\u3002\u8BF7\u4F7F\u7528\u72EC\u7ACB\u68C0\u51FA\uFF0C\u79FB\u9664\u5916\u90E8\u5171\u4EAB\u94FE\u63A5\u540E\u91CD\u65B0\u68C0\u6D4B\u3001\u786E\u8BA4\u3002')
+    if not _site_clean(root, source['commit']):
+        raise _Problem('\u8BF7\u4F7F\u7528\u65E0\u6682\u5B58\u3001\u672A\u8DDF\u8E2A\u6587\u4EF6\u3001\u672A\u5B8C\u6210\u5408\u5E76\u6216\u5DE5\u4F5C\u6811\u6539\u52A8\u7684 SGLang \u68C0\u51FA\u3002')
+    return dict(path=str(root), pythonpath=source['pythonPath'], commit=source['commit'], fingerprint=source['fingerprint'])
+
+
+_SITE_DISTRIBUTIONS = {'torch': 'torch', 'numpy': 'numpy', 'transformers': 'transformers',
+                       'flashinfer_python': 'flashinfer', 'sgl_kernel': 'sglang_kernel',
+                       'sglang_kernel': 'sglang_kernel'}
+
+
+def _site_distribution(name):
+    return _SITE_DISTRIBUTIONS.get(re.sub(r'[-_.]+', '_', name.lower()))
+
+
+def _site_unknown_version(name):
+    return _Problem(f'\u65E0\u6CD5\u786E\u8BA4\u865A\u62DF\u73AF\u5883\u4E2D\u7684 {name} \u7248\u672C\uFF0C\u8BF7\u68C0\u67E5\u5B89\u88C5\u548C\u7248\u672C\u5143\u6570\u636E\u3002')
+
+
+class _SiteProblems(_Problem):
+    def __init__(self, issues):
+        self.issues = list(dict.fromkeys(issues))
+        super().__init__('\\n'.join(self.issues))
+
+
+def _site_python_version(root):
+    cfg = root / 'pyvenv.cfg'
+    if cfg.exists():
+        text = _site_bytes(cfg, 16384).decode('utf8')
+        version = re.search(r'(?m)^version(?:_info)?[ \\t]*=[ \\t]*(3\\.\\d{1,2}(?:\\.\\d{1,3})?)(?:\\.final\\.0)?[ \\t\\r]*$', text)
+        if version:
+            return version[1]
+    else:
+        # Conda prefixes have no pyvenv.cfg. Use the one installed interpreter
+        # record, not a pkgs cache, a directory name, or a host Python.
+        metadata = root / 'conda-meta'
+        if metadata.is_dir() and not metadata.is_symlink():
+            records = []
+            for i, item in enumerate(islice(metadata.iterdir(), 8193)):
+                if i == 8192:
+                    raise _Problem('\u63A8\u7406\u73AF\u5883\u4E2D\u7684\u6587\u4EF6\u8FC7\u591A\uFF0C\u65E0\u6CD5\u5B8C\u6574\u68C0\u67E5\u7248\u672C\u3002')
+                if re.fullmatch(r'python-3\\.\\d+\\.\\d+-.+\\.json', item.name):
+                    records.append(item)
+            if len(records) == 1:
+                try:
+                    record = json.loads(_site_bytes(records[0], 2 << 20))
+                except (ValueError, RecursionError):
+                    record = None
+                version = record.get('version') if isinstance(record, dict) else None
+                if (isinstance(version, str) and re.fullmatch(r'3\\.\\d{1,2}\\.\\d{1,3}', version)
+                        and record.get('name') == 'python' and records[0].name.startswith(f'python-{version}-')):
+                    return version
+    raise _Problem('\u65E0\u6CD5\u786E\u8BA4 Python \u7248\u672C\uFF0C\u8BF7\u68C0\u67E5 pyvenv.cfg \u6216 Conda \u7684 Python \u5B89\u88C5\u8BB0\u5F55\u3002')
+
+
+def _site_missing(name):
+    return f'\u63A8\u7406\u73AF\u5883\u7F3A\u5C11 {name}\uFF0C\u8BF7\u5B89\u88C5\u5B8C\u6574\u7684\u5305\u548C\u7248\u672C\u5143\u6570\u636E\u3002'
+
+
+def _site_python(req, blocked, issues=None):
+    if not req.get('python'):
+        raise _Problem('\u8BF7\u5728\u670D\u52A1\u5668\u73AF\u5883\u4E2D\u6307\u5B9A\u5DF2\u6709 SGLang \u865A\u62DF\u73AF\u5883\u7684 bin/python \u5E76\u91CD\u65B0\u68C0\u6D4B\u3002')
+    python = _absolute(req['python'])
+    root = _site_external(str(python.parent.parent), blocked)
+    binary = _site_external(str(python.resolve(strict=True)), blocked)
+    if (python.parent.name != 'bin' or python.parent.is_symlink() or ':' in str(python)
+            or not all(re.fullmatch(r'python(?:3(?:\\.\\d{1,2})?)?', p.name) for p in (python, binary))
+            or not os.access(python, os.X_OK)):
+        raise _Problem('\u8BF7\u9009\u62E9\u53EF\u6267\u884C\u7684 Linux \u865A\u62DF\u73AF\u5883 bin/python\u3002')
+    with _regular(binary) as stream:
+        if stream.read(4) != b'\\x7fELF':
+            raise _Problem('\u8BF7\u9009\u62E9 Linux Python \u4E8C\u8FDB\u5236\u7A0B\u5E8F\uFF0C\u4E0D\u652F\u6301\u542F\u52A8\u811A\u672C\u3002')
+    version = _site_python_version(root)
+    abi = '.'.join(version.split('.')[:2])
+    folder = root / 'lib' / ('python' + abi) / 'site-packages'
+    if folder.resolve(strict=True) != folder or (re.fullmatch(r'python3\\.\\d+', binary.name) and binary.name != 'python' + abi):
+        raise _Problem('\u63A8\u7406\u89E3\u91CA\u5668\u4E0E site-packages \u8DEF\u5F84\u6216\u7248\u672C\u4E0D\u7B26\u3002')
+    versions = dict(python=version)
+    for index, item in enumerate(islice(folder.iterdir(), 8193)):
+        if index == 8192:
+            raise _Problem('\u63A8\u7406\u73AF\u5883\u4E2D\u7684\u6587\u4EF6\u8FC7\u591A\uFF0C\u65E0\u6CD5\u5B8C\u6574\u68C0\u67E5\u7248\u672C\u3002')
+        if not item.name.endswith('.dist-info'):
+            continue
+        name = item.name.partition('-')[0]
+        key = _site_distribution(name)
+        if not key:
+            continue
+        if key in versions or item.is_symlink():
+            versions[key] = ''
+            continue
+        try:
+            with _regular(item / 'METADATA') as stream:
+                header = stream.read(4096).decode('ascii', 'replace')
+        except (OSError, _Problem):
+            versions[key] = ''
+            continue
+        header = re.split(r'\\r?\\n\\r?\\n', header, maxsplit=1)[0]
+        package = re.findall(r'(?im)^Name: ([\\w.-]+)\\r?$', header)
+        value = re.findall(rf'(?im)^Version: ({_SG_VERSION})\\r?$', header)
+        if len(package) != 1 or _site_distribution(package[0]) != key or len(value) != 1:
+            versions[key] = ''
+        else:
+            versions[key] = value[0]
+    modules = dict(torch='torch', numpy='numpy', transformers='transformers')
+    if 'flashinfer' in versions:
+        modules['flashinfer'] = 'flashinfer'
+    if 'sglang_kernel' in versions:
+        modules['sglang_kernel'] = 'sgl_kernel'
+    problems = []
+    for name, module in modules.items():
+        if name not in versions:
+            problems.append(_site_missing(name))
+        elif not versions[name] or (folder / module).is_symlink() or not _sg_file(folder / module / '__init__.py', True):
+            versions[name] = ''
+            problems.append(str(_site_unknown_version(name)))
+    # Read the build literals without importing packages or running the interpreter.
+    if versions.get('torch'):
+        try:
+            text = _site_bytes(folder / 'torch/version.py', 65536).decode('utf8')
+        except (OSError, UnicodeError, _Problem):
+            text = ''
+        cuda = re.search(r'''(?m)^cuda(?:\\s*:[^=\\n]+)?\\s*=\\s*['"](\\d+\\.\\d+)['"]''', text)
+        build = re.search(rf'''(?m)^__version__(?:\\s*:[^=\\n]+)?\\s*=\\s*['"]({_SG_VERSION})['"]''', text)
+        if build:
+            if versions['torch'] not in (build[1], build[1].partition('+')[0]):
+                problems.append(str(_site_unknown_version('torch')))
+                versions['torch'] = ''
+            else:
+                versions['torch'] = build[1]
+        if not cuda or '+cpu' in versions['torch']:
+            problems.append('\u8BF7\u4E3A\u6240\u9009\u865A\u62DF\u73AF\u5883\u5B89\u88C5\u4E0E NVIDIA \u9A71\u52A8\u517C\u5BB9\u7684 CUDA \u7248 PyTorch\u3002')
+        else:
+            versions['cuda'] = cuda[1]
+    if issues is not None:
+        issues.extend(problems)
+    elif problems:
+        raise _SiteProblems(problems)
+    return versions
+
+
+def _site_release(value):
+    # Only final and post releases. Never truncate an unknown pre/dev suffix to
+    # a stable release, or confuse a CUDA local label with a public version.
+    if not isinstance(value, str) or len(value) > 64:
+        return None
+    match = re.fullmatch(r'([0-9]+(?:\\.[0-9]+){0,3})(?:\\.post([0-9]+))?'
+                         r'(?:\\+([a-z0-9]+(?:[-_.][a-z0-9]+)*))?', value.lower())
+    if not match:
+        return None
+    release = tuple(map(int, match[1].split('.')))
+    public = release + (0,) * (4 - len(release)) + (int(match[2] or -1),)
+    local = ()
+    if match[3]:
+        local = tuple(int(x) if x.isdigit() else x for x in re.split(r'[-_.]', match[3]))
+    return public, len(release), local
+
+
+def _site_unsupported(name):
+    return _Problem(f'SGLang \u7684 python/pyproject.toml \u4F7F\u7528\u4E86\u6682\u4E0D\u652F\u6301\u7684 {name} \u7248\u672C\u8981\u6C42\u3002')
+
+
+def _site_requirement(name, spec, installed):
+    if not isinstance(spec, str):
+        raise _site_unsupported(name)
+    if installed is None:
+        raise _Problem(_site_missing(name))
+    actual = _site_release(installed)
+    if not actual:
+        raise _site_unknown_version(name)
+    current, precision, local = actual
+    if not spec and name == 'numpy':
+        return
+    for clause in spec.split(','):
+        match = re.fullmatch(r'(==|!=|>=|<=|>|<|~=)\\s*(\\S+)', clause.strip())
+        if not match:
+            raise _site_unsupported(name)
+        op, raw = match.groups()
+        prefix = raw.endswith('.*')
+        target = _site_release(raw.removesuffix('.*'))
+        if not target:
+            raise _site_unsupported(name)
+        want, width, label = target
+        if ((prefix or label) and op not in ('==', '!=') or prefix and (label or want[-1] != -1)
+                or op == '~=' and width < 2):
+            raise _site_unsupported(name)
+        # Some venvs only record major.minor. Do not assume patch zero when
+        # the result could depend on the missing component.
+        if name == 'Python' and precision == 2 and current[:2] == want[:2]:
+            if (width > 2 and (prefix or current != want) or want[-1] != -1
+                    or not prefix and op not in ('>=', '<', '~=')):
+                raise _site_unsupported(name)
+        if op in ('==', '!='):
+            same = current[:width] == want[:width] if prefix else current == want and (not label or local == label)
+            ok = same == (op == '==')
+        elif op == '~=':
+            ok = current >= want and current[:width - 1] == want[:width - 1]
+        elif op == '>':
+            # PEP 440 excludes a post release of the same base from >X.
+            ok = current > want and (want[-1] != -1 or current[:-1] != want[:-1])
+        elif op == '>=':
+            ok = current >= want
+        elif op == '<=':
+            ok = current <= want
+        else:
+            ok = current < want
+        if not ok:
+            raise _Problem(f'SGLang \u8981\u6C42 {name}{op}{raw}\uFF0C\u5F53\u524D\u7248\u672C\u4E3A {installed}\u3002\u8BF7\u5207\u6362\u5230\u5339\u914D\u7684\u865A\u62DF\u73AF\u5883\u3002')
+
+
+def _site_project(source):
+    try:
+        import tomllib
+    except ImportError:
+        raise _Problem('\u5F53\u524D Python \u65E0\u6CD5\u89E3\u6790\u4F9D\u8D56\u58F0\u660E\uFF0C\u8BF7\u51C6\u5907 Python 3.12 \u5DE5\u4F5C\u533A\u540E\u91CD\u65B0\u68C0\u6D4B\u3002') from None
+
+    # A clean checkout can still contain ignored files. Bind the exact bytes
+    # parsed here to the selected commit, not to HEAD or a generated manifest.
+    try:
+        root = Path(source['path'])
+        if not re.fullmatch(r'[0-9a-f]{40}', source['commit']) or (root / 'python').is_symlink():
+            raise ValueError
+        data = _site_bytes(root / 'python/pyproject.toml', 256 * 1024)
+        blob = hashlib.sha1(b'blob %d\\0' % len(data))
+        blob.update(data)
+        if _sg_git(root, 'rev-parse', '--verify', source['commit'] + ':python/pyproject.toml') != blob.hexdigest():
+            raise ValueError
+        project = tomllib.loads(data.decode('utf8'))['project']
+        deps = project['dependencies']
+        dynamic = project.get('dynamic', [])
+        if (project['name'].lower() != 'sglang' or not isinstance(deps, list)
+                or not all(isinstance(dep, str) for dep in deps) or not isinstance(dynamic, list)
+                or 'dependencies' in dynamic or 'requires-python' in dynamic):
+            raise ValueError
+        return project
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
+        raise _Problem('\u65E0\u6CD5\u8BFB\u53D6 SGLang \u7684 python/pyproject.toml\uFF0C\u8BF7\u68C0\u67E5\u6E90\u7801\u548C\u9879\u76EE\u4F9D\u8D56\u58F0\u660E\u3002') from None
+
+
+def _site_conflicts(project, versions):
+    issues = []
+
+    def check(name, spec, key):
+        if spec is None or (not spec and key != 'numpy'):
+            issues.append(f'SGLang \u7684 python/pyproject.toml \u7F3A\u5C11 {name} \u7684\u7248\u672C\u8981\u6C42\u3002')
+            return
+        if versions.get(key) == '':
+            issues.append(str(_site_unknown_version(key)))
+            return
+        try:
+            _site_requirement(name, spec, versions.get(key))
+        except _Problem as exc:
+            issues.append(str(exc))
+
+    if len(project['dependencies']) > 1024:
+        return ['\u65E0\u6CD5\u8BFB\u53D6 SGLang \u7684 python/pyproject.toml\uFF0C\u8BF7\u68C0\u67E5\u6E90\u7801\u548C\u9879\u76EE\u4F9D\u8D56\u58F0\u660E\u3002']
+    check('Python', project.get('requires-python'), 'python')
+    required = {'torch': 'torch', 'transformers': 'transformers', 'flashinfer': 'flashinfer-python',
+                'sglang_kernel': 'sglang-kernel'}
+    for dep in project['dependencies']:
+        dep = dep.strip()
+        name = re.match(r'[A-Za-z0-9_.-]+', dep)
+        key = _site_distribution(name[0]) if name else None
+        if not key:
+            continue
+        required.pop(key, None)
+        spec = dep[name.end():].strip()
+        if key == 'flashinfer':
+            extra = re.match(r'\\[cu([0-9]{2})\\]\\s*', spec)
+            if extra:
+                check('CUDA', '==' + extra[1] + '.*', 'cuda')
+                spec = spec[extra.end():]
+        check(name[0].lower(), spec, key)
+    for name in required.values():
+        issues.append(f'SGLang \u7684 python/pyproject.toml \u7F3A\u5C11 {name} \u7684\u7248\u672C\u8981\u6C42\u3002')
+    return list(dict.fromkeys(issues))
+
+
+def _site_dependencies(source, versions):
+    problems = _site_conflicts(_site_project(source), versions)
+    if problems:
+        raise _SiteProblems(problems)
+    return True
+
+
+def _site_verify_versions(req, blocked, site):
+    current = _site_python(req, blocked)
+    recorded = site['stack']['versions']
+    # Older official seals recorded only Python major.minor and did not
+    # recognize the renamed sglang-kernel distribution. Preserve their precision.
+    if site['sglang']['commit'] == _SITE_REV and req['action'] == 'verify':
+        if recorded['python'].count('.') == 1:
+            current['python'] = '.'.join(current['python'].split('.')[:2])
+        if 'sglang_kernel' not in recorded:
+            current.pop('sglang_kernel', None)
+    if any(current.get(k) != recorded.get(k) for k in current.keys() | {'flashinfer', 'sglang_kernel'}):
+        raise _Problem('\u63A8\u7406\u73AF\u5883\u4F9D\u8D56\u7248\u672C\u4E0E\u539F S0 \u4E0D\u4E00\u81F4\u3002')
+
+
+def _site_nsight_path():
+    for parent in (Path('/opt/nvidia'), Path('/opt')):
+        try:
+            folders = sorted((p for p in islice(parent.iterdir(), 256)
+                              if p.name.startswith('nsight-systems')), reverse=True)
+        except OSError:
+            continue
+        for folder in folders:
+            for subdir in ('bin', 'target-linux-x64'):
+                path = folder / subdir / 'nsys'
+                if path.is_file() and os.access(path, os.X_OK):
+                    return str(path)
+    return ''
+
+
+def _site_nsys(req, blocked):
+    value = req.get('nsys') or shutil.which('nsys', path=_SYSTEM_PATH) or _site_nsight_path()
+    if not value:
+        raise _Problem('\u8BF7\u5B89\u88C5 NVIDIA Nsight Systems\uFF0C\u5E76\u586B\u5199 nsys \u53EF\u6267\u884C\u6587\u4EF6\u7684\u7EDD\u5BF9\u8DEF\u5F84\u3002')
+    path = _absolute(value)
+    binary = _site_external(str(path.resolve(strict=True)), blocked)
+    if path.name != 'nsys' or '{root}' in value or not _sg_file(binary) or not os.access(binary, os.X_OK):
+        raise _Problem('\u8BF7\u586B\u5199\u53EF\u6267\u884C\u7684 NVIDIA Nsight Systems nsys \u7EDD\u5BF9\u8DEF\u5F84\u3002')
+    return str(path)
+
+
+def _site_executable(target):
+    info = target.stat()
+    return str(target), info.st_dev, info.st_ino, info.st_size, info.st_ctime_ns
+
+
+def _site_ninja_version(binary, search):
+    env = dict(PATH=search, PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1')
+    deadline = time.monotonic() + 3
+    output = bytearray()
+    with _regular(binary) as stream, selectors.DefaultSelector() as poll:
+        # On Linux execute the checked file, not a later replacement at the same path.
+        fd = stream.fileno()
+        executable = Path(f'/proc/self/fd/{fd}') if os.uname().sysname == 'Linux' else binary
+        if executable.resolve(strict=True) != binary:
+            raise _Problem('\u68C0\u67E5\u671F\u95F4\u8DEF\u5F84\u53D1\u751F\u53D8\u5316')
+        with subprocess.Popen([binary, '--version'], executable=executable, pass_fds=(fd,),
+                              env=env, cwd='/', start_new_session=True, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
+            try:
+                poll.register(proc.stdout, selectors.EVENT_READ)
+                while poll.select(deadline - time.monotonic()):
+                    block = os.read(proc.stdout.fileno(), 129 - len(output))
+                    if not block:
+                        break
+                    output.extend(block)
+                    if len(output) > 128:
+                        raise _Problem('\u7248\u672C\u8F93\u51FA\u8FC7\u957F')
+                else:
+                    raise _Problem('\u67E5\u8BE2\u7248\u672C\u8D85\u65F6')
+                if proc.wait(timeout=deadline - time.monotonic()):
+                    raise _Problem('\u67E5\u8BE2\u7248\u672C\u5931\u8D25')
+            except subprocess.TimeoutExpired:
+                raise _Problem('\u67E5\u8BE2\u7248\u672C\u8D85\u65F6') from None
+            finally:
+                if proc.returncode is None:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    except PermissionError:
+                        # Darwin can report EPERM for an already exiting group.
+                        # Only accept that race if the child actually terminated.
+                        proc.wait(timeout=0.1)
+    if not re.fullmatch(rb'\\d+\\.\\d+(?:[.+_-][A-Za-z0-9]+)*\\r?\\n?', output):
+        raise _Problem('\u672A\u8FD4\u56DE\u6709\u6548\u7248\u672C\u53F7')
+    return output.decode('ascii').strip()
+
+
+def _site_ninja(req, blocked):
+    search = _inference_path(req['python'])
+    path = shutil.which('ninja', path=search)
+    if not path:
+        denied = shutil.which('ninja', mode=os.F_OK, path=search)
+        if denied:
+            raise _Problem(f'ninja \u4E0D\u53EF\u6267\u884C\uFF0C\u8BF7\u4FEE\u590D\u6267\u884C\u6743\u9650\u6216\u91CD\u65B0\u5B89\u88C5\uFF1A{denied}')
+        raise _Problem(f"\u672A\u627E\u5230 ninja\uFF0C\u8BF7\u5728\u63A8\u7406\u865A\u62DF\u73AF\u5883\u5B89\u88C5 ninja\uFF1A{Path(req['python']).with_name('ninja')}")
+    try:
+        binary = _site_external(str(Path(path).resolve(strict=True)), blocked)
+        if not _sg_file(binary) or not os.access(binary, os.X_OK):
+            raise _Problem('\u4E0D\u662F\u53EF\u8BFB\u3001\u53EF\u6267\u884C\u7684\u666E\u901A\u6587\u4EF6')
+        identity = _site_executable(binary)
+        detail = path
+        # Start and the worker rebuild the digest before trusting the executable.
+        # Only the explicitly approved check may run the version probe.
+        if req.get('action') == 'check':
+            version = _site_ninja_version(binary, search)
+            if Path(path).resolve(strict=True) != binary or _site_executable(binary) != identity:
+                raise _Problem('\u68C0\u67E5\u671F\u95F4\u6587\u4EF6\u53D1\u751F\u53D8\u5316')
+            detail = f'{path} \xB7 {version}'
+        return (path, identity), detail
+    except (_Problem, OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        reason = str(exc) if isinstance(exc, _Problem) else '\u65E0\u6CD5\u6267\u884C ninja --version'
+        raise _Problem(f'{reason}\uFF0C\u8BF7\u68C0\u67E5\u8DEF\u5F84\u548C\u6743\u9650\u6216\u5728\u63A8\u7406\u865A\u62DF\u73AF\u5883\u91CD\u65B0\u5B89\u88C5 ninja\uFF1A{path}') from None
+
+
+def _site_executables(site):
+    return _site_digest({name: _site_executable(Path(site[name]).resolve(strict=True))
+                         for name in ('python', 'nsys')})
+
+
+def _site_model_identity(model):
+    # Check all top-level inputs, not just config.json. Bind large weights to their
+    # file identity; the engine separately validates their index, headers and sizes.
+    files = {}
+    for path in model.iterdir():
+        info = path.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            continue
+        if not stat.S_ISREG(info.st_mode):
+            raise _Problem('\u6A21\u578B\u76EE\u5F55\u4E0D\u80FD\u5305\u542B\u94FE\u63A5\u6216\u7279\u6B8A\u6587\u4EF6\uFF0C\u8BF7\u4F7F\u7528\u771F\u5B9E\u7684\u672C\u5730\u6A21\u578B\u526F\u672C\u3002')
+        if path.suffix in ('.json', '.model', '.jinja', '.txt', '.safetensors'):
+            if not os.access(path, os.R_OK):
+                raise _Problem('\u6A21\u578B\u6587\u4EF6\u4E0D\u53EF\u8BFB\uFF0C\u8BF7\u68C0\u67E5\u6A21\u578B\u76EE\u5F55\u6743\u9650\u3002')
+            files[path.name] = (info.st_dev, info.st_ino, info.st_size, info.st_ctime_ns)
+    if not any(name in files and files[name][2] for name in ('tokenizer.json', 'tokenizer.model')):
+        raise _Problem('\u8BF7\u8865\u9F50\u672C\u5730 tokenizer.json \u6216 tokenizer.model\u3002')
+    if 'chat_template.jinja' not in files or not _site_bytes(model / 'chat_template.jinja', 2**21).decode('utf8').strip():
+        raise _Problem('\u751F\u6210 GSM8K \u8F93\u5165\u5FC5\u987B\u63D0\u4F9B\u6A21\u578B\u751F\u4EA7\u6A21\u677F chat_template.jinja\u3002')
+    return _site_digest(files)
+
+
+def _site_model(req, engine, tools, blocked):
+    model = _site_external(req['model'], blocked)
+    identity = _site_model_identity(model)
+    _document(model / 'config.json')
+    index = model / 'model.safetensors.index.json'
+    if index.exists() and (not index.is_file() or index.stat().st_size > _SITE_MAX):
+        raise _Problem('\u8BF7\u68C0\u67E5\u6A21\u578B\u6743\u91CD\u5206\u7247\u7D22\u5F15\u3002')
+    template = _document(engine / 'config/site.example.json')
+    # Keep only the shipped protocol and launch defaults. Even an exact match to
+    # the example model must go through the engine's custom-path reconstruction.
+    template['stack']['model'] = dict(path=str(model), name=None)
+    template['stack']['versions'] = {}
+    template['stack'].pop('gpu')
+    template['quality'] = {k: template['quality'][k] for k in ('max_new_tokens', 'concurrency', 'rounds_per_arm')}
+    template.update(remote_root=req['workspace'], remote_env={}, python=req['python'], gpus=req['gpus'])
+    site = tools['model_site'](template, str(model), len(req['gpus'].split(',')))
+    count, weight_bytes = tools['require_model'](site)
+    site['stack']['model']['input_identity_sha256'] = identity
+    return site, count, weight_bytes
+
+
+def _site_resources(req, tools):
+    indices = [int(i) for i in req['gpus'].split(',')]
+    if (not indices or len(set(indices)) != len(indices) or min(indices) < 0
+            or ','.join(map(str, indices)) != req['gpus']):
+        raise _Problem('\u8BF7\u9009\u62E9\u4E0D\u91CD\u590D\u7684\u7269\u7406 GPU \u7F16\u53F7\u3002')
+    port = req['port']
+    if type(port) is not int or not 1024 <= port <= 65535:
+        raise _Problem('\u8BF7\u9009\u62E9 1024 \u81F3 65535 \u7684\u7A7A\u95F2\u670D\u52A1\u7AEF\u53E3\u3002')
+    for marker in Path(req['runs']).glob('????????-api-*/.api-gpu-reservation.json'):
+        if marker.is_symlink() or marker.parent.is_symlink():
+            continue
+        if not marker.is_file() or marker.stat().st_size > 2**21:
+            raise _Problem('\u4EFB\u52A1\u76EE\u5F55\u4E2D\u7684 GPU \u9884\u7559\u8BB0\u5F55\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5\u5DF2\u6709\u4EFB\u52A1\u3002')
+    pending, ports = tools['pending_gpus'](req['runs'])
+    if pending.intersection(indices) or port in ports:
+        raise _Problem('\u6240\u9009 GPU \u6216\u7AEF\u53E3\u5DF2\u88AB\u5F85\u542F\u52A8\u7684 S0 \u9884\u7559\uFF0C\u8BF7\u7B49\u5F85\u6216\u91CD\u65B0\u9009\u62E9\u3002')
+    # gpu_lock.status() would create the lock directory and open every lock for
+    # append. Probe only the requested resources, without taking an execution lock.
+    lock_dir = Path(os.getenv('SCHEME_A_LOCK_DIR', '/var/tmp/scheme-a-locks'))
+    for resource in [*(f'gpu{i}' for i in indices), f'port{port}']:
+        try:
+            with _regular(lock_dir / (resource + '.lock')) as stream:
+                fcntl.flock(stream, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except FileNotFoundError:
+            continue
+        except BlockingIOError:
+            raise _Problem(f'{resource} \u5DF2\u88AB\u5B9E\u9A8C\u9501\u5B9A\uFF0C\u8BF7\u7B49\u5F85\u6216\u91CD\u65B0\u9009\u62E9\u3002') from None
+    try:
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', port))
+    except OSError:
+        raise _Problem(f'\u65E0\u6CD5\u7ED1\u5B9A 127.0.0.1:{port}\uFF0C\u8BF7\u9009\u62E9\u5176\u4ED6\u7A7A\u95F2\u7AEF\u53E3\u3002') from None
+    return indices
+
+
+def _site_devices(tools, indices):
+    # The engine invokes nvidia-smi by name. A selected venv must not be able to
+    # supply it during inspection, even if the host has no NVIDIA utilities.
+    previous = os.environ.get('PATH')
+    os.environ['PATH'] = _SYSTEM_PATH
+    try:
+        return _site_inventory(tools, indices)
+    finally:
+        if previous is None:
+            del os.environ['PATH']
+        else:
+            os.environ['PATH'] = previous
+
+
+def _site_inventory(tools, indices):
+    # gpu_devices intersects the NVIDIA mask and real CUDA driver UUIDs (including
+    # reordered devices). Never substitute a different idle card or an ordinal.
+    devices = {c['index']: c for c in tools['gpu_devices']()}
+    if any(i not in devices for i in indices):
+        raise _Problem('\u6240\u9009 GPU \u4E0D\u53EF\u89C1\uFF0C\u8BF7\u6838\u5BF9\u7269\u7406\u7F16\u53F7\u3001\u5BB9\u5668\u5206\u914D\u548C CUDA_VISIBLE_DEVICES\u3002')
+    cards = [devices[i] for i in indices]
+    profile = tools['gpu_profile'](cards)
+    if not profile['driver_version'] or len(set(profile['uuids'])) != len(indices):
+        raise _Problem('\u65E0\u6CD5\u786E\u5B9A\u9A71\u52A8\u7248\u672C\u6216 GPU \u552F\u4E00\u6807\u8BC6\uFF0C\u8BF7\u68C0\u67E5 nvidia-smi\u3002')
+    query = tools['gpu_query']
+    mig = {(idx, uid): mode for idx, uid, mode in query('--query-gpu=index,uuid,mig.mode.current')}
+    apps = {uid for uid, in query('--query-compute-apps=gpu_uuid')}
+    if any(not re.fullmatch(r'GPU-[a-fA-F0-9-]+', uid) for uid in apps):
+        raise _Problem('\u65E0\u6CD5\u8BC6\u522B GPU \u8BA1\u7B97\u8FDB\u7A0B\uFF0C\u8BF7\u68C0\u67E5 nvidia-smi \u8F93\u51FA\u3002')
+    for card in cards:
+        idx, uid = str(card['index']), card['uuid']
+        row = [idx, uid, card['memory_free_mib'], card['memory_used_mib'], card['utilization_pct'], mig.get((idx, uid))]
+        _device(idx, ','.join(map(str, row)), uid in apps, os.environ)
+    return cards, profile
+
+
+def _site_gsm(req, engine):
+    if req.get('datasetId') != _DATASET_GSM:
+        raise _Problem('L3 \u4EC5\u652F\u6301\u5185\u7F6E GSM8K-1319 \u6570\u636E\u96C6\u3002')
+    workspace = _absolute(req['workspace'])
+    tasks, suffix = _dataset_source(workspace, _DATASET_GSM)
+    root = workspace / 'datasets' / _DATASET_GSM
+    grading = _site_bytes(engine / 'benchmarks/gsm8k/grading.py')
+    grader = {}
+    exec(grading, grader)
+    for i, task in enumerate(tasks, 1):
+        if (not isinstance(task, dict) or not isinstance(task.get('question'), str) or not task['question'].strip()
+                or not isinstance(task.get('answer'), str) or grader['grade'](task['answer']) is None):
+            raise _Problem(f'GSM8K \u7B2C {i} \u9898\u7F3A\u5C11 question \u6216\u5B8C\u6574 answer\uFF08\u542B #### \u6570\u503C\uFF09\u3002')
+    return dict(root=str(root), tasks=_DATASET_GSM, plan=_DATASET_PLAN,
+                suffix=suffix, grader=hashlib.sha256(grading).hexdigest(),
+                outputTasks=hashlib.sha256((json.dumps(tasks, ensure_ascii=False) + '\\n').encode()).hexdigest())
+
+
+def l3_plan(req, engine):
+    checks = []
+
+    def check(label, operation, success, failure):
+        try:
+            value = operation()
+            detail = success(value)
+        except _SiteProblems as exc:
+            for detail in exc.issues:
+                if not any(c['detail'] == detail for c in checks):
+                    checks.append(dict(label=label, ok=False, detail=detail))
+            return None
+        except (ValueError, OSError, TypeError, KeyError, AttributeError, IndexError, RuntimeError,
+                OverflowError, subprocess.SubprocessError) as exc:
+            # Do not return exception payloads from the filesystem or JSON parser.
+            if isinstance(exc, _Problem) or (type(exc) is ValueError and re.match('[\u4E00-\u9FA5]', str(exc))):
+                failure = str(exc)[:300]
+            checks.append(dict(label=label, ok=False, detail=failure))
+            return None
+        checks.append(dict(label=label, ok=True, detail=detail))
+        return value
+
+    tools = l3_model_tools(engine)
+    linux = sys.platform == 'linux' and sys.version_info[:2] == (3, 12)
+    checks.append(dict(label='\u5B9E\u9A8C\u4E3B\u673A', ok=linux, detail='Linux \xB7 Python 3.12' if linux else '\u9700\u8981 Linux \u548C Python 3.12 \u5DE5\u4F5C\u533A\u3002'))
+    blocked = (Path(req['workspace']), Path.home() / '.agh/paa')
+    external = (*blocked, Path(req['model']))
+    source = check('SGLang \u6E90\u7801', lambda: _site_sglang(req, engine, external),
+                   lambda s: ' \xB7 '.join(('v0.5.22' if s['commit'] == _SITE_REV else 'Git', s['commit'][:12], s['path'])),
+                   '\u8BF7\u68C0\u67E5 Git \u68C0\u51FA\u3001\u5DE5\u4F5C\u6811\u53CA\u8BFB\u53D6\u6743\u9650\u3002')
+    problems = []
+    versions = check('\u63A8\u7406\u865A\u62DF\u73AF\u5883', lambda: _site_python(req, external, problems),
+                     lambda v: ' \xB7 '.join(f'{k} {x}' for k, x in v.items() if x) + '\uFF08\u53EA\u8BFB\u68C0\u67E5\uFF09',
+                     '\u8BF7\u68C0\u67E5 bin/python\u3001\u865A\u62DF\u73AF\u5883\u7684\u7248\u672C\u8BB0\u5F55\u53CA CUDA \u7248 PyTorch\u3001NumPy\u3001Transformers\u3002')
+    for detail in problems:
+        checks.append(dict(label='\u63A8\u7406\u4F9D\u8D56', ok=False, detail=detail))
+    if source and versions:
+        check('\u4F9D\u8D56\u517C\u5BB9\u6027', lambda: _site_dependencies(source, versions),
+              lambda _: '\u5173\u952E\u4F9D\u8D56\u7B26\u5408\u6E90\u7801\u58F0\u660E\uFF0C\u5B9E\u9645\u542F\u52A8\u7531 S0 \u9A8C\u8BC1\u3002',
+              '\u65E0\u6CD5\u8BFB\u53D6 SGLang \u7684 python/pyproject.toml\uFF0C\u8BF7\u68C0\u67E5\u6E90\u7801\u548C\u9879\u76EE\u4F9D\u8D56\u58F0\u660E\u3002')
+    if versions and not problems:
+        ninja = check('ninja', lambda: _site_ninja(req, external), lambda result: result[1],
+                      '\u8BF7\u5728\u63A8\u7406\u865A\u62DF\u73AF\u5883\u5B89\u88C5 ninja\uFF0C\u5E76\u68C0\u67E5 bin/ninja \u7684\u6267\u884C\u6743\u9650\u3002')
+    nsys = check('Nsight Systems', lambda: _site_nsys(req, external), str, '\u8BF7\u5B89\u88C5 Nsight Systems \u5E76\u6307\u5B9A\u53EF\u6267\u884C\u7684 nsys \u8DEF\u5F84\u3002')
+    model = check('\u6A21\u578B\u4E0E\u8D1F\u8F7D\u534F\u8BAE', lambda: _site_model(req, engine, tools, blocked),
+                  lambda m: f"{m[0]['stack']['model']['quant']} \xB7 {m[1]} \u4E2A\u6743\u91CD\u6587\u4EF6 \xB7 {m[2]/2**30:.2f} GiB",
+                  '\u8BF7\u68C0\u67E5\u6A21\u578B\u914D\u7F6E\u3001safetensors \u6743\u91CD\u3001\u5206\u8BCD\u5668\u548C\u751F\u4EA7\u6A21\u677F chat_template.jinja\u3002')
+    gsm = check('\u5185\u7F6E GSM8K-1319', lambda: _site_gsm(req, engine),
+                lambda _: '\u539F\u59CB\u9898\u5E93\u548C\u63D0\u793A\u8BCD\u534F\u8BAE\u5DF2\u6821\u9A8C\uFF0C1319 \u9053\u9898\u7684\u53C2\u8003\u7B54\u6848\u5747\u53EF\u8BC4\u5206\u3002',
+                '\u65E0\u6CD5\u6821\u9A8C\u5185\u7F6E GSM8K-1319\uFF0C\u8BF7\u68C0\u67E5\u670D\u52A1\u5668\u4E0A\u7684\u6570\u636E\u96C6\u548C\u8FD0\u884C\u5668\u3002')
+    indices = check('GPU \u9884\u7559\u4E0E\u670D\u52A1\u7AEF\u53E3', lambda: _site_resources(req, tools),
+                    lambda _: f"GPU {req['gpus']} \xB7 127.0.0.1:{req['port']} \u53EF\u7528\uFF0C\u672A\u5360\u7528\u8D44\u6E90\u3002",
+                    '\u8BF7\u68C0\u67E5\u5361\u53F7\u3001\u7AEF\u53E3\u3001\u4EFB\u52A1\u76EE\u5F55\u548C GPU \u9501\u76EE\u5F55\u6743\u9650\u3002')
+    if indices:
+        devices = check('\u7269\u7406 GPU', lambda: _site_devices(tools, indices),
+                        lambda d: f"{d[1]['model']} \xD7 {len(indices)} \xB7 {d[1]['sm']} \xB7 \u7A7A\u95F2",
+                        '\u8BF7\u68C0\u67E5 nvidia-smi\u3001\u8BBE\u5907\u5206\u914D\u3001\u663E\u5B58\u3001MIG \u548C\u8BA1\u7B97\u8FDB\u7A0B\u3002')
+        if model and devices:
+            cards, profile = devices
+            site = tools['allocated_site'](model[0], indices, req['port'], profile)
+            check('\u9759\u6001\u663E\u5B58\u9884\u7B97', lambda: tools['check_group_memory'](site, [cards], len(indices), model[2]),
+                  lambda _: '\u6240\u9009\u6BCF\u5F20\u5361\u6EE1\u8DB3\u6743\u91CD\u9884\u7B97\uFF1B\u7F13\u5B58\u4E0E\u5B9E\u9645\u52A0\u8F7D\u7531 S0 \u9A8C\u8BC1\u3002', '\u8BF7\u91CA\u653E\u663E\u5B58\u6216\u589E\u52A0\u540C\u578B\u53F7 GPU\u3002')
+    if not all(item['ok'] for item in checks):
+        return dict(ready=False, checks=checks, preview={}, planHash='')
+    site.update(sglang=source, nsys=nsys)
+    official = source['commit'] == _SITE_REV
+    if not official:
+        site['stack']['framework'] = dict(name='sglang', version='git ' + source['commit'])
+    site['stack']['versions'].update(versions)
+    site['executables_sha256'] = _site_executables(site)
+    preview = dict(model=req['model'], quant=site['stack']['model']['quant'], gpus=req['gpus'], port=req['port'],
+                   python=site['python'], sourcePath=source['path'], nsys=nsys, datasetId=_DATASET_GSM,
+                   sourceCommit=source['commit'], sourceOfficial=official,
+                   benchmark='GSM8K (1319) \xB7 512 tokens \xB7 \u5173\u95ED\u601D\u8003\u6A21\u5F0F', serverArgs=site['server']['args'])
+    identity = dict(site=site, gsm=gsm, release=req['release'], runs=req['runs'], ninja=ninja[0])
+    return dict(ready=True, checks=checks, planHash=_site_digest(identity), preview=preview,
+                site=site, gsm=gsm, uuids=profile['uuids'])
+
+
+def _site_quality(folder, site, gsm, vocab):
+    if folder.resolve(strict=True) != folder:
+        raise _Problem('\u8BC4\u6D4B\u76EE\u5F55\u4E0D\u80FD\u6307\u5411\u5176\u4ED6\u4F4D\u7F6E\u3002')
+    inputs, tasks, grader = (folder / n for n in ('full-inputs.json', 'full-tasks.json', 'grading.py'))
+    data = _site_bytes(inputs)
+    sha = hashlib.sha256(data).hexdigest()
+    provenance = _document(folder / 'provenance.json')
+    model = site['stack']['model']['path']
+    expected = dict(model=model, chat_template=str(Path(model) / 'chat_template.jinja'),
+                    tasks_source=str(Path(gsm['root']) / 'full-tasks.json'), tasks_sha256=gsm['tasks'],
+                    input_sha256=sha, prompt_suffix=gsm['suffix'], n_tasks=1319,
+                    max_new_tokens=site['quality']['max_new_tokens'], ctx=site['workload']['ctx'])
+    if (any(provenance.get(k) != v for k, v in expected.items()) or provenance.get('enable_thinking') is not False
+            or provenance.get('template_check_default_vs_production') not in ('identical', 'DIFFERS')
+            or hashlib.sha256(_site_bytes(tasks)).hexdigest() != gsm['outputTasks']
+            or hashlib.sha256(_site_bytes(grader)).hexdigest() != gsm['grader']):
+        raise _Problem('GSM8K \u8F93\u5165\u3001\u9898\u76EE\u3001\u6A21\u677F\u3001\u8BC4\u5206\u7A0B\u5E8F\u6216\u751F\u6210\u8BB0\u5F55\u4E0E\u786E\u8BA4\u7684\u534F\u8BAE\u4E0D\u4E00\u81F4\u3002')
+    rows = json.loads(data)
+    if (not isinstance(rows, list) or len(rows) != 1319
+            or any(not isinstance(row, list) or not row or len(row) + expected['max_new_tokens'] > 4096
+                   or any(type(token) is not int or not 0 <= token < vocab for token in row) for row in rows)
+            or max(map(len, rows)) != provenance.get('max_prompt_tokens')):
+        raise _Problem('GSM8K \u7F16\u7801\u6570\u91CF\u3001\u8BCD\u5143\u8303\u56F4\u6216\u4E0A\u4E0B\u6587\u957F\u5EA6\u4E0D\u7B26\u5408\u534F\u8BAE\u3002')
+    return dict(site['quality'], inputs=str(inputs), tasks=str(tasks), grader=str(grader), input_sha256=sha)
+
+
+def l3_build(req, engine, job, plan, execute):
+    site, gsm = plan['site'], plan['gsm']
+    model = Path(site['stack']['model']['path'])
+    if (not plan['ready'] or site['python'] != req['python'] or str(model) != req['model']
+            or model.resolve(strict=True) != model or job.resolve(strict=True) != job
+            or _site_model_identity(model) != site['stack']['model']['input_identity_sha256']
+            or _site_executables(site) != site['executables_sha256'] or _site_gsm(req, engine) != gsm):
+        raise _Problem('\u8BC4\u6D4B\u8F93\u5165\u8DEF\u5F84\u6216\u6A21\u578B\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u5E76\u786E\u8BA4\u3002')
+    folder = job / 'quality'
+    folder.mkdir(mode=0o700)
+    execute([site['python'], '-I', '-B', engine / 'benchmarks/gsm8k/build_inputs.py',
+             '--src', gsm['root'], '--model', model, '--out', folder], cwd=engine, timeout=300)
+    if (model.resolve(strict=True) != model or _site_model_identity(model) != site['stack']['model']['input_identity_sha256']
+            or _site_gsm(req, engine) != gsm):
+        raise _Problem('\u6A21\u578B\u6216 GSM8K \u539F\u59CB\u6587\u4EF6\u5728\u751F\u6210\u671F\u95F4\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u3002')
+    vocab = l3_model_tools(engine)['model_info'](model)['vocab_size']
+    quality = _site_quality(folder, site, gsm, vocab)
+    path = job / 'site.json'
+    with path.open('x', encoding='utf8') as stream:
+        json.dump(dict(site, quality=quality), stream, ensure_ascii=False, allow_nan=False, indent=1)
+        stream.write('\\n')
+    return path
+`;
+
+// src/environment_scan.py
+var environment_scan_default = `"""Read-only setup inventory. The inference interpreter is never invoked."""
+from functools import lru_cache
+from itertools import chain
+
+
+def _environment_repo(path):
+    if not path or not absolute(str(path)):
+        return ''
+    root = Path(path)
+    if root.name == 'python' and not os.path.exists(root / '.git'):
+        root = root.parent
+    git = root / '.git'
+    if (_sensitive(root) or root != Path(os.path.realpath(root)) or os.path.islink(git)
+            or not os.path.isdir(git / 'objects') or os.path.islink(git / 'objects')):
+        return ''
+    return str(root)
+
+
+def _environment_commit(repo, revision):
+    # Never pass a user-provided ref name, or accept a tag/branch named like
+    # a hash. Short IDs must identify one object, which must itself be a commit.
+    oid = revision
+    if len(oid) < 40:
+        oid = _sg_git(repo, 'rev-parse', '--disambiguate=' + revision)
+    if (re.fullmatch(r'[a-f0-9]{40}', oid) and oid.startswith(revision)
+            and _sg_git(repo, 'cat-file', '-t', oid) == 'commit'
+            and _sg_git(repo, 'cat-file', '-t', oid + ':python/pyproject.toml') == 'blob'):
+        return oid
+    return ''
+
+
+def _environment_match(distributions, repos, lookup):
+    if len(distributions) != 1 or not distributions[0][1]:
+        return '', '', ''
+    item, version = distributions[0]
+    direct = item / 'direct_url.json'
+    origin = document(direct)
+    identities = {p['commit'] for p in ENV_PROFILES if p['version'] == version}
+    if 'vcs_info' in origin:
+        vcs = origin['vcs_info']
+        if not isinstance(vcs, dict) or vcs.get('vcs') != 'git' or not isinstance(vcs.get('commit_id'), str):
+            return '', version, ''
+        identities.add(vcs['commit_id'].lower())
+    elif not origin and os.path.lexists(direct):
+        return '', version, ''
+    local = version.lower().partition('+')[2]
+    hashes = [part[1:] for part in re.split(r'[._-]', local) if part.startswith('g')]
+    if len(hashes) > 1 or (hashes and not re.fullmatch(r'[0-9a-f]{7,40}', hashes[0])):
+        return '', version, ''
+    prefix = hashes[0] if hashes else ''
+    if len(prefix) == 40:
+        identities.add(prefix)
+    if len(identities) > 1:
+        return '', version, ''
+    commit = next(iter(identities), '')
+    if identities and (not re.fullmatch('[0-9a-f]{40}', commit) or not commit.startswith(prefix)):
+        return '', version, ''
+    if not commit and not prefix:
+        return '', version, ''
+    revision = commit or prefix
+    found = ''
+    for repo in repos:
+        oid = lookup(repo, revision)
+        if not oid:
+            continue
+        if commit and commit != oid:
+            return '', version, ''
+        commit, found = oid, found or repo
+        if identities:
+            break
+    return commit, version, found
+
+
+def environment_revision(python, repo):
+    records = []
+    if not python or packages(str(python), records) is None:
+        return '', ''
+    root = _environment_repo(repo)
+    commit, version, _ = _environment_match(records, [root] if root else (), _environment_commit)
+    return commit, version
+
+
+def _environment_profile_conflicts(commit, versions):
+    # A tested nightly configuration is an observation, not a requirement.
+    # Only enforce pins from an audited release manifest before source exists.
+    for profile in ENV_PROFILES:
+        if profile['commit'] != commit or profile.get('validation') != 'manifest':
+            continue
+        problems = []
+        pins = [('CUDA', profile['cuda'] + '.*'), *profile['packages'].items()]
+        for name, target in pins:
+            key = 'cuda' if name == 'CUDA' else _site_distribution(name)
+            try:
+                _site_requirement(name, '==' + target, versions.get(key))
+            except _Problem as exc:
+                problems.append(str(exc))
+        return problems
+    return []
+
+
+def _environment_paths(home, source):
+    # Bounded, one-level searches only. Venv symlinks to a common binary are
+    # distinct installations; never collapse them by the real interpreter path.
+    if source:
+        for prefix in (source, source.parent):
+            for name in ('.venv', 'venv'):
+                yield str(prefix / name / 'bin/python')
+    yield from python_candidates(home)
+    for parent in (home / '.virtualenvs', home / '.venvs', home / 'venvs', home / 'envs',
+                   home / '.local/share/uv/tools', home / '.pyenv/versions', Path('/opt/venvs'), Path('/opt/envs')):
+        for folder in entries(parent, 48):
+            yield str(folder / 'bin/python')
+    for parent in (Path('/opt'), home, home / 'workspace', home / 'src', Path('/workspace'), Path('/data')):
+        for folder in entries(parent, 64):
+            if folder.name.startswith('.') or os.path.islink(folder) or not os.path.isdir(folder):
+                continue
+            for prefix in (folder, folder / '.venv', folder / 'venv'):
+                yield str(prefix / 'bin/python')
+
+
+def _environment_repos(home, source, blocked):
+    if source:
+        yield source
+        if source.parent != Path('/') and not _sensitive(source.parent):
+            for sibling in entries(source.parent, 64):
+                if not sibling.name.startswith('.') and not sibling.is_symlink() and not blocked.intersection(sibling.parents):
+                    yield sibling
+    for parent in (home, home / 'src', home / 'workspace', Path('/opt'), Path('/data'), Path('/workspace'), Path('/sgl-workspace')):
+        yield parent / 'sglang'
+        for folder in entries(parent, 48):
+            if 'sglang' in folder.name.lower() and not folder.name.startswith('.'):
+                yield folder
+
+
+def environment_scan(req, inventory):
+    if 'environments' in inventory:
+        return inventory['environments']
+    home = Path.home()
+    preferred, explicit = absolute(req.get('python')), req.get('sourcePath', '')
+    hints, resolve, blocked = inventory['hints'], inventory['resolve'], inventory['blocked']
+    root = Path(explicit) if absolute(explicit) else None
+    if root and root.name == 'python':
+        root = root.parent
+    managed = []
+    for name in req.get('registered', [])[-24:]:
+        path = Path(name)
+        if (not re.fullmatch(r'agh-paa-envs-[a-f0-9]{32}', path.parent.name) or not re.fullmatch('[a-f0-9]{64}', path.name)
+                or not (path / '.ready.json').is_file() or path.resolve() != path):
+            continue
+        managed.append(path)
+    paths = chain([preferred], (s['python'] for s in inventory['services']), hints,
+                  (str(p / 'venv/bin/python') for p in managed), _environment_paths(home, root))
+    seen, candidates = set(), []
+    for python in paths:
+        if not python or not interpreter(python) or ':' in python:
+            continue
+        path = Path(python)
+        if _sensitive(path) or blocked.intersection(path.parents) or not os.path.isfile(path):
+            continue
+        binary = Path(os.path.realpath(path))
+        identity = path.parent, binary
+        if (identity in seen or _sensitive(binary) or blocked.intersection(binary.parents)
+                or Path(os.path.realpath(path.parent)) != path.parent):
+            continue
+        seen.add(identity)
+        records = []
+        choice = choose_python([python], hints, resolve, explicit, req.get('sharedPaths', ''), home, records)
+        if choice[1] is not None and (records or 'torch' in choice[1] or python == preferred or python in hints):
+            candidates.append((choice, records))
+        if len(seen) >= 48 or len(candidates) >= 32:
+            break
+
+    repos = {}
+    checkouts = (Path(choice[2]['root']) for choice, _ in candidates if choice[2])
+    for folder in chain(checkouts, (p / 'source' for p in managed), _environment_repos(home, root, blocked)):
+        if folder in blocked or blocked.intersection(folder.parents) or str(folder) in repos:
+            continue
+        repo = _environment_repo(folder)
+        if repo and os.path.isdir(folder / 'python/sglang'):
+            repos[repo] = None
+            if len(repos) >= 8:
+                break
+
+    lookup = lru_cache(maxsize=128)(_environment_commit)
+    heads = {}
+
+    @lru_cache(maxsize=32)
+    def inspect_source(path, commit):
+        error = ''
+        try:
+            project = _site_project(dict(path=path, commit=commit))
+        except _Problem as exc:
+            project, error = None, str(exc)
+        try:
+            clean = _site_clean(Path(path), commit)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            clean = False
+        return clean, project, error
+
+    ranked = []
+    for choice, records in candidates:
+        python, packages_found, source, benchmark, issue = choice
+        commit, version, repo = _environment_match(records, repos, lookup)
+        # Never replace a manual path, a service/editable association or a denied
+        # checkout. An unrelated checkout may serve as an object store only.
+        if not explicit and not source and not issue and commit:
+            for path in repos:
+                if path not in heads:
+                    heads[path] = _sg_git(path, 'rev-parse', '--verify', 'HEAD^{commit}')
+                if heads[path] != commit:
+                    continue
+                match, _ = resolve(path)
+                if (match and match['commit'] == commit and match['dirty'] is False and not match['links']['external']
+                        and inspect_source(path, commit)[0]):
+                    source, benchmark = match, match['benchmark']
+                    choice = python, packages_found, source, benchmark, issue
+                    break
+        if source and version:
+            packages_found['sglang'] = version
+        elif len(records) > 1:
+            packages_found.pop('sglang', None)
+            if not source:
+                benchmark = ''
+                choice = python, packages_found, source, benchmark, issue
+        inventory['choices'][python] = choice
+        problems, versions = [], {}
+        try:
+            versions = _site_python(dict(python=python), blocked, problems)
+        except _Problem as exc:
+            problems.append(str(exc))
+        except (OSError, ValueError, RuntimeError):
+            problems.append('\u65E0\u6CD5\u786E\u8BA4 Python \u7248\u672C\uFF0C\u8BF7\u68C0\u67E5 pyvenv.cfg \u6216 Conda \u7684 Python \u5B89\u88C5\u8BB0\u5F55\u3002')
+        python_version = versions.get('python', '')
+        if not python_version:
+            folder = _site_packages(python, Path(os.path.realpath(python)))
+            if folder:
+                python_version = folder.parent.name.removeprefix('python')
+        source_path, actual = (source['root'], source['commit']) if source else ('', '')
+        clean = False
+        if (source and re.fullmatch('[a-f0-9]{40}', actual) and source['dirty'] is False
+                and not source['links']['external'] and Path(source['pythonPath']) == Path(source_path) / 'python'):
+            clean, project, error = inspect_source(source_path, actual)
+            if error:
+                problems.append(error)
+            if not clean and not error:
+                problems.append('\u8BF7\u4F7F\u7528\u65E0\u6682\u5B58\u3001\u672A\u8DDF\u8E2A\u6587\u4EF6\u3001\u672A\u5B8C\u6210\u5408\u5E76\u6216\u5DE5\u4F5C\u6811\u6539\u52A8\u7684 SGLang \u68C0\u51FA\u3002')
+            if project and versions:
+                problems.extend(_site_conflicts(project, versions))
+        else:
+            if versions and commit:
+                problems.extend(_environment_profile_conflicts(commit, versions))
+            problems.append('\u8BF7\u68C0\u67E5\u7CFB\u7EDF Git\uFF0C\u5E76\u4F7F\u7528\u6709\u5B8C\u6574\u63D0\u4EA4\u8BB0\u5F55\u7684\u5E72\u51C0 SGLang \u6E90\u7801\u3002')
+        compatible = clean and not problems and not (commit and actual != commit)
+        exact = bool(clean and actual == commit)
+        if records and not version:
+            problems.append('\u65E0\u6CD5\u786E\u8BA4\u865A\u62DF\u73AF\u5883\u4E2D\u7684 SGLang \u7248\u672C\uFF0C\u8BF7\u68C0\u67E5\u5B89\u88C5\u548C\u7248\u672C\u5143\u6570\u636E\u3002')
+        elif version and not commit:
+            problems.append('\u65E0\u6CD5\u4ECE\u5B89\u88C5\u8BB0\u5F55\u6216\u672C\u5730 Git \u4ED3\u5E93\u786E\u8BA4\u5BF9\u5E94\u63D0\u4EA4\uFF0C\u8BF7\u624B\u52A8\u6307\u5B9A\u6E90\u7801\u3002')
+        elif commit and actual and commit != actual:
+            problems.append(f'\u5DF2\u5B89\u88C5\u7684 SGLang \u5BF9\u5E94\u63D0\u4EA4 {commit[:12]}\uFF0C\u5F53\u524D\u6E90\u7801\u4E3A {actual[:12]}\u3002')
+        row = dict(python=python, pythonVersion=python_version, version=version, commit=commit,
+                   sourcePath=source_path, sourceCommit=actual, compatible=compatible, exact=exact, repo=repo,
+                   issues=list(dict.fromkeys(problems)), recommended=False,
+                   versions={k: v for k, v in versions.items() if v and k != 'python'})
+        torch = packages_found.get('torch', '')
+        rank = (compatible, exact and compatible, bool(torch and '+cpu' not in torch), bool(benchmark),
+                bool(commit), bool(version or source or issue), -len(row['issues']))
+        ranked.append((rank, row))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    if ranked:
+        ranked[0][1]['recommended'] = True
+    return [row for _, row in ranked]
+`;
+
+// src/environment-profiles.json
+var environment_profiles_default = [
+  {
+    version: "0.5.22",
+    commit: "baa9befa381511cd4d56f83980951e5a45fffc6d",
+    python: "3.12",
+    cuda: "13",
+    glibc: "2.34",
+    platform: "linux-x86_64",
+    validation: "manifest",
+    packages: { torch: "2.14.1", transformers: "5.19.0", "flashinfer-python": "0.7.1", "sglang-kernel": "0.4.9" }
+  },
+  {
+    version: "0.5.19.dev20260901+g783af667fb",
+    commit: "783af667fbfac46de4c3e914122e7f8daf0cb23d",
+    python: "3.10",
+    cuda: "13",
+    validation: "dependencies",
+    packages: { torch: "2.13.0", transformers: "5.12.1", "flashinfer-python": "0.6.18", "sglang-kernel": "0.4.6.post1" }
+  }
+];
+
+// src/environment-probe.js
+var controllerProbe = `
+import json, sys, platform
+from pathlib import Path
+
+def handle(req):
+    return dict(version=sys.version.split()[0], ready=sys.version_info[:2] == (3, 12),
+                managed=Path(sys.executable).parent.parent.name.startswith('.agh-paa-python-'),
+                platform=sys.platform + '-' + platform.machine())`;
+var inspection = [
+  sg_source_default,
+  inference_env_default,
+  ninja_inventory_default,
+  tuner_default,
+  l3_site_default,
+  discover_default,
+  `ENV_PROFILES = ${JSON.stringify(environment_profiles_default)}`,
+  environment_scan_default,
+  `
+_scan_inventory = handle
+${controllerProbe}
+_probe_controller = handle
+
+def handle(req):
+    info = _scan_inventory(req)
+    info['controller'] = _probe_controller(req)
+    toolkit = Path('/usr/local/cuda/version.json')
+    if toolkit.is_file() and not toolkit.is_symlink():
+        try:
+            version = _document(toolkit).get('cuda')
+            if isinstance(version, dict) and re.fullmatch(r'[0-9.]{1,24}', str(version.get('version'))):
+                info['toolkit'] = version['version']
+        except (OSError, ValueError):
+            pass
+    return info`
+].join("\n");
+async function inspectEnvironment(site, body, signal) {
+  try {
+    return await site.inspect(body, false, signal);
+  } catch (error2) {
+    if (!(error2 instanceof SetupError) || error2 instanceof SSHError) throw error2;
+    let controller;
+    try {
+      controller = await remote(body, controllerProbe, {}, signal);
+    } catch (probe3) {
+      if (probe3.code !== "PAA_PYTHON_MISSING") throw probe3;
+      controller = { ready: false, managed: false, platform: "", version: "" };
+    }
+    if (controller.ready) throw error2;
+    return {
+      controller,
+      checks: [{ label: "\u8FDC\u7AEF Python", ok: false, detail: "\u8BF7\u5148\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12\u3002" }],
+      environments: [],
+      services: [],
+      gpus: [],
+      models: [],
+      python: "",
+      version: "",
+      source: null,
+      tunable: false,
+      deepReady: false,
+      deployment: { ready: false, checks: [] }
+    };
+  }
+}
+
+// src/release.py
+var release_default = `"""One SSH request. Only a fresh, verified staging tree may run bundled validators."""
+import base64
+import binascii
+import fcntl
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zlib
+
+
+DRIVERS = ('source-override-code', 'source-override-code-all-metrics')
+IDENTITY = ('owner', 'release', 'engineHash', 'runnerHash')
+SNAPSHOT = 'drivers/knowledge/kb/network/lxe-inference-optimization/'
+CATALOG_SHA256 = '6d1bad95395f9d5ab66ad96293d7bf36061d3a223bb23ca2352e0c6e1c014320'
+# Detached commit and SHA-256 of \`sha256sum\` records sorted by tracked path.
+# Unlike a Git status check this includes ignored additions, even under hidden paths.
+CHECKOUT = ('bea1b8e51c6f3073152bdcf9f7d63eff3e814504',
+            'a984e2a84a0f5b88f0de8e0dcbb93c9606714c557e2552e9543228696a7968d6')
+ENGINE_LIMIT = 16 * 1024 * 1024
+RUNNER_LIMIT = 1024 * 1024
+CORRUPT = '\u90E8\u7F72\u5185\u5BB9\u6216\u6743\u9650\u5DF2\u53D8\u5316\uFF0C\u5DF2\u4FDD\u7559\u539F\u7248\u672C\u3002\u8BF7\u68C0\u67E5\u8FDC\u7AEF\u5DE5\u4F5C\u533A\u3002'
+UNSAFE = '\u5DE5\u4F5C\u533A\u5FC5\u987B\u662F\u5F53\u524D\u7528\u6237\u79C1\u6709\u7684\u771F\u5B9E\u76EE\u5F55\uFF08\u6743\u9650 0700\uFF09\uFF0C\u4E0D\u80FD\u662F\u7B26\u53F7\u94FE\u63A5\u3002'
+BAD_CATALOG = '\u516C\u5F00\u7ECF\u9A8C\u76EE\u5F55\u4E0E\u53D1\u5E03\u5FEB\u7167\u4E0D\u7B26\u3002'
+BAD_ENGINE = '\u5185\u7F6E\u5F15\u64CE\u5305\u65E0\u6548\u3002\u8BF7\u91CD\u65B0\u5B89\u88C5\u63D2\u4EF6\u3002'
+
+
+class ReleaseError(ValueError):
+    pass
+
+
+def require(ok, message=CORRUPT):
+    if not ok:
+        raise ReleaseError(message)
+
+
+def private_directory(path, create=False):
+    if create:
+        path.mkdir(mode=0o700, exist_ok=True)
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    require(stat.S_ISDIR(info.st_mode) and info.st_uid == os.geteuid()
+            and stat.S_IMODE(info.st_mode) == 0o700, UNSAFE)
+    return True
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def decode(value, limit):
+    require(isinstance(value, str) and len(value) <= 4 * ((limit + 2) // 3), '\u90E8\u7F72\u5305\u5927\u5C0F\u8D85\u51FA\u9650\u5236\u3002')
+    try:
+        data = base64.b64decode(value, validate=True)
+    except (ValueError, binascii.Error):
+        raise ReleaseError('\u90E8\u7F72\u5305\u7F16\u7801\u65E0\u6548\u3002') from None
+    require(0 < len(data) <= limit, '\u90E8\u7F72\u5305\u4E3A\u7A7A\u6216\u8D85\u51FA\u9650\u5236\u3002')
+    return data
+
+
+def read_file(path, limit, *, checksum=False):
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+                and info.st_nlink == 1 and info.st_size <= limit)
+        if checksum and info.st_size > 256 * 1024:
+            return hashlib.file_digest(stream, 'sha256').hexdigest()
+        data = stream.read(limit + 1)
+        require(len(data) == info.st_size)
+        return digest(data) if checksum else data
+
+
+def engine_files(image):
+    # The packaged checkout is a tar of '.', including the shallow Git object database.
+    # Never apply archive permissions, links, devices, or extended attributes.
+    total = 0
+    with tarfile.open(fileobj=io.BytesIO(image), mode='r:gz') as tar:
+        for number, entry in enumerate(tar):
+            name = entry.name.removeprefix('./')
+            total += entry.size
+            require(number < 4096 and 0 <= entry.size <= ENGINE_LIMIT
+                    and total <= 64 * 1024 * 1024, BAD_ENGINE)
+            if name in ('', '.') and entry.isdir():
+                continue
+            parts = name.split('/')
+            require(len(parts) <= 24 and not any(p in ('', '.', '..') for p in parts)
+                    and '\\\\' not in name and not entry.issparse(), BAD_ENGINE)
+            if entry.isdir():
+                yield name, None, 0o700
+            else:
+                require(entry.type in (tarfile.REGTYPE, tarfile.AREGTYPE), BAD_ENGINE)
+                with tar.extractfile(entry) as stream:
+                    yield name, stream.read(), 0o700 if entry.mode & 0o100 else 0o600
+
+
+def layout(root, req, image, runner, install, checkout):
+    # Derive the expected tree from authenticated inputs even on status. A writable
+    # remote manifest is not itself a trust anchor. No archive member is extracted
+    # on status, and no existing release is ever repaired or updated in place.
+    files = {}
+
+    def put(name, data=None, mode=0o600, expected=None):
+        if name in files:
+            require(data is None and files[name] is None, BAD_ENGINE)
+            return
+        parent = name.rpartition('/')[0]
+        if parent:
+            put(parent)
+        path = root / name
+        if data is None:
+            files[name] = None
+            if install:
+                path.mkdir(mode=0o700)
+        elif isinstance(data, Path):
+            with data.open('rb') as source:
+                files[name] = (mode, os.fstat(source.fileno()).st_size, hashlib.file_digest(source, 'sha256').hexdigest())
+            if install:
+                with data.open('rb') as source, os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, mode), 'wb') as stream:
+                    shutil.copyfileobj(source, stream)
+        else:
+            sha = digest(data)
+            require(expected is None or sha == expected, '\u90E8\u7F72\u5305\u4E0E\u6240\u9009\u7248\u672C\u7684 SHA-256 \u4E0D\u7B26\u3002')
+            files[name] = (mode, len(data), sha)
+            if install:
+                with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, mode), 'wb') as stream:
+                    stream.write(data)
+
+    put('engine.tar.gz', image, expected=req['engineHash'])
+    put('runner.py', runner, expected=req['runnerHash'])
+    revision, checkout_sha256 = checkout
+    records = {}
+    for name, data, mode in engine_files(image):
+        put('engine/' + name, data, mode)
+        if name in ('.git/HEAD', '.git/shallow'):
+            require(data == (revision + '\\n').encode(), BAD_ENGINE)
+        if data is None or name.startswith('.git/'):
+            continue
+        sha = files['engine/' + name][2]
+        records[name] = sha
+        if name == SNAPSHOT + 'catalog.jsonl':
+            require(sha == CATALOG_SHA256, BAD_CATALOG)
+            ids = [json.loads(line)['network_id'] for line in io.BytesIO(data) if line.strip()]
+            require(len(ids) == len(set(ids)) == 905 and all(i.startswith('lxe:') for i in ids), BAD_CATALOG)
+    checksum = hashlib.sha256()
+    for name in sorted(records):
+        checksum.update(f'{records[name]}  {name}\\n'.encode())
+    # Pins sources.json, snapshot metadata, both driver toolsets and lookup scripts.
+    require(checksum.hexdigest() == checkout_sha256, BAD_ENGINE)
+    for name, entry in files.items():
+        if entry is None and name.startswith('engine/') and not name.startswith('engine/.git/'):
+            require(any(path.startswith(name[7:] + '/') for path in records) or name == 'engine/.git', BAD_ENGINE)
+    require(all(files.get('engine/.git/' + p) for p in ('HEAD', 'index', 'config', 'shallow')), BAD_ENGINE)
+
+    # Minimal PEP 405 venv: the stdlib stays in the base installation. No symlinks,
+    # activation scripts pointing at staging, pip, user site or dependency downloads.
+    base = Path(sys._base_executable).resolve(strict=True)
+    cfg = (f'home = {base.parent}\\ninclude-system-site-packages = false\\n'
+           f'version = {sys.version.split()[0]}\\nexecutable = {base}\\n')
+    put('venv/pyvenv.cfg', cfg.encode())
+    put('venv/lib/python3.12/site-packages')
+    put('venv/bin/python3', base, 0o700)
+    manifest = {k: req[k] for k in IDENTITY}
+    manifest['files'] = files
+    body = json.dumps(manifest, sort_keys=True, separators=(',', ':')).encode()
+    put('manifest.json', body)
+    manifest_hash = files['manifest.json'][2]
+    require(not req.get('manifestHash') or req['manifestHash'] == manifest_hash)
+    verify_tree(root, files)
+    return manifest_hash
+
+
+def verify_tree(root, expected):
+    # Git refreshes the stat cache in its index. Upstream driver invocations also
+    # generate bytecode; permit only regular cache files, never symlinks or tools.
+    count = 0
+
+    def visit(folder, prefix, cache=False):
+        nonlocal count
+        with os.scandir(folder) as children:
+            for child in children:
+                count += 1
+                require(count <= 12000)
+                name = prefix + child.name
+                info = child.stat(follow_symlinks=False)
+                require(info.st_uid == os.geteuid() and not info.st_mode & 0o022)
+                if cache:
+                    require(child.name.endswith('.pyc') and stat.S_ISREG(info.st_mode) and info.st_nlink == 1)
+                    continue
+                if name not in expected and name.startswith('engine/drivers/') and child.name == '__pycache__':
+                    require(stat.S_ISDIR(info.st_mode))
+                    visit(child.path, name + '/', True)
+                    continue
+                require(name in expected)
+                record = expected.pop(name)
+                if record is None:
+                    require(stat.S_ISDIR(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o700)
+                    visit(child.path, name + '/')
+                else:
+                    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1)
+                    if name == 'engine/.git/index':
+                        require(0 < info.st_size <= ENGINE_LIMIT)
+                        continue
+                    mode, size, sha = record
+                    require(stat.S_IMODE(info.st_mode) == mode and info.st_size == size
+                            and read_file(child.path, size, checksum=True) == sha)
+
+    visit(root, '')
+    require(not expected)
+
+
+def command(args, cwd, error, silent=True):
+    # Do not inherit Python search paths, Git overrides, filters or credentials.
+    env = dict(PATH=os.defpath, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_OPTIONAL_LOCKS='0', GIT_TERMINAL_PROMPT='0')
+    try:
+        result = subprocess.run(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL if silent else subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        raise ReleaseError(error) from None
+    require(result.returncode == 0 and not result.stdout, error)
+
+
+def check_git(root, fresh):
+    engine = root / 'engine'
+    git = ['git', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false']
+    command(git + ['rev-parse', '--verify', 'HEAD^{commit}'], engine, '\u9700\u8981 Git \u548C\u5B8C\u6574\u7684\u5185\u7F6E\u5F15\u64CE\u63D0\u4EA4\u3002')
+    bins = ['drivers/' + name + '/bin' for name in DRIVERS]
+    command(git + ['ls-files', '--error-unmatch', '--', *(d + '/run.py' for d in bins)], engine, CORRUPT)
+    if fresh:
+        command(git + ['status', '--porcelain', '--untracked-files=all', '--', *bins], engine,
+                '\u5185\u7F6E\u9A71\u52A8\u4E0E Git \u63D0\u4EA4\u4E0D\u4E00\u81F4\u3002', silent=False)
+
+
+def validate_staging(root):
+    python = root / 'venv/bin/python3'
+    command([python, '-I', '-B', '-c', 'import sys, pathlib, json, fcntl, subprocess; '
+             'assert sys.prefix != sys.base_prefix and pathlib.Path(sys.prefix).samefile("venv"); '
+             'compile(pathlib.Path("runner.py").read_bytes(), "runner.py", "exec")'], root,
+            '\u65E0\u6CD5\u542F\u52A8\u9694\u79BB\u7684 Python 3.12 \u6216\u89E3\u6790\u8C03\u4F18\u7A0B\u5E8F\u3002\u8BF7\u68C0\u67E5\u8FD0\u884C\u73AF\u5883\u3002')
+    command([python, '-I', '-B', '-S', '-c',
+             'import pathlib, sys; [compile(pathlib.Path(p).read_bytes(), p, "exec") for p in sys.argv[1:]]',
+             'engine/drivers/knowledge/lookup.py', 'engine/drivers/knowledge/kb_network.py',
+             'engine/api/research_capture.py', 'engine/tools/lt_capture/research.py', 'engine/tools/lt_capture/collect.py',
+             *(f'engine/drivers/{driver}/{tool}' for driver in DRIVERS for tool in
+               ('bin/run.py', 'bin/drive.py', 'bin/kb.py', 'bin/kb_draft.py', 'kb/tools/kb_validate.py'))],
+            root, '\u65E0\u6CD5\u89E3\u6790\u516C\u5F00\u7ECF\u9A8C\u67E5\u8BE2\u7A0B\u5E8F\u6216\u5185\u7F6E\u9A71\u52A8\u3002')
+
+
+def provision(req, workspace, root, runs, install, checkout):
+    home = Path.home()
+    require(home.is_absolute() and '..' not in home.parts and not home.is_symlink(), UNSAFE)
+    for path in (home / '.agh', workspace.parent, workspace):
+        if not private_directory(path, install):
+            raise ReleaseError('\u5F53\u524D\u7248\u672C\u5C1A\u672A\u90E8\u7F72\u3002')
+    lock = os.open(workspace, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if install:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ReleaseError('\u6B63\u5728\u90E8\u7F72\u5176\u4ED6\u7248\u672C\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002') from None
+            image = decode(req.get('engine'), ENGINE_LIMIT)
+            source = req.get('runner')
+            require(isinstance(source, str) and 0 < len(source) <= RUNNER_LIMIT, '\u8C03\u4F18\u7A0B\u5E8F\u65E0\u6548\u3002')
+            runner = source.encode()
+            require(len(runner) <= RUNNER_LIMIT, '\u90E8\u7F72\u5305\u65E0\u6548\u3002')
+        if not private_directory(root.parent, install):
+            raise ReleaseError('\u5F53\u524D\u7248\u672C\u5C1A\u672A\u90E8\u7F72\u3002')
+        if private_directory(root):
+            require(private_directory(runs.parent) and private_directory(runs))
+            if not install:
+                image = read_file(root / 'engine.tar.gz', ENGINE_LIMIT)
+                runner = read_file(root / 'runner.py', RUNNER_LIMIT)
+            manifest = layout(root, req, image, runner, False, checkout)
+            check_git(root, False)
+            return manifest, True
+        require(install, '\u5F53\u524D\u7248\u672C\u5C1A\u672A\u90E8\u7F72\u3002')
+        with tempfile.TemporaryDirectory(prefix='.stage-', dir=root.parent) as temp:
+            stage = Path(temp) / 'release'
+            stage.mkdir(mode=0o700)
+            manifest = layout(stage, req, image, runner, True, checkout)
+            check_git(stage, True)
+            validate_staging(stage)
+            private_directory(runs.parent, True)
+            private_directory(runs, True)
+            require(not private_directory(root))
+            stage.rename(root)
+        return manifest, False
+    finally:
+        os.close(lock)
+
+
+def handle(req, *, status_checkout=None):
+    require(req.get('action') in ('status', 'install'), '\u672A\u77E5\u90E8\u7F72\u64CD\u4F5C\u3002')
+    install = req['action'] == 'install'
+    # Only the appended S0 verifier can supply a historical pin, never a request field.
+    if status_checkout is not None:
+        require(not install and 'manifestHash' in req)
+    allowed = {'action', *IDENTITY}
+    allowed.update(('engine', 'runner') if install else ('manifestHash',))
+    require(req.keys() <= allowed, '\u90E8\u7F72\u8BF7\u6C42\u5305\u542B\u672A\u77E5\u5B57\u6BB5\u3002')
+    for key in (*IDENTITY, *(['manifestHash'] if 'manifestHash' in req else [])):
+        value = req.get(key)
+        require(isinstance(value, str) and re.fullmatch('[0-9a-f]{32}' if key == 'owner' else '[0-9a-f]{64}', value),
+                '\u90E8\u7F72\u6807\u8BC6\u65E0\u6548\u3002')
+    workspace = Path.home() / '.agh/paa' / req['owner']
+    root = workspace / 'releases' / req['release']
+    runs = workspace / 'runs' / req['release']
+    checks = []
+    result = dict(ready=False, workspace=str(workspace), release=req['release'], checks=checks, reused=False,
+                  driver=str(root / 'engine/drivers' / DRIVERS[0] / 'bin/run.py'), runs=str(runs),
+                  runner=str(root / 'runner.py'), interpreter=str(root / 'venv/bin/python3'))
+    try:
+        require(sys.version_info[:2] == (3, 12) and sys.platform in ('linux', 'darwin'), '\u90E8\u7F72\u9700\u8981 Python 3.12\u3002')
+        require(shutil.which('git', path=os.defpath), '\u8BF7\u5148\u5B89\u88C5 Git\u3002')
+        manifest, reused = provision(req, workspace, root, runs, install,
+                                     CHECKOUT if status_checkout is None else status_checkout)
+    except ReleaseError as exc:
+        detail = str(exc)
+    except (tarfile.TarError, zlib.error, EOFError, UnicodeError, NotImplementedError):
+        detail = '\u90E8\u7F72\u5305\u683C\u5F0F\u65E0\u6548\u6216\u5185\u5BB9\u4E0D\u5B8C\u6574\u3002'
+    except OSError:
+        detail = '\u65E0\u6CD5\u8BBF\u95EE\u90E8\u7F72\u6587\u4EF6\u3002\u8BF7\u68C0\u67E5\u8FDC\u7AEF\u76EE\u5F55\u6743\u9650\u3001\u53EF\u7528\u7A7A\u95F4\u548C\u6587\u4EF6\u5B8C\u6574\u6027\u3002'
+    else:
+        checks.append(dict(label='\u7248\u672C\u4E0E\u9A71\u52A8', ok=True, detail='\u5DF2\u6838\u5BF9\u5F15\u64CE\u3001Git \u63D0\u4EA4\u4E0E\u4E24\u5957\u9A71\u52A8\u3002'))
+        checks.append(dict(label='\u516C\u5F00\u7ECF\u9A8C', ok=True, detail='\u5DF2\u6838\u5BF9 905 \u6761\u516C\u5F00\u7ECF\u9A8C\u3001\u6765\u6E90\u4FE1\u606F\u4E0E\u79BB\u7EBF\u67E5\u8BE2\u7A0B\u5E8F\u3002'))
+        checks.append(dict(label='\u8C03\u4F18\u7A0B\u5E8F', ok=True, detail='\u5DF2\u6838\u5BF9\u9694\u79BB\u7684 Python 3.12 \u4E0E\u8C03\u4F18\u7A0B\u5E8F\u3002'))
+        result.update(ready=True, manifestHash=manifest, reused=reused)
+        return result
+    if install:
+        raise ValueError(detail)
+    checks.append(dict(label='\u8FDC\u7AEF\u90E8\u7F72', ok=False, detail=detail))
+    return result
+`;
+
 // src/datasets.py
 var datasets_default = `"""Private, content-addressed data shared by tuning and the fixed L3 protocol."""
 import base64
@@ -6781,510 +8100,6 @@ def dataset_handle(req):
         raise _Problem('\u65E0\u6CD5\u8BFB\u53D6\u6216\u540C\u6B65\u670D\u52A1\u5668\u6570\u636E\u96C6\uFF0C\u8BF7\u68C0\u67E5\u5DE5\u4F5C\u533A\u6743\u9650\u3001\u5DF2\u6709\u526F\u672C\u548C\u53EF\u7528\u7A7A\u95F4\u3002') from None
 `;
 
-// src/l3_site.py
-var l3_site_default = `"""L3 preflight and approved site materialization in the private job."""
-import fcntl
-import hashlib
-import json
-import os
-from pathlib import Path
-import re
-import selectors
-import shutil
-import signal
-import socket
-import stat
-import subprocess
-import sys
-import time
-
-
-_SITE_REV = 'baa9befa381511cd4d56f83980951e5a45fffc6d'
-_SITE_MAX = 128 * 1024 * 1024
-
-
-def _site_digest(obj):
-    return hashlib.sha256(json.dumps(obj, sort_keys=True, allow_nan=False, separators=(',', ':')).encode()).hexdigest()
-
-
-def _site_bytes(path, limit=_SITE_MAX):
-    with _regular(path) as stream:
-        info = os.fstat(stream.fileno())
-        if not 0 < info.st_size <= limit:
-            raise _Problem(f'{path.name} \u4E3A\u7A7A\u6216\u8D85\u8FC7 {limit // 1024} KiB\u3002')
-        data = stream.read(info.st_size + 1)
-        if len(data) != info.st_size or info.st_ctime_ns != os.fstat(stream.fileno()).st_ctime_ns:
-            raise _Problem('\u6587\u4EF6\u5728\u68C0\u6D4B\u671F\u95F4\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u3002')
-        return data
-
-
-def _site_external(value, blocked):
-    path = _absolute(value)
-    # The driver expands {root} in every string, including paths.
-    if ('{root}' in value or _sensitive(path) or path.resolve(strict=True) != path
-            or any(path.is_relative_to(p) or p.is_relative_to(path) for p in blocked)):
-        raise _Problem('\u8BF7\u4F7F\u7528\u5DE5\u4F5C\u533A\u5916\u3001\u4E0E\u5176\u4ED6\u8F93\u5165\u5206\u5F00\u4E14\u4E0D\u542B\u7B26\u53F7\u94FE\u63A5\u6216 {root} \u7684\u771F\u5B9E\u8DEF\u5F84\u3002')
-    return path
-
-
-def _site_clean(root, commit):
-    # Never run status/diff/update-index here. Compare the index and raw checkout
-    # to the commit without invoking any clean/smudge filters or textconv tools.
-    def git(*args):
-        return subprocess.check_output(['git', '-C', root, '-c', 'core.fsmonitor=false',
-                                        '-c', 'core.hooksPath=/dev/null', *args],
-                                       stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3,
-                                       env=dict(PATH=os.defpath, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
-                                                GIT_ALLOW_PROTOCOL='', GIT_OPTIONAL_LOCKS='0', GIT_NO_LAZY_FETCH='1',
-                                                GIT_NO_REPLACE_OBJECTS='1'))
-
-    # The official driver will later use Git diff to pin the launch. Reject local
-    # command configuration even when it didn't change any versioned files.
-    names = git('config', '--local', '--includes', '--name-only', '--list', '-z').lower().split(b'\\0')
-    if any(k.startswith((b'filter.', b'diff.', b'core.fsmonitor', b'core.hookspath', b'core.worktree',
-                         b'extensions.worktreeconfig')) for k in names):
-        raise _Problem('\u8BF7\u4F7F\u7528\u6CA1\u6709\u81EA\u5B9A\u4E49 Git \u8FC7\u6EE4\u5668\u3001\u94A9\u5B50\u6216\u5DE5\u4F5C\u6811\u91CD\u5B9A\u5411\u7684\u5B98\u65B9\u72EC\u7ACB\u68C0\u51FA\u3002')
-    if ((root / os.fsdecode(git('rev-parse', '--git-path', 'MERGE_HEAD').strip())).exists()
-            or git('ls-files', '--others', '--exclude-standard', '-z')):
-        return False
-    tree = git('ls-tree', '-r', '-z', commit).split(b'\\0')
-    index = git('ls-files', '--stage', '-z').split(b'\\0')
-    if len(tree) != len(index) or len(tree) <= 1:
-        return False
-    checked = {root}
-    for item, staged in zip(tree, index):
-        if not item:
-            continue
-        fields, name = item.split(b'\\t', 1)
-        mode, kind, oid = fields.split()
-        if staged != mode + b' ' + oid + b' 0\\t' + name:
-            return False
-        if name.startswith(b'python/sglang/'):
-            continue  # sg_source already compared this entire package to the tree.
-        path = root / os.fsdecode(name)
-        if path.parent not in checked:
-            if path.parent.resolve(strict=True) != path.parent or not path.is_relative_to(root):
-                return False
-            checked.add(path.parent)
-        if kind == b'commit':  # An uninitialized submodule is clean.
-            if path.is_symlink() or (path.exists() and (not path.is_dir() or any(path.iterdir()))):
-                return False
-            continue
-        if mode == b'120000':
-            data = os.fsencode(os.readlink(path))
-            blob = hashlib.sha1(b'blob %d\\0' % len(data) + data)
-        else:
-            with _regular(path) as stream:
-                info = os.fstat(stream.fileno())
-                if mode != (b'100755' if info.st_mode & stat.S_IXUSR else b'100644'):
-                    return False
-                blob = hashlib.sha1(b'blob %d\\0' % info.st_size)
-                hashlib.file_digest(stream, lambda: blob)
-        if blob.hexdigest().encode() != oid:
-            return False
-    return True
-
-
-def _site_sglang(req, engine, blocked):
-    lock = _document(engine / 'config/sglang.lock.json')
-    if lock['commit'] != _SITE_REV or lock['tag'] != 'v0.5.22':
-        raise _Problem('\u5F15\u64CE\u7248\u672C\u9501\u4E0D\u7B26\uFF0C\u8BF7\u91CD\u65B0\u521D\u59CB\u5316\u5DE5\u4F5C\u533A\u3002')
-    if not req.get('sourcePath') or not req.get('sourceHash'):
-        raise _Problem('\u5B89\u88C5\u7248\u4E0D\u80FD\u4F5C\u4E3A L3 \u539F\u7248\u3002\u8BF7\u68C0\u51FA\u5B98\u65B9 SGLang v0.5.22\uFF0C\u586B\u5199\u6E90\u7801\u8DEF\u5F84\u5E76\u91CD\u65B0\u68C0\u6D4B\u3001\u786E\u8BA4\u6307\u7EB9\u3002')
-    path = _site_external(req['sourcePath'], blocked)
-    grants = req.get('sharedPaths', '')
-    source = sg_source(str(path), shared_paths=grants, blocked=blocked)
-    if not source or source['commit'] != _SITE_REV or source['dirty'] is not False:
-        raise _Problem('\u8BF7\u68C0\u67E5\u7CFB\u7EDF Git\uFF0C\u5E76\u4F7F\u7528\u5E72\u51C0\u7684\u5B98\u65B9 SGLang v0.5.22\uFF08baa9befa3815\uFF09\u68C0\u51FA\uFF0C\u4E0D\u80FD\u4F7F\u7528\u4FEE\u6539\u7248\u6216\u5DF2\u5B89\u88C5\u5305\u3002')
-    root = _site_external(source['root'], blocked)
-    if (source['fingerprint'] != req['sourceHash'] or source['sharedPaths'] != grants or source['links']['external']
-            or Path(source['pythonPath']) != root / 'python' or path not in (root, root / 'python')):
-        raise _Problem('\u6E90\u7801\u6307\u7EB9\u6216\u5BFC\u5165\u8DEF\u5F84\u4E0D\u7B26\u3002\u8BF7\u4F7F\u7528\u72EC\u7ACB\u5B98\u65B9\u68C0\u51FA\uFF0C\u79FB\u9664\u5916\u90E8\u5171\u4EAB\u94FE\u63A5\u540E\u91CD\u65B0\u68C0\u6D4B\u3001\u786E\u8BA4\u3002')
-    if not _site_clean(root, _SITE_REV):
-        raise _Problem('\u8BF7\u4F7F\u7528\u65E0\u6682\u5B58\u3001\u672A\u8DDF\u8E2A\u6587\u4EF6\u3001\u672A\u5B8C\u6210\u5408\u5E76\u6216\u5DE5\u4F5C\u6811\u6539\u52A8\u7684\u5B98\u65B9 v0.5.22 \u68C0\u51FA\u3002')
-    return dict(path=str(root), pythonpath=source['pythonPath'], commit=_SITE_REV, fingerprint=source['fingerprint'])
-
-
-def _site_python(req, blocked):
-    if not req.get('python'):
-        raise _Problem('\u8BF7\u5728\u670D\u52A1\u5668\u73AF\u5883\u4E2D\u6307\u5B9A\u5DF2\u6709 SGLang \u865A\u62DF\u73AF\u5883\u7684 bin/python \u5E76\u91CD\u65B0\u68C0\u6D4B\u3002')
-    python = _absolute(req['python'])
-    root = _site_external(str(python.parent.parent), blocked)
-    binary = _site_external(str(python.resolve(strict=True)), blocked)
-    if (python.parent.name != 'bin' or python.parent.is_symlink() or ':' in str(python)
-            or not all(re.fullmatch(r'python(?:3(?:\\.\\d{1,2})?)?', p.name) for p in (python, binary))
-            or not os.access(python, os.X_OK)):
-        raise _Problem('\u8BF7\u9009\u62E9\u53EF\u6267\u884C\u7684 Linux \u865A\u62DF\u73AF\u5883 bin/python\u3002')
-    with _regular(binary) as stream:
-        if stream.read(4) != b'\\x7fELF':
-            raise _Problem('\u8BF7\u9009\u62E9 Linux Python \u4E8C\u8FDB\u5236\u7A0B\u5E8F\uFF0C\u4E0D\u652F\u6301\u542F\u52A8\u811A\u672C\u3002')
-    cfg = _site_bytes(root / 'pyvenv.cfg', 16384).decode('utf8')
-    version = re.search(r'(?m)^version(?:_info)?\\s*=\\s*(3\\.\\d+)\\b', cfg)
-    if not version:
-        raise _Problem('\u8BF7\u68C0\u67E5\u865A\u62DF\u73AF\u5883 pyvenv.cfg \u4E2D\u7684 Python \u7248\u672C\u3002')
-    folder = root / 'lib' / ('python' + version[1]) / 'site-packages'
-    versions = dict(python=version[1])
-    distributions = {'torch': 'torch', 'numpy': 'numpy', 'transformers': 'transformers',
-                     'flashinfer_python': 'flashinfer', 'sgl_kernel': 'sglang_kernel'}
-    for item in folder.glob('*.dist-info'):
-        name = item.name.partition('-')[0].lower()
-        if name not in distributions or item.is_symlink():
-            continue
-        with _regular(item / 'METADATA') as stream:
-            header = stream.read(4096).decode('ascii', 'replace')
-        package = re.search(r'(?im)^Name: ([\\w.-]+)\\r?$', header)
-        value = re.search(rf'(?m)^Version: ({_SG_VERSION})\\r?$', header)
-        if package and package[1].lower().replace('-', '_') == name and value:
-            versions[distributions[name]] = value[1]
-    missing = [p for p in ('torch', 'numpy', 'transformers') if p not in versions or not _sg_file(folder / p / '__init__.py', True)]
-    if missing:
-        raise _Problem('\u8BF7\u5728\u9009\u5B9A\u865A\u62DF\u73AF\u5883\u5B89\u88C5\u5B8C\u6574\u7684\u5305\uFF08\u542B\u7248\u672C\u5143\u6570\u636E\uFF09\uFF1A' + '\u3001'.join(missing))
-    # Read the build literals without importing packages or running the interpreter.
-    text = _site_bytes(folder / 'torch/version.py', 65536).decode('utf8')
-    cuda = re.search(r'''(?m)^cuda(?:\\s*:[^=\\n]+)?\\s*=\\s*['"](\\d+\\.\\d+)['"]''', text)
-    build = re.search(rf'''(?m)^__version__(?:\\s*:[^=\\n]+)?\\s*=\\s*['"]({_SG_VERSION})['"]''', text)
-    if build:
-        versions['torch'] = build[1]
-    if not cuda or '+cpu' in versions['torch']:
-        raise _Problem('\u8BF7\u4E3A\u6240\u9009\u865A\u62DF\u73AF\u5883\u5B89\u88C5\u4E0E NVIDIA \u9A71\u52A8\u517C\u5BB9\u7684 CUDA \u7248 PyTorch\u3002')
-    versions['cuda'] = cuda[1]
-    return versions
-
-
-def _site_nsys(req, blocked):
-    value = req.get('nsys') or shutil.which('nsys', path=_SYSTEM_PATH)
-    if not value:
-        raise _Problem('\u8BF7\u5B89\u88C5 NVIDIA Nsight Systems\uFF0C\u5E76\u586B\u5199 nsys \u53EF\u6267\u884C\u6587\u4EF6\u7684\u7EDD\u5BF9\u8DEF\u5F84\u3002')
-    path = _absolute(value)
-    binary = _site_external(str(path.resolve(strict=True)), blocked)
-    if path.name != 'nsys' or '{root}' in value or not _sg_file(binary) or not os.access(binary, os.X_OK):
-        raise _Problem('\u8BF7\u586B\u5199\u53EF\u6267\u884C\u7684 NVIDIA Nsight Systems nsys \u7EDD\u5BF9\u8DEF\u5F84\u3002')
-    return str(path)
-
-
-def _site_executable(target):
-    info = target.stat()
-    return str(target), info.st_dev, info.st_ino, info.st_size, info.st_ctime_ns
-
-
-def _ninja_version(binary, search):
-    env = dict(PATH=search, PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1')
-    deadline = time.monotonic() + 3
-    output = bytearray()
-    with _regular(binary) as stream, selectors.DefaultSelector() as poll:
-        # On Linux execute the checked file, not a later replacement at the same path.
-        fd = stream.fileno()
-        executable = Path(f'/proc/self/fd/{fd}') if os.uname().sysname == 'Linux' else binary
-        if executable.resolve(strict=True) != binary:
-            raise _Problem('\u68C0\u67E5\u671F\u95F4\u8DEF\u5F84\u53D1\u751F\u53D8\u5316')
-        with subprocess.Popen([binary, '--version'], executable=executable, pass_fds=(fd,),
-                              env=env, cwd='/', start_new_session=True, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
-            try:
-                poll.register(proc.stdout, selectors.EVENT_READ)
-                while poll.select(deadline - time.monotonic()):
-                    block = os.read(proc.stdout.fileno(), 129 - len(output))
-                    if not block:
-                        break
-                    output.extend(block)
-                    if len(output) > 128:
-                        raise _Problem('\u7248\u672C\u8F93\u51FA\u8FC7\u957F')
-                else:
-                    raise _Problem('\u67E5\u8BE2\u7248\u672C\u8D85\u65F6')
-                if proc.wait(timeout=deadline - time.monotonic()):
-                    raise _Problem('\u67E5\u8BE2\u7248\u672C\u5931\u8D25')
-            except subprocess.TimeoutExpired:
-                raise _Problem('\u67E5\u8BE2\u7248\u672C\u8D85\u65F6') from None
-            finally:
-                if proc.returncode is None:
-                    try:
-                        os.killpg(proc.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                    except PermissionError:
-                        # Darwin can report EPERM for an already exiting group.
-                        # Only accept that race if the child actually terminated.
-                        proc.wait(timeout=0.1)
-    if not re.fullmatch(rb'\\d+\\.\\d+(?:[.+_-][A-Za-z0-9]+)*\\r?\\n?', output):
-        raise _Problem('\u672A\u8FD4\u56DE\u6709\u6548\u7248\u672C\u53F7')
-    return output.decode('ascii').strip()
-
-
-def _site_ninja(req, blocked):
-    search = _inference_path(req['python'])
-    path = shutil.which('ninja', path=search)
-    if not path:
-        denied = shutil.which('ninja', mode=os.F_OK, path=search)
-        if denied:
-            raise _Problem(f'ninja \u4E0D\u53EF\u6267\u884C\uFF0C\u8BF7\u4FEE\u590D\u6267\u884C\u6743\u9650\u6216\u91CD\u65B0\u5B89\u88C5\uFF1A{denied}')
-        raise _Problem(f"\u672A\u627E\u5230 ninja\uFF0C\u8BF7\u5728\u63A8\u7406\u865A\u62DF\u73AF\u5883\u5B89\u88C5 ninja\uFF1A{Path(req['python']).with_name('ninja')}")
-    try:
-        binary = _site_external(str(Path(path).resolve(strict=True)), blocked)
-        if not _sg_file(binary) or not os.access(binary, os.X_OK):
-            raise _Problem('\u4E0D\u662F\u53EF\u8BFB\u3001\u53EF\u6267\u884C\u7684\u666E\u901A\u6587\u4EF6')
-        identity = _site_executable(binary)
-        detail = path
-        # Start and the worker rebuild the digest before trusting the executable.
-        # Only the explicitly approved check may run the version probe.
-        if req.get('action') == 'check':
-            version = _ninja_version(binary, search)
-            if Path(path).resolve(strict=True) != binary or _site_executable(binary) != identity:
-                raise _Problem('\u68C0\u67E5\u671F\u95F4\u6587\u4EF6\u53D1\u751F\u53D8\u5316')
-            detail = f'{path} \xB7 {version}'
-        return (path, identity), detail
-    except (_Problem, OSError, RuntimeError, subprocess.SubprocessError) as exc:
-        reason = str(exc) if isinstance(exc, _Problem) else '\u65E0\u6CD5\u6267\u884C ninja --version'
-        raise _Problem(f'{reason}\uFF0C\u8BF7\u68C0\u67E5\u8DEF\u5F84\u548C\u6743\u9650\u6216\u5728\u63A8\u7406\u865A\u62DF\u73AF\u5883\u91CD\u65B0\u5B89\u88C5 ninja\uFF1A{path}') from None
-
-
-def _site_executables(site):
-    return _site_digest({name: _site_executable(Path(site[name]).resolve(strict=True))
-                         for name in ('python', 'nsys')})
-
-
-def _site_model_identity(model):
-    # Check all top-level inputs, not just config.json. Bind large weights to their
-    # file identity; the engine separately validates their index, headers and sizes.
-    files = {}
-    for path in model.iterdir():
-        info = path.lstat()
-        if stat.S_ISDIR(info.st_mode):
-            continue
-        if not stat.S_ISREG(info.st_mode):
-            raise _Problem('\u6A21\u578B\u76EE\u5F55\u4E0D\u80FD\u5305\u542B\u94FE\u63A5\u6216\u7279\u6B8A\u6587\u4EF6\uFF0C\u8BF7\u4F7F\u7528\u771F\u5B9E\u7684\u672C\u5730\u6A21\u578B\u526F\u672C\u3002')
-        if path.suffix in ('.json', '.model', '.jinja', '.txt', '.safetensors'):
-            if not os.access(path, os.R_OK):
-                raise _Problem('\u6A21\u578B\u6587\u4EF6\u4E0D\u53EF\u8BFB\uFF0C\u8BF7\u68C0\u67E5\u6A21\u578B\u76EE\u5F55\u6743\u9650\u3002')
-            files[path.name] = (info.st_dev, info.st_ino, info.st_size, info.st_ctime_ns)
-    if not any(name in files and files[name][2] for name in ('tokenizer.json', 'tokenizer.model')):
-        raise _Problem('\u8BF7\u8865\u9F50\u672C\u5730 tokenizer.json \u6216 tokenizer.model\u3002')
-    if 'chat_template.jinja' not in files or not _site_bytes(model / 'chat_template.jinja', 2**21).decode('utf8').strip():
-        raise _Problem('\u751F\u6210 GSM8K \u8F93\u5165\u5FC5\u987B\u63D0\u4F9B\u6A21\u578B\u751F\u4EA7\u6A21\u677F chat_template.jinja\u3002')
-    return _site_digest(files)
-
-
-def _site_model(req, engine, tools, blocked):
-    model = _site_external(req['model'], blocked)
-    identity = _site_model_identity(model)
-    _document(model / 'config.json')
-    index = model / 'model.safetensors.index.json'
-    if index.exists() and (not index.is_file() or index.stat().st_size > _SITE_MAX):
-        raise _Problem('\u8BF7\u68C0\u67E5\u6A21\u578B\u6743\u91CD\u5206\u7247\u7D22\u5F15\u3002')
-    template = _document(engine / 'config/site.example.json')
-    # Keep only the shipped protocol and launch defaults. Even an exact match to
-    # the example model must go through the engine's custom-path reconstruction.
-    template['stack']['model'] = dict(path=str(model), name=None)
-    template['stack']['versions'] = {}
-    template['stack'].pop('gpu')
-    template['quality'] = {k: template['quality'][k] for k in ('max_new_tokens', 'concurrency', 'rounds_per_arm')}
-    template.update(remote_root=req['workspace'], remote_env={}, python=req['python'], gpus=req['gpus'])
-    site = tools['model_site'](template, str(model), len(req['gpus'].split(',')))
-    count, weight_bytes = tools['require_model'](site)
-    site['stack']['model']['input_identity_sha256'] = identity
-    return site, count, weight_bytes
-
-
-def _site_resources(req, tools):
-    indices = [int(i) for i in req['gpus'].split(',')]
-    if (not indices or len(set(indices)) != len(indices) or min(indices) < 0
-            or ','.join(map(str, indices)) != req['gpus']):
-        raise _Problem('\u8BF7\u9009\u62E9\u4E0D\u91CD\u590D\u7684\u7269\u7406 GPU \u7F16\u53F7\u3002')
-    port = req['port']
-    if type(port) is not int or not 1024 <= port <= 65535:
-        raise _Problem('\u8BF7\u9009\u62E9 1024 \u81F3 65535 \u7684\u7A7A\u95F2\u670D\u52A1\u7AEF\u53E3\u3002')
-    for marker in Path(req['runs']).glob('????????-api-*/.api-gpu-reservation.json'):
-        if marker.is_symlink() or marker.parent.is_symlink():
-            continue
-        if not marker.is_file() or marker.stat().st_size > 2**21:
-            raise _Problem('\u4EFB\u52A1\u76EE\u5F55\u4E2D\u7684 GPU \u9884\u7559\u8BB0\u5F55\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5\u5DF2\u6709\u4EFB\u52A1\u3002')
-    pending, ports = tools['pending_gpus'](req['runs'])
-    if pending.intersection(indices) or port in ports:
-        raise _Problem('\u6240\u9009 GPU \u6216\u7AEF\u53E3\u5DF2\u88AB\u5F85\u542F\u52A8\u7684 S0 \u9884\u7559\uFF0C\u8BF7\u7B49\u5F85\u6216\u91CD\u65B0\u9009\u62E9\u3002')
-    # gpu_lock.status() would create the lock directory and open every lock for
-    # append. Probe only the requested resources, without taking an execution lock.
-    lock_dir = Path(os.getenv('SCHEME_A_LOCK_DIR', '/var/tmp/scheme-a-locks'))
-    for resource in [*(f'gpu{i}' for i in indices), f'port{port}']:
-        try:
-            with _regular(lock_dir / (resource + '.lock')) as stream:
-                fcntl.flock(stream, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        except FileNotFoundError:
-            continue
-        except BlockingIOError:
-            raise _Problem(f'{resource} \u5DF2\u88AB\u5B9E\u9A8C\u9501\u5B9A\uFF0C\u8BF7\u7B49\u5F85\u6216\u91CD\u65B0\u9009\u62E9\u3002') from None
-    try:
-        with socket.socket() as sock:
-            sock.bind(('127.0.0.1', port))
-    except OSError:
-        raise _Problem(f'\u65E0\u6CD5\u7ED1\u5B9A 127.0.0.1:{port}\uFF0C\u8BF7\u9009\u62E9\u5176\u4ED6\u7A7A\u95F2\u7AEF\u53E3\u3002') from None
-    return indices
-
-
-def _site_devices(tools, indices):
-    # The engine invokes nvidia-smi by name. A selected venv must not be able to
-    # supply it during inspection, even if the host has no NVIDIA utilities.
-    previous = os.environ.get('PATH')
-    os.environ['PATH'] = _SYSTEM_PATH
-    try:
-        return _site_inventory(tools, indices)
-    finally:
-        if previous is None:
-            del os.environ['PATH']
-        else:
-            os.environ['PATH'] = previous
-
-
-def _site_inventory(tools, indices):
-    # gpu_devices intersects the NVIDIA mask and real CUDA driver UUIDs (including
-    # reordered devices). Never substitute a different idle card or an ordinal.
-    devices = {c['index']: c for c in tools['gpu_devices']()}
-    if any(i not in devices for i in indices):
-        raise _Problem('\u6240\u9009 GPU \u4E0D\u53EF\u89C1\uFF0C\u8BF7\u6838\u5BF9\u7269\u7406\u7F16\u53F7\u3001\u5BB9\u5668\u5206\u914D\u548C CUDA_VISIBLE_DEVICES\u3002')
-    cards = [devices[i] for i in indices]
-    profile = tools['gpu_profile'](cards)
-    if not profile['driver_version'] or len(set(profile['uuids'])) != len(indices):
-        raise _Problem('\u65E0\u6CD5\u786E\u5B9A\u9A71\u52A8\u7248\u672C\u6216 GPU \u552F\u4E00\u6807\u8BC6\uFF0C\u8BF7\u68C0\u67E5 nvidia-smi\u3002')
-    query = tools['gpu_query']
-    mig = {(idx, uid): mode for idx, uid, mode in query('--query-gpu=index,uuid,mig.mode.current')}
-    apps = {uid for uid, in query('--query-compute-apps=gpu_uuid')}
-    if any(not re.fullmatch(r'GPU-[a-fA-F0-9-]+', uid) for uid in apps):
-        raise _Problem('\u65E0\u6CD5\u8BC6\u522B GPU \u8BA1\u7B97\u8FDB\u7A0B\uFF0C\u8BF7\u68C0\u67E5 nvidia-smi \u8F93\u51FA\u3002')
-    for card in cards:
-        idx, uid = str(card['index']), card['uuid']
-        row = [idx, uid, card['memory_free_mib'], card['memory_used_mib'], card['utilization_pct'], mig.get((idx, uid))]
-        _device(idx, ','.join(map(str, row)), uid in apps, os.environ)
-    return cards, profile
-
-
-def _site_gsm(req, engine):
-    if req.get('datasetId') != _DATASET_GSM:
-        raise _Problem('L3 \u4EC5\u652F\u6301\u5185\u7F6E GSM8K-1319 \u6570\u636E\u96C6\u3002')
-    workspace = _absolute(req['workspace'])
-    tasks, suffix = _dataset_source(workspace, _DATASET_GSM)
-    root = workspace / 'datasets' / _DATASET_GSM
-    grading = _site_bytes(engine / 'benchmarks/gsm8k/grading.py')
-    grader = {}
-    exec(grading, grader)
-    for i, task in enumerate(tasks, 1):
-        if (not isinstance(task, dict) or not isinstance(task.get('question'), str) or not task['question'].strip()
-                or not isinstance(task.get('answer'), str) or grader['grade'](task['answer']) is None):
-            raise _Problem(f'GSM8K \u7B2C {i} \u9898\u7F3A\u5C11 question \u6216\u5B8C\u6574 answer\uFF08\u542B #### \u6570\u503C\uFF09\u3002')
-    return dict(root=str(root), tasks=_DATASET_GSM, plan=_DATASET_PLAN,
-                suffix=suffix, grader=hashlib.sha256(grading).hexdigest(),
-                outputTasks=hashlib.sha256((json.dumps(tasks, ensure_ascii=False) + '\\n').encode()).hexdigest())
-
-
-def l3_plan(req, engine):
-    checks = []
-
-    def check(label, operation, success, failure):
-        try:
-            value = operation()
-            detail = success(value)
-        except (ValueError, OSError, TypeError, KeyError, AttributeError, IndexError, RuntimeError,
-                OverflowError, subprocess.SubprocessError) as exc:
-            # Do not return exception payloads from the filesystem or JSON parser.
-            if isinstance(exc, _Problem) or (type(exc) is ValueError and re.match('[\u4E00-\u9FA5]', str(exc))):
-                failure = str(exc)[:300]
-            checks.append(dict(label=label, ok=False, detail=failure))
-            return None
-        checks.append(dict(label=label, ok=True, detail=detail))
-        return value
-
-    tools = l3_model_tools(engine)
-    linux = sys.platform == 'linux' and sys.version_info[:2] == (3, 12)
-    checks.append(dict(label='\u5B9E\u9A8C\u4E3B\u673A', ok=linux, detail='Linux \xB7 Python 3.12' if linux else '\u9700\u8981 Linux \u548C Python 3.12 \u5DE5\u4F5C\u533A\u3002'))
-    blocked = (Path(req['workspace']), Path.home() / '.agh/paa')
-    external = (*blocked, Path(req['model']))
-    source = check('\u5B98\u65B9 SGLang', lambda: _site_sglang(req, engine, external),
-                   lambda s: 'v0.5.22 \xB7 ' + s['path'], '\u8BF7\u68C0\u67E5\u5B98\u65B9 Git \u68C0\u51FA\u3001\u5DE5\u4F5C\u6811\u53CA\u8BFB\u53D6\u6743\u9650\u3002')
-    versions = check('\u63A8\u7406\u865A\u62DF\u73AF\u5883', lambda: _site_python(req, external),
-                     lambda v: ' \xB7 '.join(f'{k} {x}' for k, x in v.items()) + '\uFF08\u53EA\u8BFB\u68C0\u67E5\uFF09',
-                     '\u8BF7\u68C0\u67E5 bin/python\u3001pyvenv.cfg \u53CA\u865A\u62DF\u73AF\u5883\u4E2D\u7684 CUDA \u7248 PyTorch\u3001NumPy\u3001Transformers\u3002')
-    if versions:
-        ninja = check('ninja', lambda: _site_ninja(req, external), lambda result: result[1],
-                      '\u8BF7\u5728\u63A8\u7406\u865A\u62DF\u73AF\u5883\u5B89\u88C5 ninja\uFF0C\u5E76\u68C0\u67E5 bin/ninja \u7684\u6267\u884C\u6743\u9650\u3002')
-    nsys = check('Nsight Systems', lambda: _site_nsys(req, external), str, '\u8BF7\u5B89\u88C5 Nsight Systems \u5E76\u6307\u5B9A\u53EF\u6267\u884C\u7684 nsys \u8DEF\u5F84\u3002')
-    model = check('\u6A21\u578B\u4E0E\u8D1F\u8F7D\u534F\u8BAE', lambda: _site_model(req, engine, tools, blocked),
-                  lambda m: f"{m[0]['stack']['model']['quant']} \xB7 {m[1]} \u4E2A\u6743\u91CD\u6587\u4EF6 \xB7 {m[2]/2**30:.2f} GiB",
-                  '\u8BF7\u68C0\u67E5\u6A21\u578B\u914D\u7F6E\u3001safetensors \u6743\u91CD\u3001\u5206\u8BCD\u5668\u548C\u751F\u4EA7\u6A21\u677F chat_template.jinja\u3002')
-    gsm = check('\u5185\u7F6E GSM8K-1319', lambda: _site_gsm(req, engine),
-                lambda _: '\u539F\u59CB\u9898\u5E93\u548C\u63D0\u793A\u8BCD\u534F\u8BAE\u5DF2\u6821\u9A8C\uFF0C1319 \u9053\u9898\u7684\u53C2\u8003\u7B54\u6848\u5747\u53EF\u8BC4\u5206\u3002',
-                '\u65E0\u6CD5\u6821\u9A8C\u5185\u7F6E GSM8K-1319\uFF0C\u8BF7\u68C0\u67E5\u670D\u52A1\u5668\u4E0A\u7684\u6570\u636E\u96C6\u548C\u8FD0\u884C\u5668\u3002')
-    indices = check('GPU \u9884\u7559\u4E0E\u670D\u52A1\u7AEF\u53E3', lambda: _site_resources(req, tools),
-                    lambda _: f"GPU {req['gpus']} \xB7 127.0.0.1:{req['port']} \u53EF\u7528\uFF0C\u672A\u5360\u7528\u8D44\u6E90\u3002",
-                    '\u8BF7\u68C0\u67E5\u5361\u53F7\u3001\u7AEF\u53E3\u3001\u4EFB\u52A1\u76EE\u5F55\u548C GPU \u9501\u76EE\u5F55\u6743\u9650\u3002')
-    if indices:
-        devices = check('\u7269\u7406 GPU', lambda: _site_devices(tools, indices),
-                        lambda d: f"{d[1]['model']} \xD7 {len(indices)} \xB7 {d[1]['sm']} \xB7 \u7A7A\u95F2",
-                        '\u8BF7\u68C0\u67E5 nvidia-smi\u3001\u8BBE\u5907\u5206\u914D\u3001\u663E\u5B58\u3001MIG \u548C\u8BA1\u7B97\u8FDB\u7A0B\u3002')
-        if model and devices:
-            cards, profile = devices
-            site = tools['allocated_site'](model[0], indices, req['port'], profile)
-            check('\u9759\u6001\u663E\u5B58\u9884\u7B97', lambda: tools['check_group_memory'](site, [cards], len(indices), model[2]),
-                  lambda _: '\u6240\u9009\u6BCF\u5F20\u5361\u6EE1\u8DB3\u6743\u91CD\u9884\u7B97\uFF1B\u7F13\u5B58\u4E0E\u5B9E\u9645\u52A0\u8F7D\u7531 S0 \u9A8C\u8BC1\u3002', '\u8BF7\u91CA\u653E\u663E\u5B58\u6216\u589E\u52A0\u540C\u578B\u53F7 GPU\u3002')
-    if not all(item['ok'] for item in checks):
-        return dict(ready=False, checks=checks, preview={}, planHash='')
-    site.update(sglang=source, nsys=nsys)
-    site['stack']['versions'].update(versions)
-    site['executables_sha256'] = _site_executables(site)
-    preview = dict(model=req['model'], quant=site['stack']['model']['quant'], gpus=req['gpus'], port=req['port'],
-                   python=site['python'], sourcePath=source['path'], nsys=nsys, datasetId=_DATASET_GSM,
-                   benchmark='GSM8K (1319) \xB7 512 tokens \xB7 \u5173\u95ED\u601D\u8003\u6A21\u5F0F', serverArgs=site['server']['args'])
-    identity = dict(site=site, gsm=gsm, release=req['release'], runs=req['runs'], ninja=ninja[0])
-    return dict(ready=True, checks=checks, planHash=_site_digest(identity), preview=preview,
-                site=site, gsm=gsm, uuids=profile['uuids'])
-
-
-def _site_quality(folder, site, gsm, vocab):
-    if folder.resolve(strict=True) != folder:
-        raise _Problem('\u8BC4\u6D4B\u76EE\u5F55\u4E0D\u80FD\u6307\u5411\u5176\u4ED6\u4F4D\u7F6E\u3002')
-    inputs, tasks, grader = (folder / n for n in ('full-inputs.json', 'full-tasks.json', 'grading.py'))
-    data = _site_bytes(inputs)
-    sha = hashlib.sha256(data).hexdigest()
-    provenance = _document(folder / 'provenance.json')
-    model = site['stack']['model']['path']
-    expected = dict(model=model, chat_template=str(Path(model) / 'chat_template.jinja'),
-                    tasks_source=str(Path(gsm['root']) / 'full-tasks.json'), tasks_sha256=gsm['tasks'],
-                    input_sha256=sha, prompt_suffix=gsm['suffix'], n_tasks=1319,
-                    max_new_tokens=site['quality']['max_new_tokens'], ctx=site['workload']['ctx'])
-    if (any(provenance.get(k) != v for k, v in expected.items()) or provenance.get('enable_thinking') is not False
-            or provenance.get('template_check_default_vs_production') not in ('identical', 'DIFFERS')
-            or hashlib.sha256(_site_bytes(tasks)).hexdigest() != gsm['outputTasks']
-            or hashlib.sha256(_site_bytes(grader)).hexdigest() != gsm['grader']):
-        raise _Problem('GSM8K \u8F93\u5165\u3001\u9898\u76EE\u3001\u6A21\u677F\u3001\u8BC4\u5206\u7A0B\u5E8F\u6216\u751F\u6210\u8BB0\u5F55\u4E0E\u786E\u8BA4\u7684\u534F\u8BAE\u4E0D\u4E00\u81F4\u3002')
-    rows = json.loads(data)
-    if (not isinstance(rows, list) or len(rows) != 1319
-            or any(not isinstance(row, list) or not row or len(row) + expected['max_new_tokens'] > 4096
-                   or any(type(token) is not int or not 0 <= token < vocab for token in row) for row in rows)
-            or max(map(len, rows)) != provenance.get('max_prompt_tokens')):
-        raise _Problem('GSM8K \u7F16\u7801\u6570\u91CF\u3001\u8BCD\u5143\u8303\u56F4\u6216\u4E0A\u4E0B\u6587\u957F\u5EA6\u4E0D\u7B26\u5408\u534F\u8BAE\u3002')
-    return dict(site['quality'], inputs=str(inputs), tasks=str(tasks), grader=str(grader), input_sha256=sha)
-
-
-def l3_build(req, engine, job, plan, execute):
-    site, gsm = plan['site'], plan['gsm']
-    model = Path(site['stack']['model']['path'])
-    if (not plan['ready'] or site['python'] != req['python'] or str(model) != req['model']
-            or model.resolve(strict=True) != model or job.resolve(strict=True) != job
-            or _site_model_identity(model) != site['stack']['model']['input_identity_sha256']
-            or _site_executables(site) != site['executables_sha256'] or _site_gsm(req, engine) != gsm):
-        raise _Problem('\u8BC4\u6D4B\u8F93\u5165\u8DEF\u5F84\u6216\u6A21\u578B\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u5E76\u786E\u8BA4\u3002')
-    folder = job / 'quality'
-    folder.mkdir(mode=0o700)
-    execute([site['python'], '-I', '-B', engine / 'benchmarks/gsm8k/build_inputs.py',
-             '--src', gsm['root'], '--model', model, '--out', folder], cwd=engine, timeout=300)
-    if (model.resolve(strict=True) != model or _site_model_identity(model) != site['stack']['model']['input_identity_sha256']
-            or _site_gsm(req, engine) != gsm):
-        raise _Problem('\u6A21\u578B\u6216 GSM8K \u539F\u59CB\u6587\u4EF6\u5728\u751F\u6210\u671F\u95F4\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u3002')
-    vocab = l3_model_tools(engine)['model_info'](model)['vocab_size']
-    quality = _site_quality(folder, site, gsm, vocab)
-    path = job / 'site.json'
-    with path.open('x', encoding='utf8') as stream:
-        json.dump(dict(site, quality=quality), stream, ensure_ascii=False, allow_nan=False, indent=1)
-        stream.write('\\n')
-    return path
-`;
-
 // src/l3_smoke.py
 var l3_smoke_default = `"""Bootstrap a reference using the released PAA driver. Registration is a separate action."""
 import hashlib
@@ -7298,7 +8113,6 @@ import time
 
 _S0_APPROVAL = '\u786E\u8BA4 GSM8K\uFF081319 \u9898\uFF09\u3001\u6240\u9009\u663E\u5361\u4E0E\u542F\u52A8\u53C2\u6570\uFF0C\u6267\u884C 41 \u8BF7\u6C42\u5192\u70DF'
 _S0_PROTOCOL = 'GSM8K (1319 questions)'
-_S0_COMMIT = 'baa9befa381511cd4d56f83980951e5a45fffc6d'
 _S0_INPUTS = {'benchmark-selection': 'benchmark_selection', 'workload': 'workload',
               'workload-dev': 'dev_workload', 'probes': 'probe'}
 _S0_QUALITY = {'inputs': 'full-inputs.json', 'tasks': 'full-tasks.json', 'grader': 'grading.py'}
@@ -7341,9 +8155,10 @@ def _s0_launch(site, confirmation):
               and confirmation['gpus'] == site['gpus'] and confirmation['server_args'] == identity['args']
               and confirmation['server_env'] == identity['env'], '\u542F\u52A8\u786E\u8BA4\u4E0E\u7AD9\u70B9\u4E0D\u4E00\u81F4')
     source = confirmation['sglang_source']
-    _s0_check(sg['commit'] == _S0_COMMIT and source == dict(path=sg['path'], commit=_S0_COMMIT,
-              clean=True, merge_in_progress=False, changed_files=0, untracked_files=0, dirty_sha256=None),
-              '\u8BF7\u4F7F\u7528\u672A\u4FEE\u6539\u7684 SGLang v0.5.22 \u5B98\u65B9\u6E90\u7801')
+    _s0_check(re.fullmatch('[a-f0-9]{40}', sg['commit'])
+              and source == dict(path=sg['path'], commit=sg['commit'], clean=True, merge_in_progress=False,
+                                 changed_files=0, untracked_files=0, dirty_sha256=None),
+              '\u8BF7\u4F7F\u7528\u9884\u68C0\u65F6\u786E\u8BA4\u7684\u5E72\u51C0 SGLang \u6E90\u7801\u63D0\u4EA4')
     return source
 
 
@@ -7386,7 +8201,7 @@ def l3_smoke(req, engine, job, site_file, execute, progress):
                         blocked=(Path(req['workspace']), Path(req['model'])))
     _s0_check(current and current['fingerprint'] == req['sourceHash'] and current['dirty'] is False
               and current['root'] == site['sglang']['path'] and current['pythonPath'] == site['sglang']['pythonpath']
-              and current['commit'] == _S0_COMMIT, 'SGLang \u6E90\u7801\u53D1\u751F\u53D8\u5316')
+              and current['commit'] == site['sglang']['commit'], 'SGLang \u6E90\u7801\u53D1\u751F\u53D8\u5316')
     tools = l3_model_tools(engine)
     _, size = tools['require_model'](site)
     # drive.py supports session resume; this approval always requires a fresh measurement.
@@ -7635,7 +8450,7 @@ def _l3_lock(folder):
         os.close(fd)
 
 
-def _l3_spawn(req, root, release):
+def _l3_spawn(req, root, release, preview):
     if sys.platform != 'linux':
         raise _Problem('\u9996\u6B21 S0 \u9700\u8981 Linux GPU \u670D\u52A1\u5668\u3002')
     runner, python = release / 'runner.py', release / 'venv/bin/python3'
@@ -7643,6 +8458,7 @@ def _l3_spawn(req, root, release):
         raise _Problem('\u5DE5\u4F5C\u533A\u89E3\u91CA\u5668\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u521D\u59CB\u5316\u3002')
     job = root / req['id']
     state = dict(id=job.name, binding=req['binding'], status='queued', step='check', model=req['model'],
+                 sourceCommit=preview['sourceCommit'], sourceOfficial=preview['sourceOfficial'],
                  gpus=req['gpus'], port=req['port'], log=str(job / 'worker.log'))
     with _regular(runner) as script:
         if os.fstat(script.fileno()).st_size > 1048576 or hashlib.sha256(script.read()).hexdigest() != req['runnerHash']:
@@ -7682,6 +8498,7 @@ def _l3_review_job(req, job, state):
                 or _site_executables(template) != template['executables_sha256']
                 or _site_model_identity(model) != template['stack']['model']['input_identity_sha256']):
             raise _Problem('\u6A21\u578B\u3001\u6E90\u7801\u6216\u8FD0\u884C\u73AF\u5883\u4E0E\u5192\u70DF\u65F6\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u3002')
+        _site_verify_versions(req, blocked, template)
         l3_register(req, run, _l3_executor(job, req['python']))
         state.update(status='sealed', step='sealed')
         _save(job, state)
@@ -7703,7 +8520,7 @@ def _l3_dispatch(req):
         plan = l3_plan(req, engine)
         return {key: plan[key] for key in ('ready', 'checks', 'preview', 'planHash')}
     if action == 'start':
-        _l3_plan(req, engine)
+        preview = _l3_plan(req, engine)['preview']
     root = workspace / 'bootstrap' / req['release']
     for folder in (root.parent, root):
         if action == 'start':
@@ -7721,7 +8538,7 @@ def _l3_dispatch(req):
         elif current.exists():
             ident = _document(current)['id']
         elif action == 'start':
-            return _l3_spawn(req, root, release)
+            return _l3_spawn(req, root, release, preview)
         else:
             return {'status': 'idle'}
         if not _ID.fullmatch(ident):
@@ -7731,7 +8548,7 @@ def _l3_dispatch(req):
         if action == 'start':
             if state['status'] in _ACTIVE:
                 raise _Problem('\u5DF2\u6709 S0 \u6B63\u5728\u8FD0\u884C\uFF0C\u8BF7\u5237\u65B0\u67E5\u770B\u8FDB\u5EA6\u3002')
-            return _l3_spawn(req, root, release)
+            return _l3_spawn(req, root, release, preview)
         if action == 'status':
             if state['status'] in ('review', 'sealed') and state['binding'] != req['binding']:
                 return dict(status='failed', reason='\u670D\u52A1\u5668\u914D\u7F6E\u5DF2\u53D8\u66F4\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u5E76\u6267\u884C\u9996\u6B21 S0\u3002')
@@ -7937,10 +8754,7 @@ def _check_environment(req, state, driver):
     # inference environment, the old driver, a grader or a GPU probe.
     _site_nsys(site, external)
     require(_site_executables(site) == site['executables_sha256'], '\u63A8\u7406\u89E3\u91CA\u5668\u6216 Nsight Systems \u5DF2\u53D8\u5316\u3002')
-    versions = _site_python(req, external)
-    recorded = site['stack']['versions']
-    require(all(recorded.get(key) == versions.get(key) for key in versions.keys() | {'flashinfer', 'sglang_kernel'}),
-            '\u63A8\u7406\u73AF\u5883\u4F9D\u8D56\u7248\u672C\u4E0E\u539F S0 \u4E0D\u4E00\u81F4\u3002')
+    _site_verify_versions(req, external, site)
 
 
 def handle(req):
@@ -7974,12 +8788,12 @@ function l3Target(config) {
   return { workspace, release: release4, manifestHash, driver, interpreter, runs: runs2, python, sourcePath, sourceHash, sharedPaths };
 }
 var digest = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-var driverPath = (root2) => `${root2}/engine/drivers/source-override-code/bin/run.py`;
+var driverPath = (root3) => `${root3}/engine/drivers/source-override-code/bin/run.py`;
 function checkInstallation(config, owner) {
   const { workspace, release: release4, manifestHash, requestedRuns, executionRelease = release4 } = config;
-  const root2 = `${workspace}/releases/${release4}`;
+  const root3 = `${workspace}/releases/${release4}`;
   const parent = requestedRuns ? posix.join(requestedRuns, owner) : `${workspace}/runs`;
-  if (!config.managed || config.mode !== "ssh" || !workspace?.endsWith(`/.agh/paa/${owner}`) || !digest(release4) || !digest(manifestHash) || !digest(executionRelease) || config.driver !== driverPath(root2) || config.interpreter !== `${root2}/venv/bin/python3` || config.runner !== `${root2}/runner.py` || config.runs !== `${parent}/${executionRelease}`) {
+  if (!config.managed || config.mode !== "ssh" || !workspace?.endsWith(`/.agh/paa/${owner}`) || !digest(release4) || !digest(manifestHash) || !digest(executionRelease) || config.driver !== driverPath(root3) || config.interpreter !== `${root3}/venv/bin/python3` || config.runner !== `${root3}/runner.py` || config.runs !== `${parent}/${executionRelease}`) {
     throw new SetupError("\u5DE5\u4F5C\u533A\u3001\u7248\u672C\u6216\u5B9E\u9A8C\u8F93\u51FA\u76EE\u5F55\u4E0E\u5B89\u88C5\u8BB0\u5F55\u4E0D\u4E00\u81F4\u3002");
   }
 }
@@ -7992,21 +8806,21 @@ function originalSeal(config) {
   return { id, seal, release: release4, manifestHash };
 }
 function compatibility(owner, { engineHash: engineHash2, tuner: tuner2 }) {
-  const program = [tuner2, release_default, compatibility_default].join("\n");
+  const program2 = [tuner2, release_default, compatibility_default].join("\n");
   async function verify2(config, signal) {
     checkInstallation(config, owner);
     const { id, seal, release: release4, manifestHash } = originalSeal(config);
-    const root2 = `${config.workspace}/releases/${release4}`;
+    const root3 = `${config.workspace}/releases/${release4}`;
     const target = l3Target({
       ...config,
       release: release4,
       manifestHash,
-      driver: driverPath(root2),
-      interpreter: `${root2}/venv/bin/python3`
+      driver: driverPath(root3),
+      interpreter: `${root3}/venv/bin/python3`
     });
     const binding = sha256(JSON.stringify(target));
     const { site, reference } = config;
-    const result = await remote(config, program, {
+    const result = await remote(config, program2, {
       ...target,
       l3: true,
       action: "verify",
@@ -8068,22 +8882,22 @@ var engineHash = engineImage.sha256;
 var installerHash = sha256(release_default);
 var release3 = sha256(JSON.stringify([engineHash, runnerHash, installerHash]));
 var releaseArgs = (owner) => ({ owner, engineHash, runnerHash, release: release3 });
-var inventory = ({ python, sourcePath, sharedPaths, modelPath, site, reference, ...ssh }, signal) => remote(ssh, discover, { python, sourcePath, sharedPaths, modelPath, site, reference }, signal);
+var inventory = ({ python, sourcePath, sharedPaths, modelPath, site, reference, ...ssh2 }, signal) => remote(ssh2, discover, { python, sourcePath, sharedPaths, modelPath, site, reference }, signal);
 var sourceChanged = "SGLang \u6E90\u7801\u3001\u63D0\u4EA4\u6216\u89E3\u91CA\u5668\u5DF2\u53D8\u5316\u3002\u8BF7\u5728\u670D\u52A1\u5668\u73AF\u5883\u4E2D\u91CD\u65B0\u68C0\u6D4B\u5E76\u521D\u59CB\u5316\uFF0C\u786E\u8BA4\u540E\u518D\u8C03\u4F18\u3002";
 function matchesSource(selection, { source, python, sourceIssue }) {
   if (sourceIssue || (selection.sharedPaths || "") !== (source?.sharedPaths || "")) return false;
   if (!source) return !selection.sourcePath && !selection.sourceHash;
   return selection.sourcePath === source.pythonPath && selection.sourceHash === source.fingerprint && selection.python === python;
 }
-async function deployment(ssh, owner, signal, manifestHash) {
-  return remote(ssh, release_default, { action: "status", ...releaseArgs(owner), manifestHash }, signal);
+async function deployment(ssh2, owner, signal, manifestHash) {
+  return remote(ssh2, release_default, { action: "status", ...releaseArgs(owner), manifestHash }, signal);
 }
-async function publish(ssh, owner, signal) {
-  const status2 = await deployment(ssh, owner, signal);
+async function publish(ssh2, owner, signal) {
+  const status2 = await deployment(ssh2, owner, signal);
   if (status2.ready) return status2;
   const engine = await readFile4(new URL(engineImage.file, import.meta.url), { signal });
   if (sha256(engine) !== engineHash) throw new SetupError("\u5185\u7F6E\u5F15\u64CE\u4E0E\u53D1\u5E03\u7248\u672C\u7684\u6458\u8981\u4E0D\u7B26\uFF0C\u5DF2\u505C\u6B62\u4E0A\u4F20\u3002");
-  const result = await remote(ssh, release_default, {
+  const result = await remote(ssh2, release_default, {
     ...releaseArgs(owner),
     action: "install",
     engine: engine.toString("base64"),
@@ -8098,9 +8912,17 @@ async function parallel(requests) {
   if (failure2) throw failure2.reason;
   return results.map((r) => r.value);
 }
-async function inspect(body, owner, install3, signal) {
-  const scan = inventory(body, signal);
-  const [info, installed3] = await parallel([scan, install3 ? scan.then((result) => {
+async function inspect(body, owner, install4, signal) {
+  const scan = install4 ? inventory(body, signal) : remote(body, inspection, {
+    python: body.python,
+    sourcePath: body.sourcePath,
+    sharedPaths: body.sharedPaths,
+    modelPath: body.modelPath,
+    site: body.site,
+    reference: body.reference,
+    registered: body.registered
+  }, signal);
+  const [info, installed3] = await parallel([scan, install4 ? scan.then((result) => {
     if (!matchesSource(body, result)) throw new SetupError(sourceChanged);
     return publish(body, owner, signal);
   }) : deployment(body, owner, signal)]);
@@ -8197,7 +9019,7 @@ function managedSite(owner, datasets) {
       if (path === "/datasets/status") return copies(config, datasets.list().map((item) => item.id), signal);
       return deploy(config, body.datasetId, signal);
     },
-    inspect: (body, install3, signal) => inspect(body, owner, install3, signal),
+    inspect: (body, install4, signal) => inspect(body, owner, install4, signal),
     async checkDeep(config, signal) {
       if (!config.configured) throw new SetupError("\u6DF1\u5EA6\u5B9E\u9A8C\u9700\u8981\u5148\u914D\u7F6E\u5E76\u9A8C\u8BC1\u7AD9\u70B9\u548C S0 \u53C2\u8003\u5B9E\u9A8C\u3002");
       await verify(config, owner, signal);
@@ -8249,6 +9071,2561 @@ ${tune_history_default}`, {
   };
 }
 
+// src/environment.js
+import { randomBytes as randomBytes2, randomUUID as randomUUID3 } from "node:crypto";
+import { join as join11 } from "node:path";
+
+// src/environment-wheels.json
+var environment_wheels_default = [
+  {
+    name: "aiohappyeyeballs",
+    version: "2.7.1",
+    file: "aiohappyeyeballs-2.7.1-py3-none-any.whl",
+    sha256: "9243213661e29250eb41368e5daa826fc017156c3b8a11440826b2e3ed376472",
+    bytes: 15038,
+    url: "https://files.pythonhosted.org/packages/71/43/1947f06babed6b3f1d7f38b0c767f52df66bfb2bc10b468c4a7de9eceff2/aiohappyeyeballs-2.7.1-py3-none-any.whl"
+  },
+  {
+    name: "aiohttp",
+    version: "3.14.5",
+    file: "aiohttp-3.14.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "20f085697d7e911f1f73c43ed03fafbed1e7121797e2eb5428efa80398060584",
+    bytes: 1919630,
+    url: "https://files.pythonhosted.org/packages/da/e4/aa172eb534b7f02f1f8ff1c3213347eaf3cf218db91a727c6863c22f1035/aiohttp-3.14.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "aiosignal",
+    version: "1.4.0",
+    file: "aiosignal-1.4.0-py3-none-any.whl",
+    sha256: "053243f8b92b990551949e63930a839ff0cf0b0ebbe0597b0f3fb19e1a0fe82e",
+    bytes: 7490,
+    url: "https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl"
+  },
+  {
+    name: "airportsdata",
+    version: "20261207",
+    file: "airportsdata-20261207-py3-none-any.whl",
+    sha256: "8cae9fd49850c14f905928b4ecfa66cf56e846ecedc4060ff7ca9edab8a530a9",
+    bytes: 938155,
+    url: "https://files.pythonhosted.org/packages/46/ce/0efd4c10a53d90dacc6d21dd5cdf04fecfeb99c2005ca8321198aee87705/airportsdata-20261207-py3-none-any.whl"
+  },
+  {
+    name: "annotated-doc",
+    version: "0.0.7",
+    file: "annotated_doc-0.0.7-py3-none-any.whl",
+    sha256: "6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6",
+    bytes: 5286,
+    url: "https://files.pythonhosted.org/packages/5e/b1/9530d6bee606979d54501adcc767d958a38929827f11a524b0d93429d2ad/annotated_doc-0.0.7-py3-none-any.whl"
+  },
+  {
+    name: "annotated-types",
+    version: "0.8.0",
+    file: "annotated_types-0.8.0-py3-none-any.whl",
+    sha256: "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+    bytes: 13427,
+    url: "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl"
+  },
+  {
+    name: "anthropic",
+    version: "2.25.0",
+    file: "anthropic-2.25.0-py3-none-any.whl",
+    sha256: "59470fb899e8312fccb0b63314d97787f8b5ac2b2298cf4c8c21afd29a010f2e",
+    bytes: 3326e3,
+    url: "https://files.pythonhosted.org/packages/e6/8a/7ac63290666f8aaa5899d4dee6e89cf8d75076160d3c593a8af5c31b89f7/anthropic-2.25.0-py3-none-any.whl"
+  },
+  {
+    name: "anyio",
+    version: "4.16.0",
+    file: "anyio-4.16.0-py3-none-any.whl",
+    sha256: "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026",
+    bytes: 134521,
+    url: "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl"
+  },
+  {
+    name: "apache-tvm-ffi",
+    version: "0.1.11",
+    file: "apache_tvm_ffi-0.1.11-cp312-abi3-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "2843f084cdc94dedacd8b257a395a2b71b8a3dc7fc99711b148bf1d161983128",
+    bytes: 2697683,
+    url: "https://files.pythonhosted.org/packages/4d/18/95569107ee83619d61a3bb0d28743a0599f85c5161981e3e098c82c2b185/apache_tvm_ffi-0.1.11-cp312-abi3-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "asttokens",
+    version: "3.0.2",
+    file: "asttokens-3.0.2-py3-none-any.whl",
+    sha256: "9da13157f5b28becde0bd374fc677dcd3c290614264eff096f167c469cd9f933",
+    bytes: 28702,
+    url: "https://files.pythonhosted.org/packages/d4/2b/04b8a15f3a1c77bc79ddf5c73875327f34b4fa75982df2b76e45e402d364/asttokens-3.0.2-py3-none-any.whl"
+  },
+  {
+    name: "attrs",
+    version: "26.1.0",
+    file: "attrs-26.1.0-py3-none-any.whl",
+    sha256: "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309",
+    bytes: 67548,
+    url: "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl"
+  },
+  {
+    name: "blobfile",
+    version: "3.0.0",
+    file: "blobfile-3.0.0-py3-none-any.whl",
+    sha256: "48ecc3307e622804bd8fe13bf6f40e6463c4439eba7a1f9ad49fd78aa63cc658",
+    bytes: 75413,
+    url: "https://files.pythonhosted.org/packages/ed/4d/1392562369b1139e741b30d624f09fe7091d17dd5579fae5732f044b12bb/blobfile-3.0.0-py3-none-any.whl"
+  },
+  {
+    name: "build",
+    version: "1.6.1",
+    file: "build-1.6.1-py3-none-any.whl",
+    sha256: "ecd351a4be9d35a9eaaba244a7687143c9c7d4aea6ac964e7e7ddab20cbcf4e7",
+    bytes: 31179,
+    url: "https://files.pythonhosted.org/packages/ad/9b/9fb3585dabcd73a1b2a6267f63f62649347c9e6d072c9fde365b105abb2c/build-1.6.1-py3-none-any.whl"
+  },
+  {
+    name: "certifi",
+    version: "2026.11.20",
+    file: "certifi-2026.11.20-py3-none-any.whl",
+    sha256: "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+    bytes: 127913,
+    url: "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl"
+  },
+  {
+    name: "cffi",
+    version: "2.1.1",
+    file: "cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf",
+    bytes: 221822,
+    url: "https://files.pythonhosted.org/packages/b1/db/dceb9dd5b231e1da801793f8acc9f3c52a7e1afe40bb1aae37e02b0faad5/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "charset-normalizer",
+    version: "3.5.3",
+    file: "charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+    sha256: "e5e4785d8a0adeadfbdf75f4efc357911842674651cbafd7e97f69b11ec3cbc6",
+    bytes: 257134,
+    url: "https://files.pythonhosted.org/packages/67/92/6db11254f4009dd980e17473a0ee4a4b54945df4d8346af4bef8999ab85a/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl"
+  },
+  {
+    name: "click",
+    version: "8.5.1",
+    file: "click-8.5.1-py3-none-any.whl",
+    sha256: "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+    bytes: 126163,
+    url: "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl"
+  },
+  {
+    name: "cloudpickle",
+    version: "3.1.3",
+    file: "cloudpickle-3.1.3-py3-none-any.whl",
+    sha256: "1654f4f18e416447210a63c5c25a135d65a292156aa5fa519dfa4baf7726dddb",
+    bytes: 22399,
+    url: "https://files.pythonhosted.org/packages/a4/42/3b121b42b114919ffc6195a81c1c7065a465f62f46477fbdb87a07699e51/cloudpickle-3.1.3-py3-none-any.whl"
+  },
+  {
+    name: "compressed-tensors",
+    version: "0.18.0",
+    file: "compressed_tensors-0.18.0-py3-none-any.whl",
+    sha256: "91168237c2d815614c44dfc354c61c613085c811dabbb2ccdb929e9aaa313b8f",
+    bytes: 224997,
+    url: "https://files.pythonhosted.org/packages/2f/bf/e17189bd834e5a4487c97ed576564a66ab56ccd7840608f49dcecf61abfc/compressed_tensors-0.18.0-py3-none-any.whl"
+  },
+  {
+    name: "cryptography",
+    version: "51.0.1",
+    file: "cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl",
+    sha256: "17805e0fa1d90997b0841d4091e7f96b333af9ad5807f6dfee3ea2e630f5ed54",
+    bytes: 4922676,
+    url: "https://files.pythonhosted.org/packages/fa/c2/26ca25185c0c1c42b6fbb1ec514c6fdf139be1d791c9071fd36d88987503/cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl"
+  },
+  {
+    name: "cuda-bindings",
+    version: "13.5.1",
+    file: "cuda_bindings-13.5.1-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "fb2dc7ec757658eaa49cabb6cc940fef6c52e896dfd1c26e13f34f389240e31b",
+    bytes: 8371525,
+    url: "https://files.pythonhosted.org/packages/84/66/e9c8ab43f7ebeeb0dadf575f76d3a277b7b52157c88c0e1e74a0d9a61611/cuda_bindings-13.5.1-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "cuda-core",
+    version: "1.3.1",
+    file: "cuda_core-1.3.1-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "20860d7953dcdf8c01c649f0b3f89d06b0d8ecd20937075f35df61e75af597f5",
+    bytes: 7233318,
+    url: "https://files.pythonhosted.org/packages/85/b3/e6fd847fd26ca09e8c655a2328bca6ae70c3e2c28a6e43a42872ecf1bfa2/cuda_core-1.3.1-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "cuda-pathfinder",
+    version: "1.10.2",
+    file: "cuda_pathfinder-1.10.2-py3-none-any.whl",
+    sha256: "8852df4715c81592b3eda8aa51dc5c1303116507eda5f4e0250305628ae8c8af",
+    bytes: 65121,
+    url: "https://files.pythonhosted.org/packages/57/a1/f429c98a636585afdbfdbcc54b60572b5f355326e2e4d4137640d4fa8bb3/cuda_pathfinder-1.10.2-py3-none-any.whl"
+  },
+  {
+    name: "cuda-python",
+    version: "13.5.1",
+    file: "cuda_python-13.5.1-py3-none-any.whl",
+    sha256: "daa778797f40ecaf4a311dabbf989bceb3e11a2da656ef99f4e857c4d636d9fa",
+    bytes: 7595,
+    url: "https://files.pythonhosted.org/packages/6d/95/ccafaacb611941b32e0d8fbf28fae2ad3802b19f947c9548a13cc313b5a0/cuda_python-13.5.1-py3-none-any.whl"
+  },
+  {
+    name: "cuda-tile",
+    version: "1.6.0rc5",
+    file: "cuda_tile-1.6.0rc5-cp312-cp312-manylinux2014_x86_64.whl",
+    sha256: "b74c20348210d2182cd998a0ecb60c518989a79b28592d72eb8294b38ddb93d7",
+    bytes: 353300,
+    url: "https://pypi.nvidia.com/cuda-tile/cuda_tile-1.6.0rc5-cp312-cp312-manylinux2014_x86_64.whl"
+  },
+  {
+    name: "cuda-toolkit",
+    version: "13.0.3.0",
+    file: "cuda_toolkit-13.0.3.0-py2.py3-none-any.whl",
+    sha256: "d693caaa261214ddd7dbb60d68e71cbed884e68c2be7509778f3051da0b91c3f",
+    bytes: 2512,
+    url: "https://files.pythonhosted.org/packages/d1/c7/a79086a62c98befcdb8349656c6f114e2db3b8b2422f6e25c97a7f2a9a3c/cuda_toolkit-13.0.3.0-py2.py3-none-any.whl"
+  },
+  {
+    name: "cython",
+    version: "3.3.2",
+    file: "cython-3.3.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "15aec2b43368e9781a80e7e52ff470ffda8d93e1f115a47467b14fe189af1536",
+    bytes: 3417551,
+    url: "https://files.pythonhosted.org/packages/14/0f/9b00baabd190ace525da1bb80dd49b0b484d131f873be443ac9149a5ec47/cython-3.3.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "datasets",
+    version: "5.2.0",
+    file: "datasets-5.2.0-py3-none-any.whl",
+    sha256: "4be9e2882caaf5db13eadc39e93f3da2a995187b99acebac1595bf6c58dfa927",
+    bytes: 608276,
+    url: "https://files.pythonhosted.org/packages/ae/22/c92c96de701dd7441f553adaaa480801ff3d37575486ef82df651a45f0ec/datasets-5.2.0-py3-none-any.whl"
+  },
+  {
+    name: "dill",
+    version: "0.4.1",
+    file: "dill-0.4.1-py3-none-any.whl",
+    sha256: "1e1ce33e978ae97fcfcff5638477032b801c46c7c65cf717f95fbc2248f79a9d",
+    bytes: 120019,
+    url: "https://files.pythonhosted.org/packages/1e/77/dc8c558f7593132cf8fefec57c4f60c83b16941c574ac5f619abb3ae7933/dill-0.4.1-py3-none-any.whl"
+  },
+  {
+    name: "diskcache",
+    version: "5.6.4",
+    file: "diskcache-5.6.4-py3-none-any.whl",
+    sha256: "b7e1a5b62f7a3846abce2e809251c681af45e53f6b1f2ef30d354026cdafb622",
+    bytes: 45631,
+    url: "https://files.pythonhosted.org/packages/15/5f/95d2929ca0075b9f0a58661e2b5c3e3eb2f57a934073538655b9dafae726/diskcache-5.6.4-py3-none-any.whl"
+  },
+  {
+    name: "distro",
+    version: "1.9.0",
+    file: "distro-1.9.0-py3-none-any.whl",
+    sha256: "7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2",
+    bytes: 20277,
+    url: "https://files.pythonhosted.org/packages/12/b3/231ffd4ab1fc9d679809f356cebee130ac7daa00d6d6f3206dd4fd137e9e/distro-1.9.0-py3-none-any.whl"
+  },
+  {
+    name: "docstring-parser",
+    version: "0.18.0",
+    file: "docstring_parser-0.18.0-py3-none-any.whl",
+    sha256: "b3fcbed555c47d8479be0796ef7e19c2670d428d72e96da63f3a40122860374b",
+    bytes: 22484,
+    url: "https://files.pythonhosted.org/packages/a7/5f/ed01f9a3cdffbd5a008556fc7b2a08ddb1cc6ace7effa7340604b1d16699/docstring_parser-0.18.0-py3-none-any.whl"
+  },
+  {
+    name: "easydict",
+    version: "1.15",
+    file: "easydict-1.15-py3-none-any.whl",
+    sha256: "3c36407d7b9aed83fb9e5ba3200d217a6da717411495e8fb4d3d08634d66d50f",
+    bytes: 7040,
+    url: "https://files.pythonhosted.org/packages/92/ec/53067c002693468c8563c530cf88ed02994ec4702a56f97fc3886f475cf3/easydict-1.15-py3-none-any.whl"
+  },
+  {
+    name: "einops",
+    version: "0.8.2",
+    file: "einops-0.8.2-py3-none-any.whl",
+    sha256: "54058201ac7087911181bfec4af6091bb59380360f069276601256a76af08193",
+    bytes: 65638,
+    url: "https://files.pythonhosted.org/packages/2a/09/f8d8f8f31e4483c10a906437b4ce31bdf3d6d417b73fe33f1a8b59e34228/einops-0.8.2-py3-none-any.whl"
+  },
+  {
+    name: "executing",
+    version: "2.3.0",
+    file: "executing-2.3.0-py3-none-any.whl",
+    sha256: "736e859c9f8701f11fcf516856f26f562e04776387824b43a35a1dfe21c84122",
+    bytes: 29393,
+    url: "https://files.pythonhosted.org/packages/4d/dd/8bc67e7d5ffc1d88aa5af511189dfb76dc4e1e5b808fab186146ef2663e5/executing-2.3.0-py3-none-any.whl"
+  },
+  {
+    name: "fastapi",
+    version: "0.169.1",
+    file: "fastapi-0.169.1-py3-none-any.whl",
+    sha256: "36fc8b54417050d6f22dda732c604764e0a433130430019cca8b9ade5ebca995",
+    bytes: 169905,
+    url: "https://files.pythonhosted.org/packages/4d/44/56f322228e3be06180d3576bb4fed44d6c0568aab628181b5cf58c209a5e/fastapi-0.169.1-py3-none-any.whl"
+  },
+  {
+    name: "filelock",
+    version: "4.7.0",
+    file: "filelock-4.7.0-py3-none-any.whl",
+    sha256: "4683ff145006a0a568ae9ebcacedab5b7c36974ff1852beb8d24eb543b68769b",
+    bytes: 250968,
+    url: "https://files.pythonhosted.org/packages/98/67/9a25620cfe8714d1cbc824dfa137726f51c3f96907d03481d59dc4b9a826/filelock-4.7.0-py3-none-any.whl"
+  },
+  {
+    name: "flash-attn-4",
+    version: "4.0.0b45",
+    file: "flash_attn_4-4.0.0b45-py3-none-any.whl",
+    sha256: "1fa0db9e5df9dbc7ad009653e3a8fa63ad80fa237c072ad9071dcada33f4c52f",
+    bytes: 627096,
+    url: "https://files.pythonhosted.org/packages/95/d0/c88e3bcf11b1c818583e5d437252fab7c9ccf4c9fd62be093fe1f58e89c9/flash_attn_4-4.0.0b45-py3-none-any.whl"
+  },
+  {
+    name: "flashinfer-python",
+    version: "0.7.1",
+    file: "flashinfer_python-0.7.1-py3-none-any.whl",
+    sha256: "69302ed6e91314a85a4392324becc194594a782ba181646d25d5c305e1b7e8c4",
+    bytes: 67258603,
+    url: "https://files.pythonhosted.org/packages/32/3f/3c8dbde51499902346f8f38fcdc3f92db3de25b1cdd11361f2f4dd90fd83/flashinfer_python-0.7.1-py3-none-any.whl"
+  },
+  {
+    name: "frozenlist",
+    version: "1.8.0",
+    file: "frozenlist-1.8.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+    sha256: "494a5952b1c597ba44e0e78113a7266e656b9794eec897b19ead706bd7074383",
+    bytes: 242411,
+    url: "https://files.pythonhosted.org/packages/6a/bd/d91c5e39f490a49df14320f4e8c80161cfcce09f1e2cde1edd16a551abb3/frozenlist-1.8.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl"
+  },
+  {
+    name: "fsspec",
+    version: "2026.9.0",
+    file: "fsspec-2026.9.0-py3-none-any.whl",
+    sha256: "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f",
+    bytes: 221738,
+    url: "https://files.pythonhosted.org/packages/6c/c0/a98505f18594f1bce828bb159cec0fcf9860562f1a2c85913409fc8f3d9e/fsspec-2026.9.0-py3-none-any.whl"
+  },
+  {
+    name: "gguf",
+    version: "0.19.0",
+    file: "gguf-0.19.0-py3-none-any.whl",
+    sha256: "70bcd10edfe697fb2dad6e40af2234b9d8ece9a41a99761405121ebda1c3c1cd",
+    bytes: 118475,
+    url: "https://files.pythonhosted.org/packages/b3/bb/d71d6da82763528c2c2ed6b59a9d6142c6595545a4c448e2085d155e88c2/gguf-0.19.0-py3-none-any.whl"
+  },
+  {
+    name: "grpcio",
+    version: "1.86.1",
+    file: "grpcio-1.86.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "9c0c24336610a4a02607336b73ddd12d8751cbff6fb1d6e3ba937ef30a3bffb5",
+    bytes: 7389901,
+    url: "https://files.pythonhosted.org/packages/58/8e/c1f39eac3738ac4af0a1de015f29cbd2f2de6deeceea26773e3fe3c05060/grpcio-1.86.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "grpcio-health-checking",
+    version: "1.86.1",
+    file: "grpcio_health_checking-1.86.1-py3-none-any.whl",
+    sha256: "7a84c2fb81365cfc128085499b7195f0c10a07fe757d8bc8e51cae40e4782fad",
+    bytes: 20014,
+    url: "https://files.pythonhosted.org/packages/d6/2e/2aa595dcb24310b64969ec449f20251fe7fb2792126932466b3daf30a30c/grpcio_health_checking-1.86.1-py3-none-any.whl"
+  },
+  {
+    name: "grpcio-reflection",
+    version: "1.86.1",
+    file: "grpcio_reflection-1.86.1-py3-none-any.whl",
+    sha256: "c698845d883fed3daf767425a59e27bb97f118f69780749ddf4a1f98aa0b8934",
+    bytes: 22989,
+    url: "https://files.pythonhosted.org/packages/15/2d/9db289d59c6ccf7e2532f815412810296cbc7f96599e3d31ae1a20bd1ca6/grpcio_reflection-1.86.1-py3-none-any.whl"
+  },
+  {
+    name: "h11",
+    version: "0.16.0",
+    file: "h11-0.16.0-py3-none-any.whl",
+    sha256: "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+    bytes: 37515,
+    url: "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl"
+  },
+  {
+    name: "hf-xet",
+    version: "1.8.2",
+    file: "hf_xet-1.8.2-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "37ca99065226ae1795d51108603d3b7822e2f95b6e643aa10a10ab59d0704802",
+    bytes: 4416444,
+    url: "https://files.pythonhosted.org/packages/5c/10/512cf2d89ed1c9bd559ad6d7c44ef79f956d0ef44cb3817977244c201332/hf_xet-1.8.2-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "httpcore",
+    version: "1.0.9",
+    file: "httpcore-1.0.9-py3-none-any.whl",
+    sha256: "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55",
+    bytes: 78784,
+    url: "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl"
+  },
+  {
+    name: "httpcore2",
+    version: "2.18.2",
+    file: "httpcore2-2.18.2-py3-none-any.whl",
+    sha256: "cd1679a427a9ae15145b8c5489d38f1a2e3eaf800c6172ad5047c4eb0fececf9",
+    bytes: 87423,
+    url: "https://files.pythonhosted.org/packages/83/18/be7c49a7aa79290e42d8458b6d011d6f10f08f5d2f610fe9a35ed973cf60/httpcore2-2.18.2-py3-none-any.whl"
+  },
+  {
+    name: "httpx",
+    version: "0.29.0",
+    file: "httpx-0.29.0-py3-none-any.whl",
+    sha256: "6734dcf742ced6e8018e45d3f9f7728975b6b3e1085a24f3e2c056069d858bd1",
+    bytes: 73532,
+    url: "https://files.pythonhosted.org/packages/82/c6/dddba524648da23345e446e6413530474e19e44122dba752d34ae7c4ae57/httpx-0.29.0-py3-none-any.whl"
+  },
+  {
+    name: "httpx2",
+    version: "2.18.2",
+    file: "httpx2-2.18.2-py3-none-any.whl",
+    sha256: "fd5a5442460e9ee9ca8c20cb8a804353a6405b53ede0deb63eecc530e357acc9",
+    bytes: 100319,
+    url: "https://files.pythonhosted.org/packages/89/cf/47238c5b6763fb4467dd13e2b5a2c17b95bf96838280421a8f9818655c9b/httpx2-2.18.2-py3-none-any.whl"
+  },
+  {
+    name: "huggingface-hub",
+    version: "1.33.0",
+    file: "huggingface_hub-1.33.0-py3-none-any.whl",
+    sha256: "04e434b06e100eddbce9a6e817d72693a7884b10a79bd67ab48080d5c07eb899",
+    bytes: 846435,
+    url: "https://files.pythonhosted.org/packages/fc/16/963096d224b80909432dc16561a615fd33d2d13beef3ce4c63fa25e40867/huggingface_hub-1.33.0-py3-none-any.whl"
+  },
+  {
+    name: "humming-kernels",
+    version: "0.1.12",
+    file: "humming_kernels-0.1.12-py3-none-manylinux_2_28_x86_64.whl",
+    sha256: "cd3ef712a93f3a9075ea99de2c72bcd3ec89dab3759b3a248d869f5507b60331",
+    bytes: 322656,
+    url: "https://files.pythonhosted.org/packages/ec/a2/f96912ee7d68f56e61c15555657ffa057b8afbaa21241c63342b5969bb74/humming_kernels-0.1.12-py3-none-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "idna",
+    version: "3.22",
+    file: "idna-3.22-py3-none-any.whl",
+    sha256: "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4",
+    bytes: 70668,
+    url: "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl"
+  },
+  {
+    name: "interegular",
+    version: "0.3.3",
+    file: "interegular-0.3.3-py37-none-any.whl",
+    sha256: "b0c07007d48c89d6d19f7204972d369b2a77222722e126b6aa63aa721dc3b19c",
+    bytes: 23635,
+    url: "https://files.pythonhosted.org/packages/c4/01/72d6472f80651673716d1deda2a5bbb633e563ecf94f4479da5519d69d25/interegular-0.3.3-py37-none-any.whl"
+  },
+  {
+    name: "ipython",
+    version: "9.19.1",
+    file: "ipython-9.19.1-py3-none-any.whl",
+    sha256: "06158707d8bb83f0bb0f03cc358de185dcf2fe99187bbce03e9971c22616a7c5",
+    bytes: 649865,
+    url: "https://files.pythonhosted.org/packages/06/1f/e56e6060d8607af0ef806d026914dd8e9ba77c8abd633eef94ce6d9eb529/ipython-9.19.1-py3-none-any.whl"
+  },
+  {
+    name: "ipython-pygments-lexers",
+    version: "1.2.0",
+    file: "ipython_pygments_lexers-1.2.0-py3-none-any.whl",
+    sha256: "6e3bff09c54a4f39050fcf99b4da5e07442831ba14cd1d1537728adf5222ad1f",
+    bytes: 8746,
+    url: "https://files.pythonhosted.org/packages/af/01/dcd28874ec2754588980cba7d957322b08e1ce916373353fa9a41433a979/ipython_pygments_lexers-1.2.0-py3-none-any.whl"
+  },
+  {
+    name: "jedi",
+    version: "0.20.2",
+    file: "jedi-0.20.2-py2.py3-none-any.whl",
+    sha256: "cd9f187fc3e25f7ebe0f512b436369db1f9d8b7c242a0b23159a7c0fd012fb1b",
+    bytes: 4886924,
+    url: "https://files.pythonhosted.org/packages/23/e3/9128c281649c71379718df4f3bf56ab9963a328a51ced875182047fb3e92/jedi-0.20.2-py2.py3-none-any.whl"
+  },
+  {
+    name: "jinja2",
+    version: "3.1.6",
+    file: "jinja2-3.1.6-py3-none-any.whl",
+    sha256: "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+    bytes: 134899,
+    url: "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl"
+  },
+  {
+    name: "jiter",
+    version: "0.21.0",
+    file: "jiter-0.21.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "3fcc29e0ed1e29888b5309ff1e36fa93214b3192dd6cc618bdc345057f198b85",
+    bytes: 456712,
+    url: "https://files.pythonhosted.org/packages/3d/c8/0ba82c5042dfdf1188819646dacfd8303adc17aab056076329727fba6422/jiter-0.21.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "jsonschema",
+    version: "4.26.0",
+    file: "jsonschema-4.26.0-py3-none-any.whl",
+    sha256: "d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce",
+    bytes: 90630,
+    url: "https://files.pythonhosted.org/packages/69/90/f63fb5873511e014207a475e2bb4e8b2e570d655b00ac19a9a0ca0a385ee/jsonschema-4.26.0-py3-none-any.whl"
+  },
+  {
+    name: "jsonschema-specifications",
+    version: "2025.9.1",
+    file: "jsonschema_specifications-2025.9.1-py3-none-any.whl",
+    sha256: "98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe",
+    bytes: 18437,
+    url: "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl"
+  },
+  {
+    name: "kernels",
+    version: "0.14.1",
+    file: "kernels-0.14.1-py3-none-any.whl",
+    sha256: "be1a91116e14be1e012fc8f47afb51173ee052586a570fba3d594ef0d1b38920",
+    bytes: 57977,
+    url: "https://files.pythonhosted.org/packages/94/94/fb8cbf1427af4b520ad08a458b6696f1958732761bc284b55273fa3aa684/kernels-0.14.1-py3-none-any.whl"
+  },
+  {
+    name: "kernels-data",
+    version: "0.16.2",
+    file: "kernels_data-0.16.2-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    sha256: "9526362517c7b128f7baec080301890875cc3f5284a0f125b082c19737e5c1d5",
+    bytes: 1284019,
+    url: "https://files.pythonhosted.org/packages/d4/07/f0ffdefaaa46df69b7ec2710c65ad8cd03200f0898e188cb9c96d1acfee9/kernels_data-0.16.2-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+  },
+  {
+    name: "lark",
+    version: "1.3.1",
+    file: "lark-1.3.1-py3-none-any.whl",
+    sha256: "c629b661023a014c37da873b4ff58a817398d12635d3bbb2c5a03be7fe5d1e12",
+    bytes: 113151,
+    url: "https://files.pythonhosted.org/packages/82/3d/14ce75ef66813643812f3093ab17e46d3a206942ce7376d31ec2d36229e7/lark-1.3.1-py3-none-any.whl"
+  },
+  {
+    name: "llguidance",
+    version: "1.11.0",
+    file: "llguidance-1.11.0-cp39-abi3-manylinux_2_31_x86_64.whl",
+    sha256: "5e63ba225f9dc950c066a4916f1eed4282abaee708b542e492b34c10b7a29a00",
+    bytes: 3153254,
+    url: "https://files.pythonhosted.org/packages/b4/3b/ef2420157305cf22a2be44e8fc952f3115ac07cacb3de62679920698679f/llguidance-1.11.0-cp39-abi3-manylinux_2_31_x86_64.whl"
+  },
+  {
+    name: "llvmlite",
+    version: "0.47.0",
+    file: "llvmlite-0.47.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "5853bf26160857c0c2573415ff4efe01c4c651e59e2c55c2a088740acfee51cd",
+    bytes: 56275178,
+    url: "https://files.pythonhosted.org/packages/e6/4b/e3f2cd17822cf772a4a51a0a8080b0032e6d37b2dbe8cfb724eac4e31c52/llvmlite-0.47.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "loguru",
+    version: "0.8.0",
+    file: "loguru-0.8.0-py3-none-any.whl",
+    sha256: "e0fba09d6f76ba2d2f4bd1757122942f5a670c702e988b5efaeab99dacba0069",
+    bytes: 69409,
+    url: "https://files.pythonhosted.org/packages/c8/00/9ee7c8da7342b1a5524bca9d036f89e7d1d1e5a6345c9623763eeeac941f/loguru-0.8.0-py3-none-any.whl"
+  },
+  {
+    name: "lxml",
+    version: "6.2.1",
+    file: "lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "0871dd64bfd2e230a8ed6d05edcd94add024f8449f973a19dfec53708917ffc8",
+    bytes: 5274593,
+    url: "https://files.pythonhosted.org/packages/34/63/2a5d801dd93a07a04e68fa90dd6ea666c4137607600bc2f4cd341f6be1d0/lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "markdown-it-py",
+    version: "4.4.0",
+    file: "markdown_it_py-4.4.0-py3-none-any.whl",
+    sha256: "54aabf22be5c222fb6267aa11bed4c616658c7cee1ba0dc9bd87a1e3258395ad",
+    bytes: 100181,
+    url: "https://files.pythonhosted.org/packages/18/9e/fe8e0e95757f448e97099819bdfcd0efeea28b85abb4944c13fa9165fe16/markdown_it_py-4.4.0-py3-none-any.whl"
+  },
+  {
+    name: "markupsafe",
+    version: "3.0.4",
+    file: "markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "8e124f974786f831d6043728e38296969d3579db8896fe004682f5758e613581",
+    bytes: 22985,
+    url: "https://files.pythonhosted.org/packages/4f/a7/aeedb5140afa41fc74c225e9184ab96723a6e873b6ee1c9fede7283456d8/markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "matplotlib-inline",
+    version: "0.2.2",
+    file: "matplotlib_inline-0.2.2-py3-none-any.whl",
+    sha256: "3c821cf1c209f59fb2d2d64abbf5b23b67bcb2210d663f9918dd851c6da1fcf6",
+    bytes: 9534,
+    url: "https://files.pythonhosted.org/packages/41/09/5b161152e2d90f7b87f781c2e1267494aef9c32498df793f73ad0a0a494a/matplotlib_inline-0.2.2-py3-none-any.whl"
+  },
+  {
+    name: "mdurl",
+    version: "0.1.2",
+    file: "mdurl-0.1.2-py3-none-any.whl",
+    sha256: "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8",
+    bytes: 9979,
+    url: "https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl"
+  },
+  {
+    name: "mistral-common",
+    version: "1.13.1",
+    file: "mistral_common-1.13.1-py3-none-any.whl",
+    sha256: "98b4d0755b8d90bf4691fa8f1b70cb3b4a8cd4dc1653c4ed08ef3d1c7d2c29af",
+    bytes: 6589302,
+    url: "https://files.pythonhosted.org/packages/e5/9c/58411e76b2bdd31a012a756dd0d13a624669cdd728e8966d709113d0d437/mistral_common-1.13.1-py3-none-any.whl"
+  },
+  {
+    name: "ml-dtypes",
+    version: "0.7.0",
+    file: "ml_dtypes-0.7.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "3c4e47f553a04d33886160a9600e2313e5bee8c1c3da997baa23c8fecbfab189",
+    bytes: 463670,
+    url: "https://files.pythonhosted.org/packages/98/cc/d6949ae90ff708e8b9f1889f4e6bdb74c31b2603fa29936a97b52dd784fa/ml_dtypes-0.7.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "modelscope",
+    version: "1.40.3",
+    file: "modelscope-1.40.3-py3-none-any.whl",
+    sha256: "a2d9e239e58de7c1162da4a54472defb98f4c076900dd7ebfed3370c694e2cb8",
+    bytes: 6062711,
+    url: "https://files.pythonhosted.org/packages/bc/89/13e64797471146fa4060c0ece96a80eb0aedf81359a9b3eca18382f6046d/modelscope-1.40.3-py3-none-any.whl"
+  },
+  {
+    name: "modelscope-hub",
+    version: "0.7.3",
+    file: "modelscope_hub-0.7.3-py3-none-any.whl",
+    sha256: "00f806768829b6b95062d562d467fca811f6f322c48fac948999e52f6aaf33ea",
+    bytes: 315366,
+    url: "https://files.pythonhosted.org/packages/f1/c2/588a4368241f1fbcd8ae3fc16f02b8602de22a76ca00953e651ff1250f95/modelscope_hub-0.7.3-py3-none-any.whl"
+  },
+  {
+    name: "mpmath",
+    version: "1.3.0",
+    file: "mpmath-1.3.0-py3-none-any.whl",
+    sha256: "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+    bytes: 536198,
+    url: "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl"
+  },
+  {
+    name: "msgspec",
+    version: "0.23.0",
+    file: "msgspec-0.23.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "c08f294663135183bd633efd843645687285a445054a876c37506d4e9de7d80b",
+    bytes: 236624,
+    url: "https://files.pythonhosted.org/packages/59/7a/910a8ff19a5e759f6775eb9efc3b27c509d8c3705f142ab18b9ef3ae0c48/msgspec-0.23.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "multidict",
+    version: "7.3.0",
+    file: "multidict-7.3.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "74345602d05f983cf0aace8a92f5bb47a33c4f3a7a5db57dbfe46850ec75b5b5",
+    bytes: 548990,
+    url: "https://files.pythonhosted.org/packages/33/56/f6f2a1996080f89ccd4390efc4ef9e51b4ddb3aa9b537684c42fb2f8bbb0/multidict-7.3.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "multiprocess",
+    version: "0.70.19",
+    file: "multiprocess-0.70.19-py312-none-any.whl",
+    sha256: "3a56c0e85dd5025161bac5ce138dcac1e49174c7d8e74596537e729fd5c53c28",
+    bytes: 150281,
+    url: "https://files.pythonhosted.org/packages/71/70/38998b950a97ea279e6bd657575d22d1a2047256caf707d9a10fbce4f065/multiprocess-0.70.19-py312-none-any.whl"
+  },
+  {
+    name: "nccl-extensions",
+    version: "0.3.0",
+    file: "nccl_extensions-0.3.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "b1b11e145b96726987a0c39fc3ebad81b969881412063df126503acf9516c87a",
+    bytes: 26965339,
+    url: "https://files.pythonhosted.org/packages/42/a2/5bf26c39f4bce5c6fb21c3f1f45f159653b98a9bd2042dbf8e5184e16f34/nccl_extensions-0.3.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "nccl4py",
+    version: "0.7.0",
+    file: "nccl4py-0.7.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "f7cf4415688761121b03fb016e3dd618c026a6d7d3fb56523d9e30ca6f89c120",
+    bytes: 3696367,
+    url: "https://files.pythonhosted.org/packages/fb/97/9a15d08e9037134e894da7100b8ea2c5ae3a8c1100a506fcd071f0c54947/nccl4py-0.7.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "nest-asyncio",
+    version: "1.6.0",
+    file: "nest_asyncio-1.6.0-py3-none-any.whl",
+    sha256: "87af6efd6b5e897c81050477ef65c62e2b2f35d51703cae01aff2905b1852e1c",
+    bytes: 5195,
+    url: "https://files.pythonhosted.org/packages/a0/c4/c2971a3ba4c6103a3d10c4b0f24f461ddc027f0f09763220cf35ca1401b3/nest_asyncio-1.6.0-py3-none-any.whl"
+  },
+  {
+    name: "networkx",
+    version: "3.7",
+    file: "networkx-3.7-py3-none-any.whl",
+    sha256: "e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0",
+    bytes: 2142205,
+    url: "https://files.pythonhosted.org/packages/7e/cd/fe58041e9011f307c490e3e17dd48cc516448f7c698a3f2d9d9d65d7e6a8/networkx-3.7-py3-none-any.whl"
+  },
+  {
+    name: "ninja",
+    version: "1.13.2",
+    file: "ninja-1.13.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "65a24341b5ac09fcadcc37082660be40a94174e51a937fabf6e2cae26225fa2c",
+    bytes: 183365,
+    url: "https://files.pythonhosted.org/packages/6e/53/ebfed7b689c338dd8ebeec9c0730c8d56821292f14e2536e5f3ef1a05744/ninja-1.13.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "numba",
+    version: "0.65.1",
+    file: "numba-0.65.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "52bc6f3ceb8fcaff9b2ae26b4c6b1e9fee39db8d355534c0fe4f39a901246b84",
+    bytes: 3802467,
+    url: "https://files.pythonhosted.org/packages/69/47/a415af0283e4db0398104c6d1c11c9861a98dc67a7aa442a7769ed5d6196/numba-0.65.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "numpy",
+    version: "2.3.5",
+    file: "numpy-2.3.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "0d8163f43acde9a73c2a33605353a4f1bc4798745a8b1d73183b28e5b435ae28",
+    bytes: 16606086,
+    url: "https://files.pythonhosted.org/packages/b6/23/2a1b231b8ff672b4c450dac27164a8b2ca7d9b7144f9c02d2396518352eb/numpy-2.3.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "nvidia-cublas",
+    version: "13.1.1.3",
+    file: "nvidia_cublas-13.1.1.3-py3-none-manylinux_2_27_x86_64.whl",
+    sha256: "37936a16db8fe4ac1f065c2139360608a543a09275cb1a1af612e08cfa065436",
+    bytes: 423138758,
+    url: "https://files.pythonhosted.org/packages/3b/cd/154ca20c38269e05eff77c1464e6c1da89f50a6390b565e9d82e06bc11e1/nvidia_cublas-13.1.1.3-py3-none-manylinux_2_27_x86_64.whl"
+  },
+  {
+    name: "nvidia-cuda-cccl",
+    version: "13.3.5.0.6",
+    file: "nvidia_cuda_cccl-13.3.5.0.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "d5230098fa2df5021e1a00c0c4eee41797671a91119d31e892463e5ccf3ee326",
+    bytes: 4113651,
+    url: "https://files.pythonhosted.org/packages/a7/7e/4aa67cca14e0558b5a151a692f5ffe609930cdfc20d16c7a584de68424d4/nvidia_cuda_cccl-13.3.5.0.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "nvidia-cuda-crt",
+    version: "13.5.79",
+    file: "nvidia_cuda_crt-13.5.79-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "3f0bb34086652b99925eba59087b095fd10d5f9569c25bcb73e666ba4ebebb94",
+    bytes: 172731,
+    url: "https://files.pythonhosted.org/packages/d6/eb/db40d4c8f8c0fa60a142cbfaafee650ca2bdc714e7bce065d60dabfcea49/nvidia_cuda_crt-13.5.79-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "nvidia-cuda-cupti",
+    version: "13.0.85",
+    file: "nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl",
+    sha256: "4eb01c08e859bf924d222250d2e8f8b8ff6d3db4721288cf35d14252a4d933c8",
+    bytes: 10715597,
+    url: "https://files.pythonhosted.org/packages/33/6d/737d164b4837a9bbd202f5ae3078975f0525a55730fe871d8ed4e3b952b0/nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl"
+  },
+  {
+    name: "nvidia-cuda-nvcc",
+    version: "13.5.79.post1",
+    file: "nvidia_cuda_nvcc-13.5.79.post1-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+    sha256: "f798d20ae5a3684b4dd08b4d38e72c284023d21c2c99fee5917d02268e81fd6d",
+    bytes: 47811623,
+    url: "https://files.pythonhosted.org/packages/af/95/c649dbb48bbc60832795745050938356fb9e3cf7e34f89f81ef97a0d1cff/nvidia_cuda_nvcc-13.5.79.post1-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl"
+  },
+  {
+    name: "nvidia-cuda-nvrtc",
+    version: "13.0.88",
+    file: "nvidia_cuda_nvrtc-13.0.88-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+    sha256: "ad9b6d2ead2435f11cbb6868809d2adeeee302e9bb94bcf0539c7a40d80e8575",
+    bytes: 90215200,
+    url: "https://files.pythonhosted.org/packages/c3/68/483a78f5e8f31b08fb1bb671559968c0ca3a065ac7acabfc7cee55214fd6/nvidia_cuda_nvrtc-13.0.88-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl"
+  },
+  {
+    name: "nvidia-cuda-runtime",
+    version: "13.0.96",
+    file: "nvidia_cuda_runtime-13.0.96-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "7f82250d7782aa23b6cfe765ecc7db554bd3c2870c43f3d1821f1d18aebf0548",
+    bytes: 2243632,
+    url: "https://files.pythonhosted.org/packages/2e/24/d1558f3b68b1d26e706813b1d10aa1d785e4698c425af8db8edc3dced472/nvidia_cuda_runtime-13.0.96-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "nvidia-cudnn-cu13",
+    version: "9.24.0.43",
+    file: "nvidia_cudnn_cu13-9.24.0.43-py3-none-manylinux_2_27_x86_64.whl",
+    sha256: "71f181cd810e90f9b6023b01186fe82d13d65f0ec098581ee201d39fad769e4b",
+    bytes: 553099438,
+    url: "https://files.pythonhosted.org/packages/5c/ba/791cffd048fe5b044e620df55267e3e95c0e6e07d50b41e377c03dfc910f/nvidia_cudnn_cu13-9.24.0.43-py3-none-manylinux_2_27_x86_64.whl"
+  },
+  {
+    name: "nvidia-cudnn-frontend",
+    version: "1.35.1",
+    file: "nvidia_cudnn_frontend-1.35.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "77087c5d4a61f4a2003b754bd4a6d5033ae817dfa3affb07300a562940b2e219",
+    bytes: 30218770,
+    url: "https://files.pythonhosted.org/packages/2c/58/95f608779d05212c407a1c05815c744a5e6cecfd4ea7784f8dc9f304b19f/nvidia_cudnn_frontend-1.35.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "nvidia-cufft",
+    version: "12.0.0.61",
+    file: "nvidia_cufft-12.0.0.61-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "6c44f692dce8fd5ffd3e3df134b6cdb9c2f72d99cf40b62c32dde45eea9ddad3",
+    bytes: 214085489,
+    url: "https://files.pythonhosted.org/packages/a8/2f/7b57e29836ea8714f81e9898409196f47d772d5ddedddf1592eadb8ab743/nvidia_cufft-12.0.0.61-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "nvidia-cufile",
+    version: "1.15.1.6",
+    file: "nvidia_cufile-1.15.1.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "08a3ecefae5a01c7f5117351c64f17c7c62efa5fffdbe24fc7d298da19cd0b44",
+    bytes: 1223672,
+    url: "https://files.pythonhosted.org/packages/3f/70/4f193de89a48b71714e74602ee14d04e4019ad36a5a9f20c425776e72cd6/nvidia_cufile-1.15.1.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "nvidia-curand",
+    version: "10.4.0.35",
+    file: "nvidia_curand-10.4.0.35-py3-none-manylinux_2_27_x86_64.whl",
+    sha256: "1aee33a5da6e1db083fe2b90082def8915f30f3248d5896bcec36a579d941bfc",
+    bytes: 59544258,
+    url: "https://files.pythonhosted.org/packages/a5/9f/be0a41ca4a4917abf5cb9ae0daff1a6060cc5de950aec0396de9f3b52bc5/nvidia_curand-10.4.0.35-py3-none-manylinux_2_27_x86_64.whl"
+  },
+  {
+    name: "nvidia-cusolver",
+    version: "12.0.4.66",
+    file: "nvidia_cusolver-12.0.4.66-py3-none-manylinux_2_27_x86_64.whl",
+    sha256: "0a759da5dea5c0ea10fd307de75cdeb59e7ea4fcb8add0924859b944babf1112",
+    bytes: 200941980,
+    url: "https://files.pythonhosted.org/packages/5f/67/cba3777620cdacb99102da4042883709c41c709f4b6323c10781a9c3aa34/nvidia_cusolver-12.0.4.66-py3-none-manylinux_2_27_x86_64.whl"
+  },
+  {
+    name: "nvidia-cusparse",
+    version: "12.6.3.3",
+    file: "nvidia_cusparse-12.6.3.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "2b3c89c88d01ee0e477cb7f82ef60a11a4bcd57b6b87c33f789350b59759360b",
+    bytes: 145942937,
+    url: "https://files.pythonhosted.org/packages/fa/18/623c77619c31d62efd55302939756966f3ecc8d724a14dab2b75f1508850/nvidia_cusparse-12.6.3.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "nvidia-cusparselt-cu13",
+    version: "0.8.1",
+    file: "nvidia_cusparselt_cu13-0.8.1-py3-none-manylinux2014_x86_64.whl",
+    sha256: "786ce87568c303fadb5afcc7102d454cd3040d75f6f8626f5db460d1871f4dd0",
+    bytes: 170148586,
+    url: "https://files.pythonhosted.org/packages/34/7d/2661f2fb3ac4302f3a246f5fc030213ac60c1fe0bce84f9783dbd831dbb7/nvidia_cusparselt_cu13-0.8.1-py3-none-manylinux2014_x86_64.whl"
+  },
+  {
+    name: "nvidia-cutlass-dsl",
+    version: "4.8.0",
+    file: "nvidia_cutlass_dsl-4.8.0-py3-none-any.whl",
+    sha256: "24f996e0e5fa88c8b417f4893e615af135bdfdfdbdbed7e239faf36a88df711b",
+    bytes: 10493,
+    url: "https://files.pythonhosted.org/packages/e4/f4/e96f452f7975dd2fd4d2a4af88c63205431dad7efbe63aff6e3a4b1ada17/nvidia_cutlass_dsl-4.8.0-py3-none-any.whl"
+  },
+  {
+    name: "nvidia-cutlass-dsl-libs-base",
+    version: "4.8.0",
+    file: "nvidia_cutlass_dsl_libs_base-4.8.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+    sha256: "5bdc80989b0fbbac3d58960057e74e2ce8676fafa76b852d9422b9c4b9b74bdd",
+    bytes: 3050530,
+    url: "https://files.pythonhosted.org/packages/12/1c/2f7a13626af1edfefb5ad69234d47e3b212064a42ad2e6db59351b5ae002/nvidia_cutlass_dsl_libs_base-4.8.0-cp312-cp312-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "nvidia-cutlass-dsl-libs-core",
+    version: "4.8.0",
+    file: "nvidia_cutlass_dsl_libs_core-4.8.0-py3-none-any.whl",
+    sha256: "b32716d2ed10c185cdbbb6b5c6fca26a3113a60e6e2fe4e2f0cb15966422b621",
+    bytes: 1634056,
+    url: "https://files.pythonhosted.org/packages/85/66/d05f0ae372b80fc757e59d5211d93483c6ff721f574cb68cad84ceb87157/nvidia_cutlass_dsl_libs_core-4.8.0-py3-none-any.whl"
+  },
+  {
+    name: "nvidia-cutlass-dsl-libs-cu12",
+    version: "4.8.0",
+    file: "nvidia_cutlass_dsl_libs_cu12-4.8.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+    sha256: "2374cfdff635ceaf7e2c5bd17b4beb410830420a4fd65b12b7f24b5d5cbb9d4c",
+    bytes: 91698149,
+    url: "https://files.pythonhosted.org/packages/13/a0/fdde64cc231f52a716107bf1a1246db9dde8cb11b28278b8d9c05f7c87bd/nvidia_cutlass_dsl_libs_cu12-4.8.0-cp312-cp312-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "nvidia-cutlass-dsl-libs-cu13",
+    version: "4.8.0",
+    file: "nvidia_cutlass_dsl_libs_cu13-4.8.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+    sha256: "463cd7f0c452ffeeecb530a15aeb1b10cbbd2c8da6c5aa2fecf65f836258a732",
+    bytes: 91950801,
+    url: "https://files.pythonhosted.org/packages/df/75/6c52c58fc0fdab223feb9162886736390a6f902183d24df1508ac620a69d/nvidia_cutlass_dsl_libs_cu13-4.8.0-cp312-cp312-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "nvidia-mathdx",
+    version: "25.6.0",
+    file: "nvidia_mathdx-25.6.0-py3-none-any.whl",
+    sha256: "22e6ad5d0d005f836be5cbd14e836cf2e9ea42c82deb602707246ce8198eaa96",
+    bytes: 23013087,
+    url: "https://files.pythonhosted.org/packages/20/1a/a418b8c1adc58abd87fd69414c19883af5c1b10514e3dbfcc27cde831b13/nvidia_mathdx-25.6.0-py3-none-any.whl"
+  },
+  {
+    name: "nvidia-ml-py",
+    version: "13.620.70",
+    file: "nvidia_ml_py-13.620.70-py3-none-any.whl",
+    sha256: "fc0f62c93a180e6b19ab3f95942aca08d6139ed4208968c95863af499605d201",
+    bytes: 58480,
+    url: "https://files.pythonhosted.org/packages/06/2d/ed933f51fb38d0a4e72e2fa148aafcb5a0158a96f115639f1693f4af782e/nvidia_ml_py-13.620.70-py3-none-any.whl"
+  },
+  {
+    name: "nvidia-nccl-cu13",
+    version: "2.30.7",
+    file: "nvidia_nccl_cu13-2.30.7-py3-none-manylinux_2_18_x86_64.whl",
+    sha256: "cefa7fdb9710efd0f39c5f1be1d61ff6fc9a996c451265bd7fbdcf9455ed4b50",
+    bytes: 215965170,
+    url: "https://files.pythonhosted.org/packages/3f/34/c500f90c7ae641b8e0f98965b36b8a7ac79cc8b296e8d251fe3eb592ee54/nvidia_nccl_cu13-2.30.7-py3-none-manylinux_2_18_x86_64.whl"
+  },
+  {
+    name: "nvidia-nvjitlink",
+    version: "13.5.79",
+    file: "nvidia_nvjitlink-13.5.79-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+    sha256: "a5921ccc7a3b110952e60bfac6b4886d296f526d51c07beeef7e51113651dcf0",
+    bytes: 47296552,
+    url: "https://files.pythonhosted.org/packages/b6/09/fe593f429d7ebd80c48f62c2f15b8d73020dff8323e7894aa6daec09653a/nvidia_nvjitlink-13.5.79-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl"
+  },
+  {
+    name: "nvidia-nvshmem-cu13",
+    version: "3.4.5",
+    file: "nvidia_nvshmem_cu13-3.4.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "290f0a2ee94c9f3687a02502f3b9299a9f9fe826e6d0287ee18482e78d495b80",
+    bytes: 60412546,
+    url: "https://files.pythonhosted.org/packages/3c/35/a9bf80a609e74e3b000fef598933235c908fcefcef9026042b8e6dfde2a9/nvidia_nvshmem_cu13-3.4.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "nvidia-nvtx",
+    version: "13.0.85",
+    file: "nvidia_nvtx-13.0.85-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl",
+    sha256: "4936d1d6780fbe68db454f5e72a42ff64d1fd6397df9f363ae786930fd5c1cd4",
+    bytes: 148047,
+    url: "https://files.pythonhosted.org/packages/c2/f3/d86c845465a2723ad7e1e5c36dcd75ddb82898b3f53be47ebd429fb2fa5d/nvidia_nvtx-13.0.85-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl"
+  },
+  {
+    name: "nvidia-nvvm",
+    version: "13.5.79",
+    file: "nvidia_nvvm-13.5.79-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+    sha256: "6344a46b0d656b8a895ccce0e6e8d0d367b323dccaa6d8c3b0018d6d06c7caa9",
+    bytes: 76376414,
+    url: "https://files.pythonhosted.org/packages/bb/4c/89a7e55be0f64b7895087bf910b95be32901eb1e6e0a77f0ec7e18504155/nvidia_nvvm-13.5.79-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl"
+  },
+  {
+    name: "nvshmem4py-cu13",
+    version: "0.5.0",
+    file: "nvshmem4py_cu13-0.5.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_34_x86_64.whl",
+    sha256: "ad64c7344c3772e4f2a39c252f50684f362d9b8f084728f3e602d94ad1d36057",
+    bytes: 5050763,
+    url: "https://files.pythonhosted.org/packages/ee/ec/fef7dfd3f33e31e7cefa3c52252e24689d75c94c7e95bc8806fa7e04c880/nvshmem4py_cu13-0.5.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_34_x86_64.whl"
+  },
+  {
+    name: "openai",
+    version: "2.6.1",
+    file: "openai-2.6.1-py3-none-any.whl",
+    sha256: "904e4b5254a8416746a2f05649594fa41b19d799843cd134dac86167e094edef",
+    bytes: 1005551,
+    url: "https://files.pythonhosted.org/packages/15/0e/331df43df633e6105ff9cf45e0ce57762bd126a45ac16b25a43f6738d8a2/openai-2.6.1-py3-none-any.whl"
+  },
+  {
+    name: "openai-harmony",
+    version: "0.0.4",
+    file: "openai_harmony-0.0.4-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    sha256: "31e9bcac0902a309e2fc688e52f247eec7fffcd00d17e958b9a83a8fea6519c2",
+    bytes: 3049306,
+    url: "https://files.pythonhosted.org/packages/1f/ec/dcdcace0ffcf3a532cca910e0c351b62d3a7decf0b091ea8cf856d2a67a6/openai_harmony-0.0.4-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+  },
+  {
+    name: "opentelemetry-api",
+    version: "1.46.2",
+    file: "opentelemetry_api-1.46.2-py3-none-any.whl",
+    sha256: "fabde235081afc2c5a5203d5df75e15297720295c423a6258ac729b60d6ac15e",
+    bytes: 66146,
+    url: "https://files.pythonhosted.org/packages/df/7a/5fb1f2575720f2eede57a24fa0b30a44b12e38d3ca1ca1268a4df2b6475b/opentelemetry_api-1.46.2-py3-none-any.whl"
+  },
+  {
+    name: "orjson",
+    version: "3.13.0",
+    file: "orjson-3.13.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    sha256: "bceadfd314bd238f584fc229a4bbaf0e573597e7a026dec5429fbf29fd66c641",
+    bytes: 130612,
+    url: "https://files.pythonhosted.org/packages/ea/8c/bb07c368abbf4021c4cd01c12edb526e00090f7f750ff1b88da6e6b6c7a6/orjson-3.13.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+  },
+  {
+    name: "outlines",
+    version: "0.1.11",
+    file: "outlines-0.1.11-py3-none-any.whl",
+    sha256: "f5a5f2242ed9802d3aab7a92789bf4008d734c576be9258cc0a297f690124727",
+    bytes: 87623,
+    url: "https://files.pythonhosted.org/packages/13/b4/99ea4a122bef60e3fd6402d19665aff1f928e0daf8fac3044d0b73f72003/outlines-0.1.11-py3-none-any.whl"
+  },
+  {
+    name: "outlines-core",
+    version: "0.1.26",
+    file: "outlines_core-0.1.26-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    sha256: "e86a1bb46adc5cbf6dfd7a7fe4105e0e2a4c6e041732a053126b41c521a1f223",
+    bytes: 343201,
+    url: "https://files.pythonhosted.org/packages/e2/1d/a36292b6198986bd9c3ff8c24355deb82ed5475403379ee40b5b5473e2e3/outlines_core-0.1.26-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+  },
+  {
+    name: "packaging",
+    version: "26.4",
+    file: "packaging-26.4-py3-none-any.whl",
+    sha256: "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+    bytes: 140049,
+    url: "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl"
+  },
+  {
+    name: "pandas",
+    version: "3.1.2",
+    file: "pandas-3.1.2-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "fd9db4e343bdea7949c1daa8c532839ebf3ab00176b435b51cd8528af1e3d045",
+    bytes: 12029019,
+    url: "https://files.pythonhosted.org/packages/b3/23/bbcf4ce35c6d19c4b124a988bb7826ce524725468c714e2c25509809cecc/pandas-3.1.2-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "parso",
+    version: "0.8.8",
+    file: "parso-0.8.8-py2.py3-none-any.whl",
+    sha256: "240c5454e1bd2bcde472260640c1bd2ca64ca208f9e774296275fe9ee231b98c",
+    bytes: 107240,
+    url: "https://files.pythonhosted.org/packages/3f/fc/0a927d03596f10033d4c46170e06428475e2c805dcd374c1ddb605c561cf/parso-0.8.8-py2.py3-none-any.whl"
+  },
+  {
+    name: "partial-json-parser",
+    version: "0.2.1.1.post7",
+    file: "partial_json_parser-0.2.1.1.post7-py3-none-any.whl",
+    sha256: "145119e5eabcf80cbb13844a6b50a85c68bf99d376f8ed771e2a3c3b03e653ae",
+    bytes: 10877,
+    url: "https://files.pythonhosted.org/packages/42/32/658973117bf0fd82a24abbfb94fe73a5e86216e49342985e10acce54775a/partial_json_parser-0.2.1.1.post7-py3-none-any.whl"
+  },
+  {
+    name: "pexpect",
+    version: "4.9.0",
+    file: "pexpect-4.9.0-py2.py3-none-any.whl",
+    sha256: "7236d1e080e4936be2dc3e326cec0af72acf9212a7e1d060210e70a47e253523",
+    bytes: 63772,
+    url: "https://files.pythonhosted.org/packages/9e/c3/059298687310d527a58bb01f3b1965787ee3b40dce76752eda8b44e9a2c5/pexpect-4.9.0-py2.py3-none-any.whl"
+  },
+  {
+    name: "pillow",
+    version: "13.0.0",
+    file: "pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca",
+    bytes: 7144542,
+    url: "https://files.pythonhosted.org/packages/e6/99/fdf65cc539e266ab93546c261bdf98411fe165c6e4e13f9dbf597097192b/pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "prometheus-client",
+    version: "0.27.0",
+    file: "prometheus_client-0.27.0-py3-none-any.whl",
+    sha256: "1698cdc725dec6256cc9e7080217907ac8dd6cc7fa580eefd11af72c9db10b78",
+    bytes: 68529,
+    url: "https://files.pythonhosted.org/packages/05/34/796475cef46aab6d8090366a4a1518d3c4c4c468eeb1623c080198499603/prometheus_client-0.27.0-py3-none-any.whl"
+  },
+  {
+    name: "prompt-toolkit",
+    version: "3.0.53",
+    file: "prompt_toolkit-3.0.53-py3-none-any.whl",
+    sha256: "01c0891d7f9237d5e339f7d3e42cdae80b7534abb1c7c0e3352efba6231492f2",
+    bytes: 392288,
+    url: "https://files.pythonhosted.org/packages/54/6f/84908cad2d6aa5144abcf7b42709fe4fdb459bc640ec7ac5786e7693dabc/prompt_toolkit-3.0.53-py3-none-any.whl"
+  },
+  {
+    name: "propcache",
+    version: "0.5.4",
+    file: "propcache-0.5.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "2814ecd8e818f487bee4b0f921bc4d1c176cc5fc71ac0f072d0fa67eda4ac14b",
+    bytes: 250424,
+    url: "https://files.pythonhosted.org/packages/85/9f/83a07b6ec0e043c050cfdd35fb0cf1b7897b91d554d6eea293740309afe7/propcache-0.5.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "protobuf",
+    version: "7.37.1",
+    file: "protobuf-7.37.1-cp310-abi3-manylinux2014_x86_64.whl",
+    sha256: "bd78ca54d30a0569dafd4230d20891906145c06a98343e83bf71b186fca81417",
+    bytes: 360691,
+    url: "https://files.pythonhosted.org/packages/75/4d/b7a3fe939b2401acba4492e7b19881c001cc3de7a2e500147cb7832b880c/protobuf-7.37.1-cp310-abi3-manylinux2014_x86_64.whl"
+  },
+  {
+    name: "psutil",
+    version: "7.2.2",
+    file: "psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9",
+    bytes: 155560,
+    url: "https://files.pythonhosted.org/packages/b5/70/5d8df3b09e25bce090399cf48e452d25c935ab72dad19406c77f4e828045/psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "ptyprocess",
+    version: "0.7.0",
+    file: "ptyprocess-0.7.0-py2.py3-none-any.whl",
+    sha256: "4b41f3967fce3af57cc7e94b888626c18bf37a083e3651ca8feeb66d492fef35",
+    bytes: 13993,
+    url: "https://files.pythonhosted.org/packages/22/a6/858897256d0deac81a172289110f31629fc4cee19b6f01283303e18c8db3/ptyprocess-0.7.0-py2.py3-none-any.whl"
+  },
+  {
+    name: "pure-eval",
+    version: "0.2.4",
+    file: "pure_eval-0.2.4-py3-none-any.whl",
+    sha256: "96cae060a313cfaad51bb761278bfb0e62dc0248d9315a81173752dc546cd37a",
+    bytes: 11893,
+    url: "https://files.pythonhosted.org/packages/6d/18/83376915176eb058cb86470eb7396388a13350b09a8f233a79303bbcbc5b/pure_eval-0.2.4-py3-none-any.whl"
+  },
+  {
+    name: "py-spy",
+    version: "0.4.4",
+    file: "py_spy-0.4.4-py2.py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl",
+    sha256: "286a9ab113d255ffc10bf7e7fe2ae78c82d0dedb95259888e72935cdbd8f41d2",
+    bytes: 2985738,
+    url: "https://files.pythonhosted.org/packages/67/48/7e1e82c5e8f8d8c26c1c0be4e4ea47e546ea473ac56c7b69cf61b0495bd8/py_spy-0.4.4-py2.py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl"
+  },
+  {
+    name: "pyarrow",
+    version: "27.0.0",
+    file: "pyarrow-27.0.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+    sha256: "b7c4215d1230d7af4f53c88010bd94a30d91c5b6fc75b4e2dbc49dd366e9fd69",
+    bytes: 62708021,
+    url: "https://files.pythonhosted.org/packages/13/ef/0d5992dc32e440aedf901644d837ff51676d887f77cb584909e19fd28e42/pyarrow-27.0.0-cp312-cp312-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "pybase64",
+    version: "1.5.4",
+    file: "pybase64-1.5.4-cp312-cp312-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl",
+    sha256: "a1e3b8267a21ac0e1c0d2faa45deaa96e313e38d5f63508b67c5bebb00a684eb",
+    bytes: 50966,
+    url: "https://files.pythonhosted.org/packages/e6/d0/de9a913df45fea0e0573ddffdbc39094d67c9149966e476c12b50e7cb312/pybase64-1.5.4-cp312-cp312-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl"
+  },
+  {
+    name: "pycountry",
+    version: "26.2.16",
+    file: "pycountry-26.2.16-py3-none-any.whl",
+    sha256: "115c4baf7cceaa30f59a4694d79483c9167dbce7a9de4d3d571c5f3ea77c305a",
+    bytes: 8044600,
+    url: "https://files.pythonhosted.org/packages/9c/42/7703bd45b62fecd44cd7d3495423097e2f7d28bc2e99e7c1af68892ab157/pycountry-26.2.16-py3-none-any.whl"
+  },
+  {
+    name: "pycparser",
+    version: "3.12",
+    file: "pycparser-3.12-py3-none-any.whl",
+    sha256: "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+    bytes: 62600,
+    url: "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl"
+  },
+  {
+    name: "pycryptodomex",
+    version: "3.24.2",
+    file: "pycryptodomex-3.24.2-cp37-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "e340408a601003f235b50117cd16f87b2a5b4760765aafe93340eeaadeb0414d",
+    bytes: 2280278,
+    url: "https://files.pythonhosted.org/packages/05/18/38963ed164a09e2de52f2f8308937254bb7c1ec42ef6a9873d793c62f1bd/pycryptodomex-3.24.2-cp37-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "pydantic",
+    version: "2.14.4",
+    file: "pydantic-2.14.4-py3-none-any.whl",
+    sha256: "653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc",
+    bytes: 494865,
+    url: "https://files.pythonhosted.org/packages/8a/8c/824a686c4ba815ddb0722f9e66272088bccd4e1ae1d2f7015375e4a4fc7f/pydantic-2.14.4-py3-none-any.whl"
+  },
+  {
+    name: "pydantic-core",
+    version: "2.50.5",
+    file: "pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "470bbc2495367f60d3ca849a8039e4c164701d10637e7743f4427d92651bdb6d",
+    bytes: 2264846,
+    url: "https://files.pythonhosted.org/packages/be/5b/897bf2e3cc5f65dc01507d90323c13cab659c0432cc3c70b353e5be40f2f/pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "pydantic-extra-types",
+    version: "2.11.1",
+    file: "pydantic_extra_types-2.11.1-py3-none-any.whl",
+    sha256: "1722ea2bddae5628ace25f2aa685b69978ef533123e5638cfbddb999e0100ec1",
+    bytes: 79526,
+    url: "https://files.pythonhosted.org/packages/17/c1/3226e6d7f5a4f736f38ac11a6fbb262d701889802595cdb0f53a885ac2e0/pydantic_extra_types-2.11.1-py3-none-any.whl"
+  },
+  {
+    name: "pygments",
+    version: "2.21.1",
+    file: "pygments-2.21.1-py3-none-any.whl",
+    sha256: "25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6",
+    bytes: 1256096,
+    url: "https://files.pythonhosted.org/packages/1e/69/7571ad1e4f4bc84a53d917d18e4cf0b75c2c71b2ee5baeb44637a91c47f6/pygments-2.21.1-py3-none-any.whl"
+  },
+  {
+    name: "pyproject-hooks",
+    version: "1.3.3",
+    file: "pyproject_hooks-1.3.3-py3-none-any.whl",
+    sha256: "5fc53fdac9f7bd63fbcdc868fb5f90b4784d78a53a3d3388cd738b807441a20b",
+    bytes: 10724,
+    url: "https://files.pythonhosted.org/packages/85/11/044d1ae1b4ec0d7af88ee5bc91e081be1022533032b906a7bdabdbb60977/pyproject_hooks-1.3.3-py3-none-any.whl"
+  },
+  {
+    name: "python-dateutil",
+    version: "4.0.0",
+    file: "python_dateutil-4.0.0-py3-none-any.whl",
+    sha256: "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c",
+    bytes: 92853,
+    url: "https://files.pythonhosted.org/packages/2f/a9/52b89563d154433d79b51ed1eb4842bf7334cb2696891a7fe135618853d7/python_dateutil-4.0.0-py3-none-any.whl"
+  },
+  {
+    name: "python-multipart",
+    version: "0.0.37",
+    file: "python_multipart-0.0.37-py3-none-any.whl",
+    sha256: "d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd",
+    bytes: 33830,
+    url: "https://files.pythonhosted.org/packages/ba/0c/7cac656d268ae5b1c7626759d5481e1235656c6dfd21db32d0c8cdd9f066/python_multipart-0.0.37-py3-none-any.whl"
+  },
+  {
+    name: "pyyaml",
+    version: "6.0.5",
+    file: "pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "16aa9de7f6e3f71936a4bd131b00fe968a35c5964ae7a2af6395c69686860426",
+    bytes: 848765,
+    url: "https://files.pythonhosted.org/packages/04/ab/fceba584a2f90d2a598200c932c94f1c2ce6f01290a0b0a4971097e46004/pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "pyzmq",
+    version: "27.3.0",
+    file: "pyzmq-27.3.0-cp312-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "858fe25231e0fd8612da142efde019faa5ef63fa150a821a27870e791b38c798",
+    bytes: 855178,
+    url: "https://files.pythonhosted.org/packages/2c/62/e4721d8b8b9de685323717489a408521067a786cabc2b73ccd91aa9b9077/pyzmq-27.3.0-cp312-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "quack-kernels",
+    version: "0.6.5",
+    file: "quack_kernels-0.6.5-py3-none-any.whl",
+    sha256: "df1ddd31366c82eb9692fe087c671209189dcbde53c909c81a865d4ee66b158d",
+    bytes: 729615,
+    url: "https://files.pythonhosted.org/packages/73/d8/f5e56c38b286308d115a171e3c5c44f24e9d03980c3cfd22588df40261fa/quack_kernels-0.6.5-py3-none-any.whl"
+  },
+  {
+    name: "referencing",
+    version: "0.37.0",
+    file: "referencing-0.37.0-py3-none-any.whl",
+    sha256: "381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231",
+    bytes: 26766,
+    url: "https://files.pythonhosted.org/packages/2c/58/ca301544e1fa93ed4f80d724bf5b194f6e4b945841c5bfd555878eea9fcb/referencing-0.37.0-py3-none-any.whl"
+  },
+  {
+    name: "regex",
+    version: "2026.12.28",
+    file: "regex-2026.12.28-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "30d137b63e16587cc1e69596941783b0e04060a793e55e80371373393105ab0d",
+    bytes: 897058,
+    url: "https://files.pythonhosted.org/packages/5e/32/d83db2617b21661478852c230d46821f0c2491252392a3eead0b9ab166ef/regex-2026.12.28-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "requests",
+    version: "2.34.2",
+    file: "requests-2.34.2-py3-none-any.whl",
+    sha256: "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+    bytes: 73075,
+    url: "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl"
+  },
+  {
+    name: "rich",
+    version: "15.0.0",
+    file: "rich-15.0.0-py3-none-any.whl",
+    sha256: "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb",
+    bytes: 310654,
+    url: "https://files.pythonhosted.org/packages/82/3b/64d4899d73f91ba49a8c18a8ff3f0ea8f1c1d75481760df8c68ef5235bf5/rich-15.0.0-py3-none-any.whl"
+  },
+  {
+    name: "rpds-py",
+    version: "2026.12.2",
+    file: "rpds_py-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "766949b55603920e450a9f38025af80cedd35d0af0237162067d929efa82aa9f",
+    bytes: 370768,
+    url: "https://files.pythonhosted.org/packages/f4/ff/f2eb26d0940d816323280ec13ed352c5b85421a82250b0145e9e7d83af93/rpds_py-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "safetensors",
+    version: "0.8.0",
+    file: "safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    sha256: "fd6f3f93c9a0a7cc2788ee63fb763353d4bd2e89b0751bc78fcf7dda00bea774",
+    bytes: 516040,
+    url: "https://files.pythonhosted.org/packages/28/50/f203ff3a3ddfe19308efc83c5a3a29ed02bf786732ec35e68bf9162f3365/safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+  },
+  {
+    name: "scipy",
+    version: "1.18.1",
+    file: "scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218",
+    bytes: 35344199,
+    url: "https://files.pythonhosted.org/packages/df/64/ff35eb9e54894cf471ff4716abd3c81eb0a0626869217ce3e6ba4ccf17d7/scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "sentencepiece",
+    version: "0.2.1",
+    file: "sentencepiece-0.2.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "0cdfecef430d985f1c2bcbfff3defd1d95dae876fbd0173376012d2d7d24044b",
+    bytes: 1387881,
+    url: "https://files.pythonhosted.org/packages/04/88/14f2f4a2b922d8b39be45bf63d79e6cd3a9b2f248b2fcb98a69b12af12f5/sentencepiece-0.2.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "setproctitle",
+    version: "1.3.8",
+    file: "setproctitle-1.3.8-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+    sha256: "4a765e0c80a2453480be27c4fc22ba1c0771867040c5f91e4221940d78a4abfb",
+    bytes: 32929,
+    url: "https://files.pythonhosted.org/packages/cb/21/4df9fbc0c72b9bca39b5d53eff6813dc1738a1562983e0c614054e9dbb8d/setproctitle-1.3.8-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl"
+  },
+  {
+    name: "setuptools",
+    version: "84.2.1",
+    file: "setuptools-84.2.1-py3-none-any.whl",
+    sha256: "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+    bytes: 876263,
+    url: "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl"
+  },
+  {
+    name: "sgl-deep-ep",
+    version: "0.1.2.post1",
+    file: "sgl_deep_ep-0.1.2.post1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "5a74035e73b503e8a53c5a225a478309c8f837f7bc3fe24d8157afb83bc6a215",
+    bytes: 15423646,
+    url: "https://files.pythonhosted.org/packages/e3/2c/c8fe2f21bb589d65ee41cc8ca46ef2568f65b251470b006e47fe54e9ac4c/sgl_deep_ep-0.1.2.post1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "sgl-deep-gemm",
+    version: "0.2.2",
+    file: "sgl_deep_gemm-0.2.2-py3-none-manylinux2014_x86_64.whl",
+    sha256: "63bbc7ca079a7bb427cb198f7c542b492ff0c9e55a3050fe6b9730ed1ca5494e",
+    bytes: 5438129,
+    url: "https://files.pythonhosted.org/packages/fc/2d/195b5278693dc89452d738131f4c114c80827538e0d4a43d1d1a5c34ac6f/sgl_deep_gemm-0.2.2-py3-none-manylinux2014_x86_64.whl"
+  },
+  {
+    name: "sglang",
+    version: "0.5.22",
+    file: "sglang-0.5.22-cp312-cp312-manylinux_2_34_x86_64.whl",
+    sha256: "3505e3744366201296f94d244b3e7d3b0bb91b69726dc15e994070adb338ea2f",
+    bytes: 34442090,
+    url: "https://files.pythonhosted.org/packages/59/65/ecdaddde31c9949734c32456dbf2000cdbacfaf803c213442a98b191ad80/sglang-0.5.22-cp312-cp312-manylinux_2_34_x86_64.whl"
+  },
+  {
+    name: "sglang-kernel",
+    version: "0.4.9",
+    file: "sglang_kernel-0.4.9-cp310-abi3-manylinux2014_x86_64.whl",
+    sha256: "bc3ff04f576484ff52b68ea58423b2da5943f6bcb036a6eb395e049268c8e51c",
+    bytes: 371377990,
+    url: "https://files.pythonhosted.org/packages/8b/71/a85afdbc7c3c1b984c3a39db08da9c7e202662aeaf0605728f4b69b089e8/sglang_kernel-0.4.9-cp310-abi3-manylinux2014_x86_64.whl"
+  },
+  {
+    name: "shellingham",
+    version: "1.5.4",
+    file: "shellingham-1.5.4-py2.py3-none-any.whl",
+    sha256: "7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686",
+    bytes: 9755,
+    url: "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl"
+  },
+  {
+    name: "smg-grpc-proto",
+    version: "0.9.0",
+    file: "smg_grpc_proto-0.9.0-py3-none-any.whl",
+    sha256: "f279f08e68e67094410a7a5ec2407e5842f41bdb89d783190c96996c104a8341",
+    bytes: 126595,
+    url: "https://files.pythonhosted.org/packages/95/9b/aad7089d44e2e567778d14c764b41bfd16309cd8457fa0d090310a56af61/smg_grpc_proto-0.9.0-py3-none-any.whl"
+  },
+  {
+    name: "smg-grpc-servicer",
+    version: "0.19.0",
+    file: "smg_grpc_servicer-0.19.0-py3-none-any.whl",
+    sha256: "c290fe54dcfa30db80745b270684a02ec5a9f342ff63c782ee8608c7fae13b1e",
+    bytes: 582567,
+    url: "https://files.pythonhosted.org/packages/64/2d/3cc93151d0689aa35908c02800ece410a2e95216cd9345486e763dae71c9/smg_grpc_servicer-0.19.0-py3-none-any.whl"
+  },
+  {
+    name: "sniffio",
+    version: "1.3.1",
+    file: "sniffio-1.3.1-py3-none-any.whl",
+    sha256: "2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2",
+    bytes: 10235,
+    url: "https://files.pythonhosted.org/packages/e9/44/75a9c9421471a6c4805dbf2356f7c181a29c1879239abab1ea2cc8f38b40/sniffio-1.3.1-py3-none-any.whl"
+  },
+  {
+    name: "soundfile",
+    version: "0.13.1",
+    file: "soundfile-0.13.1-py2.py3-none-manylinux_2_28_x86_64.whl",
+    sha256: "03267c4e493315294834a0870f31dbb3b28a95561b80b134f0bd3cf2d5f0e618",
+    bytes: 1313646,
+    url: "https://files.pythonhosted.org/packages/57/5e/70bdd9579b35003a489fc850b5047beeda26328053ebadc1fb60f320f7db/soundfile-0.13.1-py2.py3-none-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "stack-data",
+    version: "0.6.3",
+    file: "stack_data-0.6.3-py3-none-any.whl",
+    sha256: "d5558e0c25a4cb0853cddad3d77da9891a08cb85dd9f9f91b9f8cd66e511e695",
+    bytes: 24521,
+    url: "https://files.pythonhosted.org/packages/f1/7b/ce1eafaf1a76852e2ec9b22edecf1daa58175c090266e9f6c64afcd81d91/stack_data-0.6.3-py3-none-any.whl"
+  },
+  {
+    name: "starlette",
+    version: "1.11.2",
+    file: "starlette-1.11.2-py3-none-any.whl",
+    sha256: "90b90d0111f9dee1411d613b4a57efb31e6cd8c3f506efddd5f7b15dd32e1aa1",
+    bytes: 81601,
+    url: "https://files.pythonhosted.org/packages/4f/c5/fe416a5a1e7666ad242bfe3fc875a3e0bc41636d0dbe55392ea6cabdda36/starlette-1.11.2-py3-none-any.whl"
+  },
+  {
+    name: "sympy",
+    version: "1.14.0",
+    file: "sympy-1.14.0-py3-none-any.whl",
+    sha256: "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5",
+    bytes: 6299353,
+    url: "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl"
+  },
+  {
+    name: "tabulate",
+    version: "0.10.0",
+    file: "tabulate-0.10.0-py3-none-any.whl",
+    sha256: "f0b0622e567335c8fabaaa659f1b33bcb6ddfe2e496071b743aa113f8774f2d3",
+    bytes: 39814,
+    url: "https://files.pythonhosted.org/packages/99/55/db07de81b5c630da5cbf5c7df646580ca26dfaefa593667fc6f2fe016d2e/tabulate-0.10.0-py3-none-any.whl"
+  },
+  {
+    name: "tiktoken",
+    version: "0.14.0",
+    file: "tiktoken-0.14.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+    sha256: "7896eea257fe497a2b7134474d909156c6744ce8da35bce88011a960e008aa0d",
+    bytes: 1204197,
+    url: "https://files.pythonhosted.org/packages/51/11/9976ad86980a00cdef05e730a0127a2578a1bc6d11644d8d47246de2eb26/tiktoken-0.14.0-cp312-cp312-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "tilelang",
+    version: "0.1.12",
+    file: "tilelang-0.1.12-cp38-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "bbeb5573cbe2544a51a5c9a6cc737c5e3b5c2d95411caa3687fd9b08eb9d5f97",
+    bytes: 50501074,
+    url: "https://files.pythonhosted.org/packages/d1/53/f281a0bd9ee7e03d6a97828fc0e443321ed26ea2b0bd74bf9f1d9451d30f/tilelang-0.1.12-cp38-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "timm",
+    version: "1.0.16",
+    file: "timm-1.0.16-py3-none-any.whl",
+    sha256: "a640e58f4ae41e0445517d1133b34be75bb2bd49cdb830d739925ce1fb7d2526",
+    bytes: 2485733,
+    url: "https://files.pythonhosted.org/packages/3b/14/10d0ea58a7580b8bd7c8d69420b3dc3a1deb890d4ff297deca9717689598/timm-1.0.16-py3-none-any.whl"
+  },
+  {
+    name: "tokenizers",
+    version: "0.23.2",
+    file: "tokenizers-0.23.2-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    sha256: "41c2f84d172449b4dadb9cdc508e3e364076613c35b16e76ecfe47a60d1e3305",
+    bytes: 3386843,
+    url: "https://files.pythonhosted.org/packages/2c/ca/ca6b93c7820df123b2662a9469e8facc826ccc94e98fdd0d615f6431e73a/tokenizers-0.23.2-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+  },
+  {
+    name: "tokenspeed-mla",
+    version: "0.1.8",
+    file: "tokenspeed_mla-0.1.8-py3-none-manylinux_2_28_x86_64.whl",
+    sha256: "6a7526d7327746893f8c20d24aa63ba5b8a123d0dfd6e66388e13b768b6452c6",
+    bytes: 755827,
+    url: "https://files.pythonhosted.org/packages/27/df/0037ade72b165ac97859040919e006aa3d80cb8cc3a79420fb6c03eb16a0/tokenspeed_mla-0.1.8-py3-none-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "tokenspeed-triton",
+    version: "3.9.10.post20261216",
+    file: "tokenspeed_triton-3.9.10.post20261216-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "5906eff065c1136c3f341ff956be46dd2b00251e104b41d2abfebb4567a1c8f0",
+    bytes: 95118820,
+    url: "https://files.pythonhosted.org/packages/9d/df/aea95217cb581923a8e0c1ee7176b89d1a2140bcdf100f5757aa5e7fd33d/tokenspeed_triton-3.9.10.post20261216-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "tomlkit",
+    version: "0.15.3",
+    file: "tomlkit-0.15.3-py3-none-any.whl",
+    sha256: "a83ce6de3b648e68dd9b50aabadad749ba823eb58b1d026f3c0a283c4767a9c1",
+    bytes: 55467,
+    url: "https://files.pythonhosted.org/packages/c3/49/6b0a22e69c844c0b18cb66c206bdd791693d0cf845badc5f84e6448f2192/tomlkit-0.15.3-py3-none-any.whl"
+  },
+  {
+    name: "torch",
+    version: "2.14.1",
+    file: "torch-2.14.1-cp312-cp312-manylinux_2_28_x86_64.whl",
+    sha256: "23011fe29a99b591eabb3a31a25080c62e2c2f0690a3c798744e5489dae50451",
+    bytes: 554618695,
+    url: "https://files.pythonhosted.org/packages/ba/fd/c470857d0dfc5d4c94430658b3eed60fd5292b0bf596a8aae7b9fd66d674/torch-2.14.1-cp312-cp312-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "torch-c-dlpack-ext",
+    version: "0.1.5",
+    file: "torch_c_dlpack_ext-0.1.5-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "e6f9da4bb9af70e27facc777458be62e10dbbbddda7672d16138db0553c5a524",
+    bytes: 897846,
+    url: "https://files.pythonhosted.org/packages/e2/79/a914539b4785f3e44f891aa012a886edb8bc10fe081c440981c57543ce21/torch_c_dlpack_ext-0.1.5-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "torch-memory-saver",
+    version: "0.0.10",
+    file: "torch_memory_saver-0.0.10-cp39-abi3-manylinux2014_x86_64.whl",
+    sha256: "786e18755a9af255ae692b0e19a62ff06861dbf55a19fa8545e62a100ab5a28f",
+    bytes: 2600103,
+    url: "https://files.pythonhosted.org/packages/74/f7/110c708c723ffe0425f3df6c890ba9d42bc2cb4fe643256ff6d1fad7f59b/torch_memory_saver-0.0.10-cp39-abi3-manylinux2014_x86_64.whl"
+  },
+  {
+    name: "torchaudio",
+    version: "2.11.0",
+    file: "torchaudio-2.11.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+    sha256: "6503c0bdb29daf2e6281bb70ea2dfe2c3553b782b619eb5d73bdadd8a3f7cecf",
+    bytes: 1771992,
+    url: "https://files.pythonhosted.org/packages/88/d8/d6d0f896e064aa67377484efef4911cdcc07bce2929474e1417cc0af18c2/torchaudio-2.11.0-cp312-cp312-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "torchcodec",
+    version: "0.17.0",
+    file: "torchcodec-0.17.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "defd5f0901999c9e981f6465a0f4aac8b5a5147e38e539b77c0711c015cf5349",
+    bytes: 9972897,
+    url: "https://files.pythonhosted.org/packages/05/44/d00a4df9c8985c6ce9e6d1e3f861496cdcde8b5b4b7543358d49e03f7337/torchcodec-0.17.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "torchvision",
+    version: "0.29.2",
+    file: "torchvision-0.29.2-py3-none-manylinux_2_28_x86_64.whl",
+    sha256: "0875f7a23bd298813240f716c56df44ce72ddb45146589442a38edd0e1f59637",
+    bytes: 7585493,
+    url: "https://files.pythonhosted.org/packages/92/74/699d28bed7453dbe40b09d37aab8f6cd75f19a77a77d5ab4588a4f3239e7/torchvision-0.29.2-py3-none-manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "tqdm",
+    version: "4.70.2",
+    file: "tqdm-4.70.2-py3-none-any.whl",
+    sha256: "5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e",
+    bytes: 80326,
+    url: "https://files.pythonhosted.org/packages/62/3b/1be88874b4a3ba59026e1eb28bf3a1e9b56641162e86cbfd38baeb3282d9/tqdm-4.70.2-py3-none-any.whl"
+  },
+  {
+    name: "traitlets",
+    version: "5.16.1",
+    file: "traitlets-5.16.1-py3-none-any.whl",
+    sha256: "f775618166caa0396c8e337099240f2bd3e5e917d203b2e6fbe21a58d3cb1f6b",
+    bytes: 86211,
+    url: "https://files.pythonhosted.org/packages/ad/66/0d785f0bc5e4315a96c989bb476d0fc07ea4f85132550c7b156ca2035d52/traitlets-5.16.1-py3-none-any.whl"
+  },
+  {
+    name: "transformers",
+    version: "5.19.0",
+    file: "transformers-5.19.0-py3-none-any.whl",
+    sha256: "afcd2dd5f603ed28c1e1fcb00a338ccbb4ef5f878ed289635df8b58187afb518",
+    bytes: 12599123,
+    url: "https://files.pythonhosted.org/packages/b9/59/1e7f1212c215c73690ae6cab4678efe1555ff985953e145d88cc212859b0/transformers-5.19.0-py3-none-any.whl"
+  },
+  {
+    name: "triton",
+    version: "3.8.0",
+    file: "triton-3.8.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "e91ffa46d095b252248297292dd22bcbacd53a125a0c2eefbbbf74925a320bc3",
+    bytes: 247972921,
+    url: "https://files.pythonhosted.org/packages/c1/09/b7012e5bfae67640f268aa584caa80fe1674f6b0da949046b679972c33e3/triton-3.8.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "truststore",
+    version: "0.10.5",
+    file: "truststore-0.10.5-py3-none-any.whl",
+    sha256: "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c",
+    bytes: 19017,
+    url: "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl"
+  },
+  {
+    name: "typer",
+    version: "0.30.1",
+    file: "typer-0.30.1-py3-none-any.whl",
+    sha256: "598887a1a4367d0d2ff3d94006e35a60acd410a6911c63d1df4250e70391b0bd",
+    bytes: 124277,
+    url: "https://files.pythonhosted.org/packages/8f/1a/2e6a4175e32b1761f722d58d0cabcf3120ba4b6f36d83600d93c67a299d8/typer-0.30.1-py3-none-any.whl"
+  },
+  {
+    name: "typing-extensions",
+    version: "4.16.0",
+    file: "typing_extensions-4.16.0-py3-none-any.whl",
+    sha256: "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+    bytes: 45571,
+    url: "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+  },
+  {
+    name: "typing-inspection",
+    version: "0.4.5",
+    file: "typing_inspection-0.4.5-py3-none-any.whl",
+    sha256: "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39",
+    bytes: 14874,
+    url: "https://files.pythonhosted.org/packages/de/0c/ea2544850a7c135e15033a5c7a8e7211136184b7ae63e2239d557c2b3019/typing_inspection-0.4.5-py3-none-any.whl"
+  },
+  {
+    name: "tzdata",
+    version: "2026.6",
+    file: "tzdata-2026.6-py2.py3-none-any.whl",
+    sha256: "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec",
+    bytes: 348210,
+    url: "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl"
+  },
+  {
+    name: "urllib3",
+    version: "2.8.1",
+    file: "urllib3-2.8.1-py3-none-any.whl",
+    sha256: "12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435",
+    bytes: 137362,
+    url: "https://files.pythonhosted.org/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl"
+  },
+  {
+    name: "uvicorn",
+    version: "0.58.0",
+    file: "uvicorn-0.58.0-py3-none-any.whl",
+    sha256: "438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e",
+    bytes: 89603,
+    url: "https://files.pythonhosted.org/packages/0c/91/6f86d2781c752382f77f9b7f1dbbbaafd5172e9cc7b36a9804f99a0d9007/uvicorn-0.58.0-py3-none-any.whl"
+  },
+  {
+    name: "uvloop",
+    version: "0.24.0",
+    file: "uvloop-0.24.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "d4b46b9b381bdab5fcd12b0757a96333c8c89b5ea97613a73b71f9ffef8d9956",
+    bytes: 4549068,
+    url: "https://files.pythonhosted.org/packages/73/a6/9095927cadc099ad7d101027e3a0a02e919d5c6a51ded17a8df5f857c828/uvloop-0.24.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "watchfiles",
+    version: "1.3.0",
+    file: "watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    sha256: "b5768b49e426fd5b550b012c866db347cdf15c398ef98dc557b6e6b72fa74cd1",
+    bytes: 458353,
+    url: "https://files.pythonhosted.org/packages/8a/cf/e3ad894ed5909a7c44b0707e89bc25d19a3d78b3a7aec846119443b6ae56/watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+  },
+  {
+    name: "wcwidth",
+    version: "0.9.6",
+    file: "wcwidth-0.9.6-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "d71521ccee1bf117a6cc7d1fed8c8d926e908e5b8cda9bc6f84fef386be7233b",
+    bytes: 827267,
+    url: "https://files.pythonhosted.org/packages/b8/5e/bdc1d849bea14c735c8a9f467c7b807e6618b63a7dba2e90bee43a122492/wcwidth-0.9.6-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    name: "xgrammar",
+    version: "0.2.7",
+    file: "xgrammar-0.2.7-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "e4397798f73512ab5abccbadf0a7b6aaf0753ccc4f3171c43b14c4d22df1ed28",
+    bytes: 1265122,
+    url: "https://files.pythonhosted.org/packages/9d/f2/cb90cfbcca316b3fa98b0928ec989f3fb75f6439bc5269c5c2121d361301/xgrammar-0.2.7-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "xxhash",
+    version: "4.1.0",
+    file: "xxhash-4.1.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "34b86625dc36b54403b525e1d7b74a64343d9b65cee6e94872c6bd70722267ac",
+    bytes: 472238,
+    url: "https://files.pythonhosted.org/packages/c8/6e/fafa2dad5450701c525c27c05f2d93228af263679959bf4ed552840f1d04/xxhash-4.1.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "yarl",
+    version: "1.25.1",
+    file: "yarl-1.25.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    sha256: "c6f117789d22dce188e5754e8bc65b7e6ebf8cb73963b9fa761f672a5883769d",
+    bytes: 117050,
+    url: "https://files.pythonhosted.org/packages/bc/7b/ca212cbe170ac8b96e45317ecbcf9c3c3ecf0cdec98d5b088a9c4088929b/yarl-1.25.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    name: "z3-solver",
+    version: "4.15.4.0",
+    file: "z3_solver-4.15.4.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    sha256: "7e103a6f203f505b8b8b8e5c931cc407c95b61556512d4921c1ddc0b3f41b08e",
+    bytes: 29268352,
+    url: "https://files.pythonhosted.org/packages/21/c9/bb51a96af0091324c81b803f16c49f719f9f6ea0b0bb52200f5c97ec4892/z3_solver-4.15.4.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+  },
+  {
+    name: "zstandard",
+    version: "0.26.0",
+    file: "zstandard-0.26.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    sha256: "9ee8f2c780ebbb80bc8e801f27a75d47a9472a278fc2135cca7cec4656e53b34",
+    bytes: 5567724,
+    url: "https://files.pythonhosted.org/packages/53/6e/4cc1b4236b8bd6c73b0145541459bce47dffe090ef71050bf26e07dab298/zstandard-0.26.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  }
+];
+
+// src/environment.py
+var environment_default = `"""Read-only planning and owner-bound lifecycle for the isolated inference trees."""
+import platform
+import tempfile
+
+
+def _env_base(req):
+    base = _absolute(req['base'] or str(Path.home()))
+    if (_sensitive(base) or base.resolve(strict=True) != base or not base.is_dir()
+            or ':' in str(base) or '{root}' in str(base) or len(str(base)) > 350
+            or not os.access(base, os.W_OK | os.X_OK)):
+        raise _Problem('\u8BF7\u9009\u62E9\u53EF\u5199\u3001\u4E0D\u542B\u94FE\u63A5\u7684\u73B0\u6709\u6570\u636E\u76D8\u76EE\u5F55\u3002')
+    # A world-writable ancestor can redirect a later installation or cleanup.
+    for part in (base, *base.parents):
+        info = part.stat()
+        if info.st_uid not in (0, os.geteuid()) or (info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX):
+            raise _Problem('\u8BF7\u4F7F\u7528\u5F53\u524D\u7528\u6237\u6216\u7BA1\u7406\u5458\u63A7\u5236\u7684\u76EE\u5F55\uFF0C\u907F\u514D\u5176\u4ED6\u7528\u6237\u66FF\u6362\u5B89\u88C5\u8DEF\u5F84\u3002')
+    return base
+
+
+def _env_root(base, owner, create=False):
+    if not re.fullmatch('[a-f0-9]{32}', owner):
+        raise _Problem('\u65E0\u6548\u7684\u5DE5\u4F5C\u533A\u6807\u8BC6\u3002')
+    root = base / ('agh-paa-envs-' + owner)
+    if create:
+        root.mkdir(mode=0o700, exist_ok=True)
+    if os.path.lexists(root):
+        _private(root)
+    return root
+
+
+def _env_receipt(path, item):
+    _private(path)
+    expected = dict(id=item['id'], nonce=item['nonce'], mode=item['mode'], path=str(path))
+    if _document(path / '.owner.json') != expected:
+        raise _Problem('\u73AF\u5883\u5F52\u5C5E\u4E0D\u7B26\uFF0C\u5DF2\u505C\u6B62\u64CD\u4F5C\u3002')
+    return expected
+
+
+def _env_active(path, req):
+    paths = req['protected']
+    if req.get('sitePath') and Path(req['sitePath']).is_file():
+        site = _document(Path(req['sitePath']))
+        sg = site.get('sglang', {})
+        paths = [*paths, site.get('python'), sg.get('path'), sg.get('pythonpath')]
+    return any(value and (Path(value).is_relative_to(path) or Path(value).resolve().is_relative_to(path)) for value in paths)
+
+
+def _env_managed(req, root):
+    rows = []
+    for item in req['owned']:
+        if not re.fullmatch('[a-f0-9]{64}', item['id']):
+            continue
+        path = root / item['id']
+        if path != Path(item['path']) or not os.path.lexists(path):
+            continue
+        _env_receipt(path, item)
+        rows.append(dict(id=item['id'], mode=item['mode'], path=str(path), active=_env_active(path, req)))
+    return rows
+
+
+def _env_source(req, profile):
+    repo = _environment_repo(req['sourcePath'])
+    if repo:
+        _site_external(repo, (Path.home() / '.agh/paa',))
+    if req['mode'] == 'source':
+        versions = _site_python(req, (Path.home() / '.agh/paa',))
+        commit, version = environment_revision(req['python'], repo)
+        if not re.fullmatch('[0-9a-f]{40}', commit or ''):
+            raise _Problem('\u65E0\u6CD5\u786E\u8BA4\u5B89\u88C5\u5305\u5BF9\u5E94\u7684\u552F\u4E00\u63D0\u4EA4\u3002\u8BF7\u9009\u62E9\u5305\u542B\u8BE5\u63D0\u4EA4\u7684 Git \u4ED3\u5E93\uFF0C\u6216\u4F7F\u7528\u5168\u65B0\u73AF\u5883\u3002')
+        conflicts = _environment_profile_conflicts(commit, versions)
+        if conflicts:
+            raise _SiteProblems(conflicts)
+        packages = ['SGLang ' + version, *(f'{k} {v}' for k, v in versions.items())]
+    else:
+        commit = profile['commit']
+        packages = ['CPython ' + req['runtimeVersion'], 'SGLang ' + profile['version'],
+                    *(f'{k} {v}' for k, v in profile['packages'].items()), 'ninja ' + req['ninja']]
+    if repo and _sg_git(Path(repo), 'rev-parse', '--verify', commit + '^{commit}') != commit:
+        repo = ''
+    return repo, commit, packages
+
+
+def _env_plan(req):
+    base = _env_base(req)
+    root = _env_root(base, req['owner'])
+    managed = _env_managed(req, root)
+    fresh = req['mode'] == 'fresh'
+    profile = ENV_PROFILES[0]
+    issues = []
+    if sys.platform != 'linux' or sys.version_info[:2] != (3, 12):
+        issues.append('\u8BF7\u5148\u51C6\u5907\u8FDC\u7AEF\u5DE5\u4F5C\u533A Python 3.12\u3002')
+    if not shutil.which('git', path=os.defpath):
+        issues.append('\u8BF7\u5148\u5B89\u88C5 Git\u3002')
+    if fresh:
+        libc, version = platform.libc_ver()
+        if (platform.machine() != 'x86_64' or libc != 'glibc' or not re.fullmatch(r'\\d+\\.\\d+', version)
+                or tuple(map(int, version.split('.'))) < tuple(map(int, profile['glibc'].split('.')))):
+            issues.append('\u5168\u65B0\u73AF\u5883\u9700\u8981 Linux x86_64 \u548C glibc 2.34 \u6216\u66F4\u9AD8\u7248\u672C\u3002')
+        cuda = re.search(r'CUDA Version:\\s*(\\d+)\\.', query('nvidia-smi') or '')
+        if not cuda or int(cuda[1]) < int(profile['cuda']):
+            issues.append('\u672A\u68C0\u6D4B\u5230\u652F\u6301 CUDA 13 \u7684 NVIDIA \u9A71\u52A8\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458\u3002\u4E0D\u4F1A\u4FEE\u6539\u7CFB\u7EDF\u9A71\u52A8\u3002')
+    try:
+        repo, commit, packages = _env_source(req, profile)
+    except (_Problem, OSError, subprocess.SubprocessError) as exc:
+        repo, commit, packages = '', '', []
+        issues.append(str(exc) if isinstance(exc, _Problem) else '\u65E0\u6CD5\u8BFB\u53D6\u6E90\u7801\u6216\u63A8\u7406\u865A\u62DF\u73AF\u5883\u3002')
+    identity = _site_digest([req['mode'], commit, req['lock'] if fresh else req['python']])
+    target = root / identity
+    if os.path.lexists(target) and not any(m['id'] == identity for m in managed):
+        issues.append('\u76EE\u6807\u76EE\u5F55\u5DF2\u5B58\u5728\u4F46\u4E0D\u5C5E\u4E8E\u5F53\u524D\u7528\u6237\uFF0C\u672A\u8986\u76D6\u3002')
+    owned = any(m['id'] == identity for m in managed)
+    reuse = owned and os.path.lexists(target / '.ready.json')
+    source_ready = owned and os.path.lexists(target / 'source')
+    if reuse and not source_ready:
+        issues.append('\u5DF2\u51C6\u5907\u7684\u73AF\u5883\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\uFF0C\u4E0D\u4F1A\u8986\u76D6\u73B0\u6709\u6587\u4EF6\u3002')
+    if owned and _env_active(target, req):
+        issues.append('\u6B63\u5728\u4F7F\u7528\u6B64\u73AF\u5883\uFF0C\u8BF7\u76F4\u63A5\u590D\u7528\uFF0C\u4E0D\u80FD\u91CD\u65B0\u5B89\u88C5\u6216\u5220\u9664\u3002')
+    free = shutil.disk_usage(base).free
+    # Space for a checkout plus the compressed wheels, staging and unpacked binaries.
+    required = 0 if source_ready else 1024**3
+    if fresh and not reuse:
+        # Only already downloaded bytes reduce the budget, not the size of a failed venv.
+        cached = 0
+        if owned and os.path.lexists(target / 'wheels'):
+            cache = _private(target / 'wheels')
+            with os.scandir(cache) as entries:
+                cached = sum(e.stat(follow_symlinks=False).st_size for e in islice(entries, 512)
+                             if e.is_file(follow_symlinks=False) and e.name.endswith(('.whl', '.whl.part')))
+        required += req['downloadBytes'] * 4 - min(cached, req['downloadBytes'])
+    if free < required:
+        issues.append('\u78C1\u76D8\u53EF\u7528\u7A7A\u95F4\u4E0D\u8DB3\u3002')
+    origins = [repo or 'https://github.com/sgl-project/sglang.git']
+    if fresh:
+        origins.extend(['https://github.com/astral-sh/python-build-standalone/releases',
+                        'pypi.tuna.tsinghua.edu.cn' if req['mirror'] == 'tsinghua' else 'files.pythonhosted.org',
+                        'pypi.nvidia.com / pypi.nvidia.cn'])
+    if reuse:
+        origins = [str(target)]
+    return dict(mode=req['mode'], base=str(base), target=str(target), id=identity, repo=repo, commit=commit,
+                python=str(target / 'venv/bin/python') if fresh else req['python'], sourcePath=str(target / 'source'),
+                packages=packages, origins=origins, requiredBytes=required, freeBytes=free, issues=issues,
+                ready=not issues, managed=managed, reuse=reuse, sourceReady=source_ready)
+
+
+def _env_in_use(path):
+    # Protect manually started processes as well as the controller's own task locks.
+    prefix = os.fsencode(str(path) + '/')
+    for entry in os.scandir('/proc'):
+        if not entry.name.isdigit() or entry.name == str(os.getpid()):
+            continue
+        try:
+            if entry.stat().st_uid != os.geteuid():
+                continue
+            proc = Path(entry.path)
+            if any(os.fsencode(os.readlink(proc / key)).startswith(prefix) for key in ('exe', 'cwd')):
+                return True
+            for name in ('cmdline', 'environ'):
+                with (proc / name).open('rb') as stream:
+                    if prefix in stream.read(131072):
+                        return True
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        except PermissionError:
+            # Kernel threads and non-dumpable processes may not expose procfs.
+            continue
+    return False
+
+
+def _env_remove(req):
+    root = _env_root(_env_base(req), req['owner'])
+    path = root / req['id']
+    row = next((m for m in _env_managed(req, root) if m['id'] == req['id']), None)
+    if not row or row['path'] != req['path'] or row['active'] or not shutil.rmtree.avoids_symlink_attacks:
+        raise _Problem('\u73AF\u5883\u4ECD\u5728\u4F7F\u7528\u6216\u5F52\u5C5E\u4E0D\u7B26\uFF0C\u4E0D\u80FD\u5220\u9664\u3002')
+    with _env_lock(path):
+        if _env_in_use(path) or _busy(str(Path.home() / '.agh/paa' / req['owner'])):
+            raise _Problem('\u73AF\u5883\u4ECD\u5728\u4F7F\u7528\u6216\u5F52\u5C5E\u4E0D\u7B26\uFF0C\u4E0D\u80FD\u5220\u9664\u3002')
+        shutil.rmtree(path)
+    return dict(removed=True)
+
+
+@contextmanager
+def _env_lock(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise _Problem('\u73AF\u5883\u51C6\u5907\u4EFB\u52A1\u6B63\u5728\u8FD0\u884C\u3002') from None
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def handle(req):
+    if req['action'] == 'remove':
+        return _env_remove(req)
+    return _env_plan(req)
+`;
+
+// src/environment_install.py
+var environment_install_default = `"""Interactive SSH worker. All paths and artifacts are bound to the approved plan."""
+import tarfile
+import urllib.error
+import urllib.request
+
+
+def _env_event(**values):
+    print(json.dumps(values, allow_nan=False), flush=True)
+
+
+class _EnvRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        src, dst = urlsplit(req.full_url), urlsplit(newurl)
+        if dst.scheme != 'https' or (src.netloc, dst.netloc) not in {
+                ('pypi.nvidia.com', 'pypi.nvidia.cn'), ('github.com', 'release-assets.githubusercontent.com'),
+                ('github.com', 'objects.githubusercontent.com')}:
+            raise _Problem('\u4F9D\u8D56\u4E0B\u8F7D\u53D1\u751F\u672A\u6388\u6743\u7684\u91CD\u5B9A\u5411\u3002')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _env_verified(path, item):
+    if not os.path.lexists(path):
+        return False
+    with _regular(path) as stream:
+        return (os.fstat(stream.fileno()).st_size == item['bytes']
+                and hashlib.file_digest(stream, 'sha256').hexdigest() == item['sha256'])
+
+
+def _env_receive(folder, item, index, relay, progress):
+    path = folder / item['file']
+    if _env_verified(path, item):
+        return path
+    partial = path.with_name(path.name + '.part')
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_APPEND
+    with os.fdopen(os.open(partial, flags, 0o600), 'ab') as out:
+        info = os.fstat(out.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.geteuid():
+            raise _Problem('\u4E0D\u5B89\u5168\u7684\u4E0B\u8F7D\u7F13\u5B58\u3002')
+        offset = info.st_size
+        if offset >= item['bytes']:
+            out.truncate(0)
+            offset = 0
+        if relay:
+            _env_event(get=index, offset=offset)
+            stream = sys.stdin.buffer
+        else:
+            headers = {'Range': f'bytes={offset}-'} if offset else {}
+            request = urllib.request.Request(item['url'], headers=headers)
+            stream = urllib.request.build_opener(_EnvRedirect()).open(request, timeout=90)
+            if stream.status == 200:
+                offset = 0
+                out.truncate(0)
+            elif stream.status != 206 or not stream.headers.get('Content-Range', '').startswith(f'bytes {offset}-'):
+                stream.close()
+                raise _Problem('\u4E0B\u8F7D\u8303\u56F4\u5F02\u5E38\uFF0C\u8BF7\u91CD\u65B0\u51C6\u5907\u73AF\u5883\u3002')
+        try:
+            last = offset
+            while offset < item['bytes']:
+                chunk = stream.read(min(1024 * 1024, item['bytes'] - offset))
+                if not chunk:
+                    raise _Problem('\u4F20\u8F93\u4E2D\u65AD\uFF0C\u91CD\u8BD5\u5C06\u590D\u7528\u5DF2\u4E0B\u8F7D\u7684\u6570\u636E\u3002')
+                out.write(chunk)
+                offset += len(chunk)
+                if offset - last >= 32 * 1024**2:
+                    progress(offset)
+                    last = offset
+        finally:
+            if not relay:
+                stream.close()
+    if not _env_verified(partial, item):
+        partial.unlink()
+        raise _Problem('\u4F9D\u8D56\u5927\u5C0F\u6216 SHA-256 \u6821\u9A8C\u5931\u8D25\uFF0C\u672A\u5B89\u88C5\u3002')
+    partial.replace(path)
+    return path
+
+
+def _env_venv(folder, archive, wheels, lockfd):
+    runtime = folder / 'python'
+    venv = folder / 'venv'
+    python = venv / 'bin/python'
+    # Only uncommitted installation outputs are recreated; downloads survive a retry.
+    for target in (runtime, venv):
+        if os.path.lexists(target):
+            shutil.rmtree(_private(target))
+    with tempfile.TemporaryDirectory(dir=folder) as stage:
+        with tarfile.open(archive, 'r:gz') as source:
+            source.extractall(stage, filter='data')
+        base = Path(stage) / 'python'
+        if not (base / 'include/python3.12/Python.h').is_file():
+            raise _Problem('Python \u5F00\u53D1\u5305\u7F3A\u5C11\u5934\u6587\u4EF6\u3002')
+        base.chmod(0o700)
+        base.rename(runtime)
+    home = folder / 'build'
+    home.mkdir(exist_ok=True, mode=0o700)
+    _private(home)
+    env = dict(PATH=os.defpath, HOME=str(home), TMPDIR=str(home), PYTHONNOUSERSITE='1',
+               PIP_CONFIG_FILE=os.devnull, CUDA_VISIBLE_DEVICES='', LC_ALL='C.UTF-8')
+    log = folder / 'install.log'
+    with os.fdopen(os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600), 'ab') as output:
+        def run(exe, *args):
+            subprocess.run([exe, '-I', '-B', '-m', *args], env=env, stdin=subprocess.DEVNULL,
+                           stdout=output, stderr=subprocess.STDOUT, cwd=home, pass_fds=(lockfd,), timeout=3600, check=True)
+        run(runtime / 'bin/python3.12', 'venv', venv)
+        # Use pip hash mode for a second check at the point of consumption.
+        requirements = home / 'requirements.txt'
+        with tempfile.NamedTemporaryFile('w', dir=home, delete=False) as reqs:
+            for wheel in wheels:
+                reqs.write(f"{wheel['name']}=={wheel['version']} --hash=sha256:{wheel['sha256']}\\n")
+        Path(reqs.name).replace(requirements)
+        run(python, 'pip', '--isolated', '--disable-pip-version-check', 'install', '--no-index', '--no-cache-dir',
+            '--only-binary=:all:', '--no-compile', '--require-hashes', '--find-links', folder / 'wheels', '-r', requirements)
+        run(python, 'pip', '--isolated', '--disable-pip-version-check', 'check')
+    if not os.access(venv / 'bin/ninja', os.X_OK):
+        raise _Problem('\u8BF7\u68C0\u67E5\u9694\u79BB\u73AF\u5883\u4E2D\u7684 ninja\u3002')
+
+
+def _env_install(req):
+    os.umask(0o077)
+    plan = _env_plan(req)
+    if not plan['ready']:
+        raise _Problem('\uFF1B'.join(plan['issues']))
+    if any(plan[k] != v for k, v in req['expected'].items()):
+        raise _Problem('\u51C6\u5907\u8BA1\u5212\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u3002')
+    root = _env_root(Path(plan['base']), req['owner'], True)
+    folder = root / plan['id']
+    with _env_lock(root):
+        if not os.path.lexists(folder):
+            with tempfile.TemporaryDirectory(dir=root) as tmp:
+                stage = Path(tmp) / 'new'
+                stage.mkdir(mode=0o700)
+                (stage / '.owner.json').write_text(json.dumps(dict(id=plan['id'], nonce=req['nonce'],
+                                                         mode=req['mode'], path=str(folder))))
+                stage.rename(folder)
+        _env_receipt(folder, dict(plan, nonce=req['nonce']))
+        with _env_lock(folder) as lockfd:
+            if _env_in_use(folder):
+                raise _Problem('\u73AF\u5883\u4ECD\u5728\u4F7F\u7528\u6216\u5F52\u5C5E\u4E0D\u7B26\uFF0C\u4E0D\u80FD\u5220\u9664\u3002')
+            ready = folder / '.ready.json'
+            reuse = os.path.lexists(ready)
+            if reuse != plan['reuse'] or os.path.lexists(folder / 'source') != plan['sourceReady']:
+                raise _Problem('\u51C6\u5907\u8BA1\u5212\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u3002')
+            files = req['files']
+            _env_event(step='source', progress=4)
+            if files and files[0]['file'] == 'source.pack' and not reuse:
+                _env_receive(folder, files[0], 0, True, lambda n: None)
+            tree = prepare_source(folder, plan['commit'], plan['repo'], req['delivery'])
+            info = sg_source(str(tree))
+            if not info or info['commit'] != plan['commit'] or info['dirty'] is not False or info['links']['external']:
+                raise _Problem('\u51C6\u5907\u540E\u7684\u6E90\u7801\u672A\u901A\u8FC7\u63D0\u4EA4\u4E0E\u6307\u7EB9\u6821\u9A8C\u3002')
+            source = dict(path=str(tree), commit=plan['commit'])
+            if req['mode'] == 'fresh' and not reuse:
+                # The runtime always travels from AGH; the wheels can also come directly from HTTPS.
+                cache = folder / 'wheels'
+                cache.mkdir(mode=0o700, exist_ok=True)
+                _private(cache)
+                count = sum(f['bytes'] for f in files)
+                done = 0
+                wheels = []
+                for i, item in enumerate(files):
+                    def progress(n):
+                        _env_event(step='download', progress=8 + 67 * (done + n) // count, name=item['file'])
+                    if item['file'] == 'inference-python.tar.gz':
+                        archive = _env_receive(folder, item, i, req['delivery'] == 'host', progress)
+                    elif item['file'].endswith('.whl'):
+                        progress(0)
+                        _env_receive(cache, item, i, req['delivery'] == 'host', progress)
+                        wheels.append(item)
+                    done += item['bytes']
+                _env_event(step='install', progress=76)
+                _env_venv(folder, archive, wheels, lockfd)
+            _env_event(step='verify', progress=96)
+            versions = _site_python(plan, (Path.home() / '.agh/paa',))
+            _site_dependencies(source, versions)
+            receipt = dict(commit=plan['commit'], python=plan['python'], versions=versions, fingerprint=info['fingerprint'])
+            if reuse:
+                if _document(ready) != receipt:
+                    raise _Problem('\u5DF2\u51C6\u5907\u7684\u73AF\u5883\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\uFF0C\u4E0D\u4F1A\u8986\u76D6\u73B0\u6709\u6587\u4EF6\u3002')
+            else:
+                with tempfile.NamedTemporaryFile('w', dir=folder, delete=False) as stream:
+                    json.dump(receipt, stream)
+                Path(stream.name).replace(ready)
+            _env_event(ready=True)
+
+
+def install_environment(req):
+    try:
+        _env_install(req)
+    except (ValueError, OSError, subprocess.SubprocessError, tarfile.TarError, RuntimeError, EOFError) as exc:
+        if isinstance(exc, _Problem) or type(exc) is ValueError and re.match('[\u4E00-\u9FA5]', str(exc)):
+            message = str(exc)[:360]
+        elif isinstance(exc, urllib.error.URLError):
+            message = '\u8FDC\u7AEF\u4E0B\u8F7D\u5931\u8D25\uFF0C\u8BF7\u5207\u6362\u955C\u50CF\u6216\u7531 AGH \u4E3B\u673A\u4F20\u8F93\u3002'
+        elif isinstance(exc, subprocess.SubprocessError):
+            message = '\u5B89\u88C5\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u76EE\u6807\u76EE\u5F55\u4E2D\u7684 install.log\u3002\u91CD\u8BD5\u4F1A\u590D\u7528\u5DF2\u6821\u9A8C\u6587\u4EF6\u3002'
+        else:
+            message = '\u73AF\u5883\u51C6\u5907\u672A\u5B8C\u6210\uFF0C\u8BF7\u68C0\u67E5\u6743\u9650\u3001\u78C1\u76D8\u548C\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002'
+        _env_event(error=message)
+`;
+
+// src/environment_source.py
+var environment_source_default = `"""Prepare a detached, one-revision SGLang checkout in a locked managed folder."""
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+_SOURCE_ORIGIN = 'https://github.com/sgl-project/sglang.git'
+_SOURCE_LIMIT = 1024 ** 3
+
+
+def _source_git(root, *args, objects=None, data=None, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL):
+    # Never run Git in the supplied repository. In particular, local fetch/clone
+    # can start upload-pack with the repository's own command configuration.
+    env = dict(PATH=os.defpath, HOME=str(root.parent), GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_ATTR_NOSYSTEM='1', GIT_NO_REPLACE_OBJECTS='1', GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0',
+               GIT_ALLOW_PROTOCOL='https' if args[0] == 'fetch' else '')
+    if objects:
+        env['GIT_ALTERNATE_OBJECT_DIRECTORIES'] = str(objects)
+    return subprocess.run(['git', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false',
+                           '-c', 'http.followRedirects=false', '-c', 'gc.auto=0', *args],
+                          cwd=root, env=env, check=True, timeout=300, input=data,
+                          stdin=None if data is not None else stdin,
+                          stdout=stdout, stderr=subprocess.DEVNULL).stdout
+
+
+def _source_objects(repo):
+    root = Path(repo)
+    if (not repo.startswith('/') or repo.startswith('//') or not repo.isprintable() or ':' in repo or '\\\\' in repo
+            or str(root) != repo or '..' in root.parts or root == Path('/')):
+        raise ValueError('invalid repository')
+    if root.name == 'python' and not (root / '.git').exists():
+        root = root.parent
+    objects = root / '.git/objects'
+    if (not objects.is_dir() or objects.resolve(strict=True) != objects
+            or os.path.lexists(objects / 'info/alternates')):
+        raise ValueError('not an independent object store')
+    return objects
+
+
+def _source_verified(root, commit):
+    git = root / '.git'
+    hooks = git / 'hooks'
+    if (not root.is_dir() or root.resolve(strict=True) != root or not git.is_dir() or git.is_symlink()
+            or any(path.is_symlink() for path in git.rglob('*'))
+            or (hooks.is_dir() and any(not path.name.endswith('.sample') for path in hooks.iterdir()))
+            or any(os.path.lexists(git / name) for name in ('commondir', 'info/grafts', 'objects/info/alternates'))
+            or _source_git(root, 'for-each-ref', 'refs/replace', stdout=subprocess.PIPE)):
+        return False
+    info = sg_source(str(root))
+    if (not info or info['commit'] != commit or info['dirty'] is not False
+            or info['pythonPath'] != str(root / 'python') or not _site_clean(root, commit)):
+        return False
+    # sg_source checks the import tree. Do not leave links elsewhere in the
+    # checkout that would escape the managed tree or redirect into .git.
+    for entry in _source_git(root, 'ls-files', '--stage', '-z', stdout=subprocess.PIPE).split(b'\\0'):
+        if entry.startswith(b'120000 '):
+            link = root / os.fsdecode(entry.split(b'\\t', 1)[1])
+            target = link.resolve()
+            if os.path.isabs(os.readlink(link)) or not target.is_relative_to(root) or target.is_relative_to(git):
+                return False
+    return True
+
+
+def prepare_source(folder, commit, repo, delivery):
+    if (not isinstance(commit, str) or not re.fullmatch('[0-9a-f]{40}', commit)
+            or not isinstance(repo, str) or delivery not in ('host', 'remote')):
+        raise ValueError('\u9700\u8981\u5B8C\u6574\u7684 SGLang Git \u63D0\u4EA4\u3002\u8BF7\u91CD\u65B0\u68C0\u6D4B\uFF0C\u6216\u6307\u5B9A\u5305\u542B\u8BE5\u63D0\u4EA4\u7684\u670D\u52A1\u5668\u4ED3\u5E93\u3002')
+    target = folder / 'source'
+    create = '\u65E0\u6CD5\u521B\u5EFA\u72EC\u7ACB\u7684 SGLang \u68C0\u51FA\u3002\u8BF7\u68C0\u67E5\u670D\u52A1\u5668 Git\u3001\u78C1\u76D8\u7A7A\u95F4\u548C\u76EE\u5F55\u6743\u9650\u3002'
+    failure = create
+    try:
+        if os.path.lexists(target):
+            failure = '\u6258\u7BA1\u7684 SGLang \u6E90\u7801\u5DF2\u66F4\u6539\uFF0C\u672A\u8986\u76D6\u4EFB\u4F55\u6587\u4EF6\u3002\u8BF7\u4FDD\u7559\u6539\u52A8\u540E\u91CD\u65B0\u51C6\u5907\u3002'
+            if not _source_verified(target, commit):
+                raise ValueError(failure)
+            return target
+        with tempfile.TemporaryDirectory(dir=folder, prefix='.source-') as stage:
+            root = Path(stage) / 'source'
+            root.mkdir(mode=0o700)
+            _source_git(root, 'init', '--quiet', '--template=', '.')
+            if repo or delivery == 'host':
+                # The shallow boundary excludes every parent from the local pack
+                # and lets fsck verify the complete snapshot without its history.
+                revision = (commit + '\\n').encode('ascii')
+                (root / '.git/shallow').write_bytes(revision)
+                if repo:
+                    failure = '\u65E0\u6CD5\u4ECE\u670D\u52A1\u5668\u4ED3\u5E93\u8BFB\u53D6\u8BE5\u63D0\u4EA4\u3002\u8BF7\u9009\u62E9\u5305\u542B\u5B8C\u6574 Git \u5BF9\u8C61\u7684\u72EC\u7ACB\u4ED3\u5E93\uFF0C\u6216\u6E05\u7A7A\u6E90\u7801\u8DEF\u5F84\u540E\u4ECE GitHub \u83B7\u53D6\u3002'
+                    # Only this process sees the read-only object store. Write
+                    # both pack and index directly into the new repository.
+                    _source_git(root, 'pack-objects', '--quiet', '--revs', '--threads=2', '.git/objects/pack/pack',
+                                objects=_source_objects(repo), data=revision)
+                else:
+                    failure = 'SGLang \u6E90\u7801\u5305\u4E0D\u5B8C\u6574\u6216\u4E0E\u63D0\u4EA4\u4E0D\u7B26\uFF0C\u8BF7\u91CD\u65B0\u4F20\u8F93\u3002'
+                    with _regular(folder / 'source.pack') as pack:
+                        _source_git(root, 'index-pack', '--stdin', '--threads=2',
+                                    f'--max-input-size={_SOURCE_LIMIT}', stdin=pack)
+            else:
+                failure = 'GitHub \u65E0\u6CD5\u63D0\u4F9B\u8BE5\u63D0\u4EA4\u3002\u8BF7\u68C0\u67E5\u670D\u52A1\u5668\u7F51\u7EDC\uFF0C\u6216\u6307\u5B9A\u5305\u542B\u8BE5\u63D0\u4EA4\u7684\u670D\u52A1\u5668\u4ED3\u5E93\u3002'
+                _source_git(root, 'fetch', '--quiet', '--depth=1', '--no-tags', '--no-recurse-submodules',
+                            _SOURCE_ORIGIN, commit)
+            _source_git(root, 'fsck', '--strict', '--no-dangling', '--no-reflogs', commit)
+            failure = 'SGLang \u68C0\u51FA\u672A\u901A\u8FC7\u63D0\u4EA4\u548C\u5B8C\u6574\u6027\u6821\u9A8C\u3002\u8BF7\u68C0\u67E5\u6E90\u7801\u3001\u7B26\u53F7\u94FE\u63A5\u548C Git \u914D\u7F6E\u3002'
+            _source_git(root, 'checkout', '--quiet', '--detach', '--no-recurse-submodules', commit)
+            if not _source_verified(root, commit):
+                raise ValueError(failure)
+            failure = create
+            root.rename(target)
+        return target
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+        raise ValueError(failure) from None
+`;
+
+// src/environment-transfer.js
+import { spawn as spawn3 } from "node:child_process";
+import { createReadStream as createReadStream7 } from "node:fs";
+import { createInterface } from "node:readline";
+import { mkdir as mkdir5 } from "node:fs/promises";
+
+// src/environment-source.js
+import { execFile as execFile7 } from "node:child_process";
+import { createHash as createHash9 } from "node:crypto";
+import { createReadStream as createReadStream6, existsSync } from "node:fs";
+import { mkdtemp as mkdtemp4, readdir, rename as rename5, rm as rm5 } from "node:fs/promises";
+import { delimiter as delimiter2, isAbsolute, join as join10 } from "node:path";
+import { promisify as promisify5 } from "node:util";
+var run3 = promisify5(execFile7);
+var origin = "https://github.com/sgl-project/sglang.git";
+var localFailure = "\u8BF7\u5728 AGH \u4E3B\u673A\u5B89\u88C5 Git\uFF0C\u5E76\u786E\u8BA4\u4E0B\u8F7D\u76EE\u5F55\u53EF\u5199\u3001\u7A7A\u95F4\u5145\u8DB3\u3002";
+function gitProgram() {
+  if (!windows) return "git";
+  for (const dir of (process.env.PATH || "").split(delimiter2)) {
+    if (isAbsolute(dir) && existsSync(join10(dir, "git.exe"))) return join10(dir, "git.exe");
+  }
+  throw new SetupError(localFailure);
+}
+async function sourcePack(commit, cache, signal) {
+  signal.throwIfAborted();
+  if (typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit)) {
+    throw new SetupError("\u9700\u8981\u5B8C\u6574\u7684 SGLang Git \u63D0\u4EA4\u3002\u8BF7\u91CD\u65B0\u68C0\u6D4B\uFF0C\u6216\u6307\u5B9A\u5305\u542B\u8BE5\u63D0\u4EA4\u7684\u670D\u52A1\u5668\u4ED3\u5E93\u3002");
+  }
+  const program2 = gitProgram();
+  let stage, failure2 = localFailure;
+  try {
+    stage = await mkdtemp4(join10(cache, ".source-"));
+    const env = {
+      ...toolEnv(),
+      HOME: stage,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: windows ? "NUL" : "/dev/null",
+      GIT_ATTR_NOSYSTEM: "1",
+      GIT_NO_REPLACE_OBJECTS: "1",
+      GIT_NO_LAZY_FETCH: "1",
+      GIT_TERMINAL_PROMPT: "0",
+      GIT_ALLOW_PROTOCOL: "https"
+    };
+    const git = (...args2) => run3(program2, [
+      "-c",
+      `core.hooksPath=${join10(stage, "no-hooks")}`,
+      "-c",
+      "core.fsmonitor=false",
+      "-c",
+      "gc.auto=0",
+      "-c",
+      "http.followRedirects=false",
+      ...windows ? ["-c", "http.sslBackend=schannel"] : [],
+      ...args2
+    ], { cwd: stage, env, windowsHide: true, timeout: 3e5, signal });
+    await git("init", "--bare", "--quiet", "--template=", ".");
+    failure2 = "GitHub \u65E0\u6CD5\u63D0\u4F9B\u8BE5\u63D0\u4EA4\u3002\u8BF7\u68C0\u67E5 AGH \u4E3B\u673A\u7F51\u7EDC\uFF0C\u6216\u6307\u5B9A\u5305\u542B\u8BE5\u63D0\u4EA4\u7684\u670D\u52A1\u5668\u4ED3\u5E93\u3002";
+    await git(
+      "-c",
+      "fetch.unpackLimit=1",
+      "-c",
+      "fetch.fsckObjects=true",
+      "fetch",
+      "--quiet",
+      "--depth=1",
+      "--no-tags",
+      "--no-recurse-submodules",
+      origin,
+      commit
+    );
+    const { stdout } = await git("rev-parse", "--verify", "FETCH_HEAD^{commit}");
+    if (stdout.trim() !== commit) throw new SetupError(failure2);
+    failure2 = localFailure;
+    const folder = join10(stage, "objects", "pack");
+    const packs = (await readdir(folder)).filter((name) => /^pack-[a-f0-9]{40}\.pack$/.test(name));
+    if (packs.length !== 1) throw new SetupError(failure2);
+    const file = join10(folder, packs[0]);
+    const digest3 = createHash9("sha256");
+    let bytes = 0;
+    for await (const chunk of createReadStream6(file, { signal })) {
+      bytes += chunk.length;
+      if (bytes > 1024 ** 3) throw new SetupError(failure2);
+      digest3.update(chunk);
+    }
+    const sha2562 = digest3.digest("hex");
+    const path = join10(cache, `source-${sha2562}.pack`);
+    signal.throwIfAborted();
+    await rename5(file, path);
+    return { path, bytes, sha256: sha2562 };
+  } catch {
+    signal.throwIfAborted();
+    throw new SetupError(failure2);
+  } finally {
+    if (stage) await rm5(stage, { recursive: true, force: true });
+  }
+}
+
+// src/environment-transfer.js
+var inferenceImage = {
+  file: "inference-python.tar.gz",
+  version: "3.12.16",
+  bytes: 31010528,
+  sha256: "482ab7e324d42b0701f9ae88a8a86e9591b84a9a89d69e91d760796474609aad",
+  url: "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+};
+var messages = {
+  source: "\u6B63\u5728\u6838\u5BF9\u5E76\u51C6\u5907\u72EC\u7ACB\u6E90\u7801\u3002",
+  download: "\u6B63\u5728\u4F20\u8F93\u5E76\u6821\u9A8C\u4F9D\u8D56\u3002",
+  install: "\u6B63\u5728\u9694\u79BB\u5B89\u88C5\u9501\u5B9A\u4F9D\u8D56\u3002",
+  verify: "\u6B63\u5728\u590D\u6838\u6E90\u7801\u4E0E\u4F9D\u8D56\u7248\u672C\u3002"
+};
+async function wheelStream(item, offset, signal) {
+  const download2 = (url) => fetch(url, {
+    credentials: "omit",
+    signal,
+    redirect: "manual",
+    headers: { "Accept-Encoding": "identity", ...offset ? { Range: `bytes=${offset}-` } : {} }
+  });
+  let response = await download2(item.url);
+  if ([301, 302, 303, 307, 308].includes(response.status)) {
+    await response.body?.cancel();
+    const url = new URL(response.headers.get("location"));
+    const allowed = item === inferenceImage ? ["https://release-assets.githubusercontent.com", "https://objects.githubusercontent.com"] : item.url.startsWith("https://pypi.nvidia.com/") ? ["https://pypi.nvidia.cn"] : [];
+    if (!allowed.includes(url.origin) || url.username || url.password) throw new SetupError("\u4F9D\u8D56\u4E0B\u8F7D\u53D1\u751F\u672A\u6388\u6743\u7684\u91CD\u5B9A\u5411\u3002");
+    response = await download2(url);
+  }
+  const range = response.headers.get("content-range");
+  if (!response.body || !(response.status === 200 || response.status === 206 && range?.startsWith(`bytes ${offset}-`))) {
+    await response.body?.cancel();
+    throw new SetupError("AGH \u4E3B\u673A\u4E0B\u8F7D\u4F9D\u8D56\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u6216\u5207\u6362\u955C\u50CF\u3002");
+  }
+  return { stream: response.body, skip: response.status === 206 ? 0 : offset };
+}
+async function transfer(child, item, offset, signal) {
+  const { stream, skip } = item.path ? { stream: createReadStream7(item.path, { start: offset, signal }), skip: 0 } : await wheelStream(item, offset, signal);
+  let drop = skip, left = item.bytes - offset;
+  for await (const chunk of stream) {
+    const ignore = Math.min(drop, chunk.length);
+    drop -= ignore;
+    if (ignore === chunk.length) continue;
+    left -= chunk.length - ignore;
+    if (left < 0) throw Error("PAA_ENV_TOO_LARGE");
+    const bytes = ignore ? chunk.subarray(ignore) : chunk;
+    await new Promise((resolve2, reject) => {
+      child.stdin.write(bytes, (error2) => error2 ? reject(error2) : resolve2());
+    });
+  }
+  if (left) throw Error("PAA_ENV_TRUNCATED");
+}
+async function prepareEnvironment(draft2, source, req, wheels, cache, signal, report) {
+  const files = [];
+  if (draft2.delivery === "host" && !req.expected.repo && !req.expected.sourceReady) {
+    report(1, messages.source);
+    await mkdir5(cache, { recursive: true, mode: 448 });
+    const pack = await sourcePack(req.expected.commit, cache, signal);
+    files.push({ ...pack, file: "source.pack" });
+  }
+  if (draft2.mode === "fresh" && !req.reuse) {
+    report(2, messages.download);
+    files.push(inferenceImage);
+    for (const item of wheels) files.push(draft2.mirror === "pypi" ? item : {
+      ...item,
+      url: item.url.replace("https://files.pythonhosted.org/", "https://pypi.tuna.tsinghua.edu.cn/")
+    });
+  }
+  const manifest2 = files.map(({ path, ...rest }) => rest);
+  const payload2 = Buffer.from(JSON.stringify({ ...req, files: manifest2 })).toString("base64");
+  const program2 = Buffer.from(`${source}
+import base64
+install_environment(json.loads(base64.b64decode('${payload2}')))
+`);
+  const command = `${pythonCommand} -c 'import sys;exec(sys.stdin.buffer.read(${program2.length}))'`;
+  const child = spawn3(systemTool("OpenSSH/ssh.exe", "ssh"), sshArgs(draft2, command), {
+    stdio: ["pipe", "pipe", "ignore"],
+    signal,
+    windowsHide: true
+  });
+  const done = new Promise((resolve2) => {
+    child.once("error", () => resolve2(false));
+    child.once("close", (code) => resolve2(code === 0));
+  });
+  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+  child.stdin.on("error", () => child.kill());
+  child.stdin.write(program2);
+  let ready = false, last = -1;
+  try {
+    for await (const line of lines) {
+      if (line.length > 4096 || ready) throw Error("PAA_ENV_PROTOCOL");
+      const event = JSON.parse(line);
+      if (event.error) throw new SetupError(String(event.error).slice(0, 360));
+      if (event.ready === true) ready = true;
+      else if (Object.hasOwn(messages, event.step) && Number.isInteger(event.progress) && event.progress < 100) {
+        const name = event.name && files.find((f) => f.file === event.name)?.name;
+        report(event.progress, messages[event.step], name);
+      } else {
+        const { get, offset } = event;
+        if (!Number.isSafeInteger(get) || get <= last || get >= files.length || !Number.isSafeInteger(offset) || offset < 0 || offset >= files[get].bytes || !files[get].path && draft2.delivery !== "host") throw Error("PAA_ENV_PROTOCOL");
+        last = get;
+        await transfer(child, files[get], offset, signal);
+      }
+    }
+    if (!await done || !ready) throw new SetupError("\u4F20\u8F93\u4E2D\u65AD\uFF0C\u91CD\u8BD5\u5C06\u590D\u7528\u5DF2\u4E0B\u8F7D\u7684\u6570\u636E\u3002");
+  } finally {
+    lines.close();
+    child.stdin.destroy();
+    if (child.exitCode === null) child.kill();
+    await done;
+  }
+}
+
+// src/environment.js
+var program = [inspection, ssh_busy_default, environment_default].join("\n");
+var install3 = [program, environment_source_default, environment_install_default].join("\n");
+var lock = sha256(JSON.stringify([environment_wheels_default, inferenceImage.sha256]));
+var downloadBytes = environment_wheels_default.reduce((sum, w) => sum + w.bytes, inferenceImage.bytes);
+var ninja = environment_wheels_default.find((w) => w.name === "ninja").version;
+var expired = () => new SetupError("\u51C6\u5907\u8BA1\u5212\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u3002");
+var destination = ({ host, user, port }) => sha256(JSON.stringify([host, user, port]));
+var timeout2 = 30 * 60 * 1e3;
+function environmentManager(db, state, owner) {
+  const cache = join11(state, "environment-cache");
+  db.exec(`CREATE TABLE IF NOT EXISTS environments (
+    endpoint TEXT NOT NULL, id TEXT NOT NULL, path TEXT NOT NULL, mode TEXT NOT NULL, nonce TEXT NOT NULL,
+    PRIMARY KEY(endpoint, path))`);
+  const registry = db.prepare("SELECT id, path, mode, nonce FROM environments WHERE endpoint = ?");
+  const plans = /* @__PURE__ */ new Map();
+  let job, running, stop;
+  function request(config, draft2) {
+    const { python, sourcePath, base, mode, mirror, delivery } = draft2;
+    return {
+      python,
+      sourcePath,
+      base,
+      mode,
+      mirror,
+      delivery,
+      owner,
+      lock,
+      ninja,
+      runtimeVersion: inferenceImage.version,
+      downloadBytes,
+      owned: registry.all(destination(draft2)),
+      sitePath: destination(config) === destination(draft2) ? config.site : "",
+      protected: [
+        config.python,
+        config.sourcePath,
+        config.reference,
+        config.site,
+        config.runs,
+        config.modelPath,
+        ...config.sharedPaths?.split("\n") || []
+      ].filter(Boolean)
+    };
+  }
+  const registered = (draft2) => registry.all(destination(draft2)).map((item) => item.path);
+  async function plan(config, draft2, signal) {
+    let result;
+    if (draft2.mode === "controller") {
+      try {
+        result = await controllerPlan((cmd) => sshArgs(draft2, cmd), signal);
+        result.ready = !result.issues.length;
+      } catch (error2) {
+        signal.throwIfAborted();
+        throw new SetupError("\u8BF7\u68C0\u67E5 SSH\u3001Linux x86_64\u3001\u4E3B\u76EE\u5F55\u5199\u6743\u9650\u3001tar\u3001flock \u548C sha256sum\u3002", { cause: error2 });
+      }
+    } else {
+      result = await remote(draft2, program, { ...request(config, draft2), action: "plan" }, signal);
+      if (result.mode !== draft2.mode || !/^[a-f0-9]{64}$/.test(result.id) || !Array.isArray(result.managed) || !Array.isArray(result.issues) || !Array.isArray(result.origins) || !Array.isArray(result.packages) || result.ready && !/^[a-f0-9]{40}$/.test(result.commit)) throw expired();
+    }
+    const expires2 = Date.now() + timeout2;
+    const planHash2 = sha256(JSON.stringify([draft2, result, config.revision, expires2, lock]));
+    if (plans.size >= 16) plans.delete(plans.keys().next().value);
+    plans.set(planHash2, { draft: draft2, result, revision: config.revision, expires: expires2 });
+    const packages = result.mode === "fresh" ? [...result.packages, ...environment_wheels_default.map((w) => `${w.name}==${w.version}`)] : result.packages;
+    return { ...result, packages, planHash: planHash2 };
+  }
+  function approved(body, revision) {
+    const found = plans.get(body.planHash);
+    if (!found || found.expires < Date.now() || found.revision !== revision) throw expired();
+    const { draft: draft2, result } = found;
+    const row = body.id && result.managed.find((item) => item.id === body.id);
+    if (body.id ? !row || row.active : !result.ready) throw expired();
+    return { draft: draft2, result, row };
+  }
+  function review2(body, revision) {
+    const { draft: draft2, result, row } = approved(body, revision);
+    const { host, user, port, key, delivery, mirror } = draft2;
+    if (row) return { host, user, port, key, target: row.path, mode: row.mode };
+    return {
+      host,
+      user,
+      port,
+      key,
+      mode: result.mode,
+      target: result.target,
+      python: result.python,
+      sourcePath: result.sourcePath,
+      commit: result.commit,
+      packages: result.packages.join(" \xB7 "),
+      origins: result.origins.join(" \xB7 "),
+      delivery,
+      mirror,
+      lock: result.mode === "fresh" ? lock : ""
+    };
+  }
+  function start(config, body) {
+    if (running) throw new SetupError("\u73AF\u5883\u51C6\u5907\u4EFB\u52A1\u6B63\u5728\u8FD0\u884C\u3002");
+    const { draft: draft2, result } = approved(body, config.revision);
+    const access2 = acquireAccess(state, false);
+    if (!access2) throw expired();
+    const { host, user, port, mode } = draft2;
+    job = {
+      id: randomUUID3(),
+      status: "running",
+      host,
+      user,
+      port,
+      mode,
+      progress: 0,
+      python: result.python,
+      sourcePath: result.sourcePath,
+      detail: "\u6B63\u5728\u51C6\u5907\u9694\u79BB\u73AF\u5883\u3002"
+    };
+    stop = new AbortController();
+    const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(4 * 3600 * 1e3)]);
+    function report(progress, detail, name) {
+      Object.assign(job, { progress, detail, name });
+    }
+    async function prepare2() {
+      if (mode === "controller") {
+        const args2 = (cmd) => sshArgs(draft2, cmd);
+        const checked2 = await controllerPlan(args2, signal);
+        if (checked2.target !== result.target || checked2.issues.length) throw expired();
+        await bootstrapController(args2, cache, signal);
+      } else {
+        const { id, target, repo, commit, python, base, packages } = result;
+        const endpoint = destination(draft2);
+        db.prepare("INSERT OR IGNORE INTO environments VALUES(?,?,?,?,?)").run(endpoint, id, target, mode, randomBytes2(32).toString("hex"));
+        const req = request(config, draft2);
+        const row = req.owned.find((item) => item.path === target && item.id === id && item.mode === mode);
+        if (!row) throw expired();
+        const expected = { id, target, repo, commit, python, base, packages, reuse: result.reuse, sourceReady: result.sourceReady };
+        await prepareEnvironment(draft2, install3, { ...req, expected, nonce: row.nonce, reuse: result.reuse }, environment_wheels_default, cache, signal, report);
+      }
+      report(100, "\u51C6\u5907\u5B8C\u6210\uFF0C\u8BF7\u91CD\u65B0\u68C0\u6D4B\u5E76\u786E\u8BA4\u8DEF\u5F84\u3002");
+      job.status = "ready";
+    }
+    running = prepare2().catch((error2) => {
+      job.status = "failed";
+      report(job.progress, error2 instanceof SetupError ? error2.message : "\u73AF\u5883\u51C6\u5907\u672A\u5B8C\u6210\uFF0C\u8BF7\u68C0\u67E5\u6743\u9650\u3001\u78C1\u76D8\u548C\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002");
+    }).finally(() => {
+      access2.close();
+      running = stop = void 0;
+    });
+    return { ...job };
+  }
+  async function remove(config, body, signal) {
+    const { draft: draft2, row } = approved(body, config.revision);
+    const req = request(config, draft2);
+    if (!req.owned.some((item) => item.id === row.id && item.path === row.path)) throw expired();
+    const result = await remote(draft2, program, { ...req, action: "remove", id: row.id, path: row.path }, signal);
+    if (result.removed !== true) throw expired();
+    db.prepare("DELETE FROM environments WHERE endpoint = ? AND path = ?").run(destination(draft2), row.path);
+    plans.delete(body.planHash);
+    return { removed: true };
+  }
+  return {
+    plan,
+    start,
+    remove,
+    review: review2,
+    registered,
+    status(id) {
+      if (id && job?.id !== id) throw expired();
+      return job ? { ...job } : { status: "idle" };
+    },
+    async close() {
+      stop?.abort();
+      await running;
+    }
+  };
+}
+
 // src/model.js
 function validModel(value) {
   if (typeof value !== "string" || value.length > 8190 || value.length > 4095 && [...value].length > 4095) return false;
@@ -8263,7 +11640,7 @@ function preflightPath(model2, count) {
 }
 
 // src/datasets.js
-import { createDecipheriv, randomBytes as randomBytes2 } from "node:crypto";
+import { createDecipheriv, randomBytes as randomBytes3 } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 
@@ -8372,8 +11749,8 @@ function datasetStore(db) {
     const now = Date.now();
     for (const [id, pending] of uploads) if (pending.until <= now) uploads.delete(id);
     if (uploads.size >= maxPending) uploads.delete(uploads.keys().next().value);
-    const token = randomBytes2(16).toString("hex");
-    const secret = randomBytes2(32);
+    const token = randomBytes3(16).toString("hex");
+    const secret = randomBytes3(32);
     uploads.set(token, { secret, until: now + expires, chunks: [] });
     return { token, key: secret.toString("base64") };
   }
@@ -8416,14 +11793,14 @@ function datasetStore(db) {
 }
 
 // src/opencode-run.js
-import { spawn as spawn2 } from "node:child_process";
-import { randomBytes as randomBytes3 } from "node:crypto";
+import { spawn as spawn4 } from "node:child_process";
+import { randomBytes as randomBytes4 } from "node:crypto";
 import { once as once2 } from "node:events";
-import { lstat as lstat5, mkdtempDisposable, readFile as readFile5, realpath } from "node:fs/promises";
+import { lstat as lstat6, mkdtempDisposable, readFile as readFile5, realpath } from "node:fs/promises";
 import { createServer as createServer2 } from "node:http";
 import { tmpdir } from "node:os";
-import { basename, isAbsolute, join as join9, relative } from "node:path";
-import { pipeline as pipeline3 } from "node:stream/promises";
+import { basename, isAbsolute as isAbsolute2, join as join12, relative } from "node:path";
+import { pipeline as pipeline4 } from "node:stream/promises";
 var model = "deepseek-flash";
 var modelID = `deepseek/${model}`;
 var maxBytes = 16 * 1024 * 1024;
@@ -8434,27 +11811,27 @@ var providerErrors = /* @__PURE__ */ new Map([
   [429, "DeepSeek \u8BF7\u6C42\u8FC7\u4E8E\u9891\u7E41\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002"]
 ]);
 async function textFile(path, signal) {
-  const stat2 = await lstat5(path);
+  const stat2 = await lstat6(path);
   if (!stat2.isFile() || stat2.size > maxBytes) throw Error();
   const text2 = await readFile5(path, { encoding: "utf8", signal });
   if (!text2.trim()) throw Error();
   return text2;
 }
 async function invocation(args2, cwd, signal) {
-  const [run2, standalone, flag, agent, m, id, format, json] = args2;
-  if (!isAbsolute(cwd) || run2 !== "run" || standalone !== "--standalone" || flag !== "--agent" || m !== "-m" || id !== modelID || format !== "--format" || json !== "json") throw Error();
+  const [run4, standalone, flag, agent, m, id, format, json] = args2;
+  if (!isAbsolute2(cwd) || run4 !== "run" || standalone !== "--standalone" || flag !== "--agent" || m !== "-m" || id !== modelID || format !== "--format" || json !== "json") throw Error();
   const review2 = agent === "paa-review" || agent === "paa-s3";
   const dev = agent === "paa-dev" && process.platform === "linux";
   if (!review2 && !dev && agent !== "plan") throw Error();
   let input = args2.at(-1);
   if (args2.length !== (review2 ? 11 : 9) || typeof input !== "string" || !input.trim()) throw Error();
   if (review2) {
-    if (args2[8] !== "-f" || !isAbsolute(args2[9]) || basename(args2[9]) !== "review.txt") throw Error();
+    if (args2[8] !== "-f" || !isAbsolute2(args2[9]) || basename(args2[9]) !== "review.txt") throw Error();
     input += "\n\n" + await textFile(args2[9], signal);
   }
   const role = { mode: "primary" };
   if (agent !== "plan") {
-    const md = await textFile(join9(cwd, ".opencode", "agents", `${agent}.md`), signal);
+    const md = await textFile(join12(cwd, ".opencode", "agents", `${agent}.md`), signal);
     role.prompt = /^---\r?\n[\s\S]*?\r?\n---\r?\n([\s\S]+)$/.exec(md)?.[1].trim();
     if (!role.prompt || /\{(?:file|env):/.test(role.prompt)) throw Error();
   }
@@ -8499,12 +11876,12 @@ function environment(home, agent, role, baseURL, token) {
     TEMP: home,
     TMPDIR: home,
     LANG: "C.UTF-8",
-    XDG_CACHE_HOME: join9(home, "cache"),
-    XDG_CONFIG_HOME: join9(home, "config"),
-    XDG_DATA_HOME: join9(home, "data"),
-    XDG_STATE_HOME: join9(home, "state"),
+    XDG_CACHE_HOME: join12(home, "cache"),
+    XDG_CONFIG_HOME: join12(home, "config"),
+    XDG_DATA_HOME: join12(home, "data"),
+    XDG_STATE_HOME: join12(home, "state"),
     OPENCODE_CONFIG_CONTENT: JSON.stringify(config),
-    OPENCODE_TEST_MANAGED_CONFIG_DIR: join9(home, "managed"),
+    OPENCODE_TEST_MANAGED_CONFIG_DIR: join12(home, "managed"),
     OPENCODE_DISABLE_PROJECT_CONFIG: "1",
     OPENCODE_DISABLE_DEFAULT_PLUGINS: "1",
     OPENCODE_DISABLE_CLAUDE_CODE: "1",
@@ -8555,7 +11932,7 @@ async function relay(req, res, key, token, signal) {
     throw Error("provider", { cause: response.status });
   }
   res.writeHead(200, { "Content-Type": "text/event-stream" });
-  await pipeline3(safeStream(response.body, key, token), res);
+  await pipeline4(safeStream(response.body, key, token), res);
   return true;
 }
 function toolProgress(line, key, token, onTool) {
@@ -8576,7 +11953,7 @@ function toolProgress(line, key, token, onTool) {
 }
 async function execute(binary, agent, input, cwd, env, signal, progress) {
   signal.throwIfAborted();
-  const child = spawn2(binary, ["run", "--pure", "--agent", agent, "-m", modelID, "--format", "json", "--title", "PAA"], {
+  const child = spawn4(binary, ["run", "--pure", "--agent", agent, "-m", modelID, "--format", "json", "--title", "PAA"], {
     cwd,
     env,
     stdio: ["pipe", "pipe", "ignore"],
@@ -8639,17 +12016,17 @@ async function runOpenCode({ binary, key, args: args2, cwd, signal, onTool }) {
   try {
     var _stack = [];
     try {
-      if (!isAbsolute(binary) || typeof key !== "string" || !key.trim()) throw Error();
+      if (!isAbsolute2(binary) || typeof key !== "string" || !key.trim()) throw Error();
       const { agent, input, role, workspace } = await invocation(args2, cwd, signal);
       if (input.includes(key) || role.prompt?.includes(key)) throw Error();
       if (!workspace) {
-        const timeout2 = AbortSignal.timeout(3e5);
-        signal = signal ? AbortSignal.any([timeout2, signal]) : timeout2;
+        const timeout3 = AbortSignal.timeout(3e5);
+        signal = signal ? AbortSignal.any([timeout3, signal]) : timeout3;
       }
       signal ??= new AbortController().signal;
       signal.throwIfAborted();
-      const home = __using(_stack, await mkdtempDisposable(join9(tmpdir(), "paa-oc-")), true);
-      const token = randomBytes3(32).toString("hex");
+      const home = __using(_stack, await mkdtempDisposable(join12(tmpdir(), "paa-oc-")), true);
+      const token = randomBytes4(32).toString("hex");
       let reached = false;
       let failed2 = false;
       const server = createServer2(async (req, res) => {
@@ -8695,9 +12072,9 @@ async function runOpenCode({ binary, key, args: args2, cwd, signal, onTool }) {
 }
 
 // src/opencode-vault.js
-import { createCipheriv, createDecipheriv as createDecipheriv2, randomBytes as randomBytes4 } from "node:crypto";
+import { createCipheriv, createDecipheriv as createDecipheriv2, randomBytes as randomBytes5 } from "node:crypto";
 import { closeSync, constants as constants3, fstatSync, lstatSync, mkdirSync, openSync, readFileSync as readFileSync2, rmSync, writeFileSync } from "node:fs";
-import { join as join10 } from "node:path";
+import { join as join13 } from "node:path";
 var valid = (text2) => /^sk-[A-Za-z0-9_-]{12,256}$/.test(text2);
 function unseal(frame, secret, aad) {
   const cipher = createDecipheriv2("aes-256-gcm", secret, frame.subarray(0, 12));
@@ -8724,8 +12101,8 @@ function challenges() {
       const now = Date.now();
       for (const [token2, item] of pending) if (item.expires <= now) discard(token2);
       if (pending.size >= 8) discard(pending.keys().next().value);
-      const token = randomBytes4(16).toString("hex");
-      const secret = randomBytes4(32);
+      const token = randomBytes5(16).toString("hex");
+      const secret = randomBytes5(32);
       pending.set(token, { secret, expires: now + 10 * 60 * 1e3, revision });
       return { token, key: secret.toString("base64") };
     },
@@ -8749,10 +12126,10 @@ function challenges() {
 }
 function privatePath(state, id) {
   if (!/^[a-f0-9]{32}$/.test(id)) throw Error("PAA_INVALID_CREDENTIAL_ID");
-  const dir = join10(state, ".credentials");
+  const dir = join13(state, ".credentials");
   const info = lstatSync(dir);
   if (!info.isDirectory() || !privateOwner(info)) throw Error("PAA_UNSAFE_CREDENTIAL_DIRECTORY");
-  return join10(dir, id);
+  return join13(dir, id);
 }
 function privateOwner(info) {
   return process.platform === "win32" || info.uid === process.getuid() && !(info.mode & 63);
@@ -8778,11 +12155,11 @@ function readKey(db, state, id) {
   }
 }
 function wrap(state, key) {
-  mkdirSync(join10(state, ".credentials"), { recursive: true, mode: 448 });
-  const id = randomBytes4(16).toString("hex");
-  const secret = randomBytes4(32);
+  mkdirSync(join13(state, ".credentials"), { recursive: true, mode: 448 });
+  const id = randomBytes5(16).toString("hex");
+  const secret = randomBytes5(32);
   try {
-    const iv = randomBytes4(12);
+    const iv = randomBytes5(12);
     const cipher = createCipheriv("aes-256-gcm", secret, iv);
     cipher.setAAD(Buffer.from(`paa:deepseek:${id}`));
     const sealed = Buffer.concat([iv, cipher.update(key, "utf8"), cipher.final(), cipher.getAuthTag()]);
@@ -8865,17 +12242,17 @@ function openCode(db, state) {
       }
     },
     async test(key, signal) {
-      const timeout2 = AbortSignal.any([signal, AbortSignal.timeout(24e4)]);
+      const timeout3 = AbortSignal.any([signal, AbortSignal.timeout(24e4)]);
       try {
-        const binary = await ensureInstalled(state, timeout2);
-        await probe2(binary, key, state, timeout2);
+        const binary = await ensureInstalled(state, timeout3);
+        await probe2(binary, key, state, timeout3);
       } catch (error2) {
         signal.throwIfAborted();
-        if (timeout2.aborted) throw new SetupError("\u5B89\u88C5\u6216\u6D4B\u8BD5\u8FDE\u63A5\u8D85\u65F6\uFF0C\u8BF7\u68C0\u67E5 AGH \u4E3B\u673A\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002");
+        if (timeout3.aborted) throw new SetupError("\u5B89\u88C5\u6216\u6D4B\u8BD5\u8FDE\u63A5\u8D85\u65F6\uFF0C\u8BF7\u68C0\u67E5 AGH \u4E3B\u673A\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002");
         const safe = /^(OpenCode|DeepSeek|当前 AGH|无法验证 OpenCode)/.test(error2.message) && !error2.message.includes(key);
         throw new SetupError(safe ? error2.message : "OpenCode \u6D4B\u8BD5\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5 AGH \u4E3B\u673A\u7F51\u7EDC\u3001DeepSeek \u5BC6\u94A5\u53CA\u8D26\u6237\u4F59\u989D\u3002");
       }
-      timeout2.throwIfAborted();
+      timeout3.throwIfAborted();
     },
     change(version2, key) {
       try {
@@ -8890,7 +12267,7 @@ function openCode(db, state) {
 }
 
 // src/agent-config.js
-import { randomUUID as randomUUID3 } from "node:crypto";
+import { randomUUID as randomUUID4 } from "node:crypto";
 var exact2 = (body, names) => body && Object.keys(body).length === names.length && names.every((name) => Object.hasOwn(body, name));
 function validateAgent(path, body) {
   if (path === "/agent/decision") {
@@ -8960,7 +12337,7 @@ function agentSelection(db, actor, models, legacyKey) {
   function save(version2, selection, tested) {
     db.exec("BEGIN IMMEDIATE");
     try {
-      const changed = db.prepare("UPDATE server SET version=? WHERE id=1 AND version=?").run(randomUUID3(), version2);
+      const changed = db.prepare("UPDATE server SET version=? WHERE id=1 AND version=?").run(randomUUID4(), version2);
       if (changed.changes) {
         const { legacy } = stored();
         if (legacy && !legacy.route && !legacy.pinned && tested?.default && selection.engine === "agh") {
@@ -9006,8 +12383,8 @@ function experimentBudget(db) {
 }
 
 // src/archives.js
-import { existsSync } from "node:fs";
-import { join as join11, posix as posix3 } from "node:path";
+import { existsSync as existsSync2 } from "node:fs";
+import { join as join14, posix as posix3 } from "node:path";
 
 // src/history_roots.py
 var history_roots_default = `"""Enumerate only the current managed SSH user's sibling experiment partitions."""
@@ -9062,7 +12439,7 @@ function archives(owner, optionsFor) {
     for (const { release: release4, populated, modified } of result.items) {
       if (typeof release4 !== "string" || !hash.test(release4) || release4 === active2) continue;
       const runs2 = `${parent}/${release4}`;
-      if (!populated && !existsSync(join11(optionsFor({ ...config, runs: runs2 }).state, "data", "tasks.db"))) continue;
+      if (!populated && !existsSync2(join14(optionsFor({ ...config, runs: runs2 }).state, "data", "tasks.db"))) continue;
       releases.push({ release: release4, modified, reason });
     }
     catalog4 = { revision: config.revision, parent, releases };
@@ -9114,7 +12491,7 @@ function archives(owner, optionsFor) {
 var paths = { driver: "PAA_DRIVER", site: "PAA_SITE_CONFIG", reference: "PAA_RUN_DIR", runs: "PAA_RUNS_ROOT" };
 var connection = ["host", "user", "port", "key"];
 var driverSuffix = "/source-override-code/bin/run.py";
-var digest2 = (value) => createHash9("sha256").update(JSON.stringify(value)).digest("hex");
+var digest2 = (value) => createHash10("sha256").update(JSON.stringify(value)).digest("hex");
 var fail = (status2, detail) => ({ status: status2, data: { detail } });
 var conflict = () => fail(409, "\u670D\u52A1\u5668\u914D\u7F6E\u5DF2\u66F4\u6539\uFF0C\u8BF7\u5728\u670D\u52A1\u5668\u914D\u7F6E\u9875\u91CD\u65B0\u8BFB\u53D6\u914D\u7F6E\u540E\u518D\u64CD\u4F5C\u3002");
 var changing = /* @__PURE__ */ new Set([...Object.keys(connectionActions), "/settings/save", "/setup/install", "/l3/activate"]);
@@ -9134,6 +12511,15 @@ function addSharedPaths(fields, body) {
 }
 function validateAction(path, body) {
   const keys = (names) => body && names.length === Object.keys(body).length && names.every((k) => Object.hasOwn(body, k));
+  if (path.startsWith("/environment/")) {
+    const hash2 = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+    if (path === "/environment/start" && keys(["planHash"]) && hash2(body.planHash)) return;
+    if (path === "/environment/remove" && keys(["planHash", "id"]) && hash2(body.planHash) && hash2(body.id)) return;
+    const fields = ["python", "sourcePath", "base"];
+    if (path !== "/environment/plan" || !keys([...connection, ...fields, "mode", "mirror", "delivery"]) || !fields.every((k) => body[k] === "" || validPosixPath(body[k]) && !/[\p{Cf}\p{Cs}\p{Zl}\p{Zp}]|\/$/u.test(body[k])) || !["source", "fresh", "controller"].includes(body.mode) || !["pypi", "tsinghua"].includes(body.mirror) || !["host", "remote"].includes(body.delivery) || body.mode !== "fresh" && body.mirror !== "pypi" || body.mode === "controller" && (body.base || body.delivery !== "host")) throw Error("PAA_INVALID_ACTION");
+    const { host, user, port, key } = body;
+    return validateDraft("/settings/connect", { host, user, port, key });
+  }
   if (path.startsWith("/ai/")) {
     if ((path === "/ai/remove" || path === "/ai/test") && keys([])) return;
     if ((path === "/ai/save" || path === "/ai/test") && keys(["token", "payload"]) && typeof body.token === "string" && /^[a-f0-9]{32}$/.test(body.token) && typeof body.payload === "string" && /^[A-Za-z0-9+/]{56,384}={0,2}$/.test(body.payload)) return;
@@ -9215,12 +12601,12 @@ function executable3(path) {
 function hasOpenCode() {
   const { PAA_OPENCODE_BIN: override, PATH = "", PATHEXT, LOCALAPPDATA } = process.env;
   const bin = override || "opencode";
-  const suffixes = windows ? (PATHEXT || ".COM;.EXE;.BAT;.CMD").toLowerCase().split(delimiter2).filter(Boolean) : [""];
+  const suffixes = windows ? (PATHEXT || ".COM;.EXE;.BAT;.CMD").toLowerCase().split(delimiter3).filter(Boolean) : [""];
   if (windows && suffixes.some((ext) => bin.toLowerCase().endsWith(ext))) suffixes.unshift("");
   const found = (path) => suffixes.some((ext) => executable3(path + ext));
-  if (isAbsolute2(bin)) return found(bin);
-  if (PATH.split(delimiter2).some((dir) => isAbsolute2(dir) && found(join12(dir, bin)))) return true;
-  return Boolean(windows && !override && LOCALAPPDATA && isAbsolute2(LOCALAPPDATA) && executable3(join12(LOCALAPPDATA, "PAA", "OpenCode", "v2.5.1", "opencode.exe")));
+  if (isAbsolute3(bin)) return found(bin);
+  if (PATH.split(delimiter3).some((dir) => isAbsolute3(dir) && found(join15(dir, bin)))) return true;
+  return Boolean(windows && !override && LOCALAPPDATA && isAbsolute3(LOCALAPPDATA) && executable3(join15(LOCALAPPDATA, "PAA", "OpenCode", "v2.5.1", "opencode.exe")));
 }
 function targetName(config) {
   return config.host ? `${config.user ? config.user + "@" : ""}${config.host}` : "AGH \u672C\u673A";
@@ -9228,7 +12614,7 @@ function targetName(config) {
 function siteState(state, config) {
   if (config.mode !== "ssh") return state;
   const identity = digest2([targetName(config), config.port, config.runs.replace(/\/$/, "")]);
-  return windows ? join12(state, "s", identity.slice(0, 32)) : join12(state, "sites", identity);
+  return windows ? join15(state, "s", identity.slice(0, 32)) : join15(state, "sites", identity);
 }
 function engineOptions(state, config) {
   if (config.mode === "inherit") {
@@ -9245,27 +12631,27 @@ function engineOptions(state, config) {
   }
   return { state: siteState(state, config), env };
 }
-function profileState(root2, profile, actor) {
-  if (windows) return join12(root2, "p", digest2([profile, actor.org, actor.id]).slice(0, 32));
-  const state = join12(root2, "profiles", Buffer.from(profile).toString("base64url"));
+function profileState(root3, profile, actor) {
+  if (windows) return join15(root3, "p", digest2([profile, actor.org, actor.id]).slice(0, 32));
+  const state = join15(root3, "profiles", Buffer.from(profile).toString("base64url"));
   const local = [process.env.USER, process.env.USERNAME, process.env.LOGNAME].find((v) => v?.trim())?.trim() || "local";
   if (actor.org === "local" && actor.role === "owner" && actor.id === local) return state;
-  return join12(state, "principals", digest2([actor.org, actor.id]));
+  return join15(state, "principals", digest2([actor.org, actor.id]));
 }
 function createSession(actor, models) {
-  let profile, root2, state, db, datasets, ai, runtime, revision, site, switching = false, writing = 0, closed = false;
-  let history, interpreter;
+  let profile, root3, state, db, datasets, ai, runtime, revision, site, switching = false, writing = 0, closed = false;
+  let history, interpreter, environments;
   let reviewJob, agents, observation;
   function settings(profileId) {
     if (closed || !profileId || profile && profile !== profileId) throw Error("PAA_PROFILE_MISMATCH");
     if (!db) {
-      const home = process.env.AGH_HOME || join12(homedir(), ".agh");
-      if (windows ? !validDrivePath(home, true) : !isAbsolute2(home)) throw Error("PAA_HOME_INVALID");
+      const home = process.env.AGH_HOME || join15(homedir(), ".agh");
+      if (windows ? !validDrivePath(home, true) : !isAbsolute3(home)) throw Error("PAA_HOME_INVALID");
       profile = profileId;
-      root2 = join12(home, "data/paa");
-      state = profileState(root2, profile, actor);
+      root3 = join15(home, "data/paa");
+      state = profileState(root3, profile, actor);
       mkdirSync2(state, { recursive: true, mode: 448 });
-      const file = join12(state, "settings.db");
+      const file = join15(state, "settings.db");
       db = new DatabaseSync2(file);
       db.exec(`CREATE TABLE IF NOT EXISTS server(id INTEGER PRIMARY KEY, version TEXT NOT NULL, config TEXT);
                INSERT OR IGNORE INTO server VALUES(1, '', NULL);
@@ -9276,7 +12662,8 @@ function createSession(actor, models) {
       agents = agentSelection(db, actor, models, Boolean(ai.id()));
       const owner = db.prepare("SELECT owner FROM workspace WHERE id=1").get().owner;
       site = managedSite(owner, datasets);
-      interpreter = hostPython(root2);
+      environments = environmentManager(db, state, owner);
+      interpreter = hostPython(root3);
       history = archives(owner, (target) => ({ ...engineOptions(state, target), interpreter }));
     }
     const row = db.prepare("SELECT version, config FROM server WHERE id=1").get();
@@ -9322,7 +12709,7 @@ function createSession(actor, models) {
     if (reviewJob && !reviewJob.result) return fail(409, "\u5F53\u524D\u5DF2\u6709\u8FDE\u63A5\u6D4B\u8BD5\uFF0C\u8BF7\u7B49\u5F85\u5B8C\u6210\u3002");
     const key = path.startsWith("/agent/") ? body : ai.unlock(path, body, config.revision);
     const controller = new AbortController();
-    const job = { id: randomUUID4(), controller };
+    const job = { id: randomUUID5(), controller };
     reviewJob = job;
     job.done = configureAI(config, path, key, controller.signal).then(
       (result) => {
@@ -9385,7 +12772,7 @@ function createSession(actor, models) {
       if (action ? !await idle(config, signal) : runtime && await runtime.busy(signal)) return busy();
       signal.throwIfAborted();
       if (closed || config.revision !== settings(profile).revision) return conflict();
-      let inspection;
+      let inspection2;
       if (Object.hasOwn(connectionActions, action)) {
         const { version: version2, revision: previous, remote: remote2, configured, autoDevelop, paused, ...saved } = config;
         if (action === "/settings/delete") {
@@ -9404,8 +12791,8 @@ function createSession(actor, models) {
         const runs2 = executionRelease ? `${config.runs.slice(0, -executionRelease.length)}${config.release}` : config.runs;
         draft2 = { ...saved, runs: runs2, site: template2, reference, deepReady: true, bootstrap: draft2 };
       } else if (action === "/setup/install") {
-        inspection = await site.inspect(draft2, true, signal);
-        const { deployment: deployment2, deepReady } = inspection;
+        inspection2 = await site.inspect(draft2, true, signal);
+        const { deployment: deployment2, deepReady } = inspection2;
         const { workspace, runner, interpreter: interpreter2, manifestHash, release: release4, driver } = deployment2;
         if (release4 !== site.release || ![workspace, runner, interpreter2, driver, deployment2.runs].every(validPosixPath) || !driver.endsWith(driverSuffix) || !/^[a-f0-9]{64}$/.test(manifestHash)) throw new SetupError("\u8FDC\u7A0B\u5B89\u88C5\u672A\u8FD4\u56DE\u6709\u6548\u7684\u5DE5\u4F5C\u533A\u8DEF\u5F84\u548C\u7248\u672C\u3002");
         draft2 = {
@@ -9437,7 +12824,7 @@ function createSession(actor, models) {
             });
           } else {
             draft2.site = draft2.reference = "";
-            draft2.deepReady = inspection.deepReady = false;
+            draft2.deepReady = inspection2.deepReady = false;
             deployment2.checks.push({
               label: "L3 \xB7 \u517C\u5BB9\u6027",
               ok: false,
@@ -9454,7 +12841,7 @@ function createSession(actor, models) {
       if (draft2) {
         const { version: version2 } = config;
         const saved = draft2.mode !== "inherit" ? draft2 : draft2.paused ? { mode: "inherit", paused: true } : null;
-        const result2 = db.prepare("UPDATE server SET version=?, config=? WHERE id=1 AND version=?").run(randomUUID4(), saved && JSON.stringify(saved), version2);
+        const result2 = db.prepare("UPDATE server SET version=?, config=? WHERE id=1 AND version=?").run(randomUUID5(), saved && JSON.stringify(saved), version2);
         if (!result2.changes) return conflict();
       }
       await Promise.all([runtime?.close(), history.close()]);
@@ -9465,7 +12852,7 @@ function createSession(actor, models) {
         observation = ["/setup/install", "/l3/activate", "/settings/reconnect"].includes(action) ? { revision: current.revision } : void 0;
       }
       const result = await view(current);
-      return inspection ? { status: 200, data: { settings: result.data, inspection } } : result;
+      return inspection2 ? { status: 200, data: { settings: result.data, inspection: inspection2 } } : result;
     } finally {
       switching = false;
     }
@@ -9475,6 +12862,9 @@ function createSession(actor, models) {
     const config = settings(c.scope.profileId);
     if (path.startsWith("/ai/status/")) return reviewStatus(path.slice("/ai/status/".length));
     if (path.startsWith("/runtime/status/")) return interpreter.status(path.slice("/runtime/status/".length));
+    if (path === "/environment/current" || path.startsWith("/environment/status/")) {
+      return { status: 200, data: environments.status(path === "/environment/current" ? void 0 : path.split("/").at(-1)) };
+    }
     if (input.revision && config.revision !== input.revision) return conflict();
     if (switching) return fail(409, "\u6B63\u5728\u5207\u6362\u670D\u52A1\u5668\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002");
     if (path === "/runtime/info") return interpreter.inspect(c.signal);
@@ -9501,18 +12891,24 @@ function createSession(actor, models) {
       if (!config.remote || path === "/settings/delete" && config.mode !== "ssh" || path === "/settings/disconnect" && config.paused) return conflict();
     } else if (config.paused) {
       return fail(409, "SSH \u5DF2\u65AD\u5F00\uFF0C\u8BF7\u5148\u5728\u300C\u670D\u52A1\u5668\u73AF\u5883\u300D\u91CD\u65B0\u8FDE\u63A5\u3002");
-    } else if (config.mode === "none" && !path.startsWith("/settings/") && !path.startsWith("/setup/")) {
+    } else if (config.mode === "none" && !path.startsWith("/settings/") && !path.startsWith("/setup/") && !path.startsWith("/environment/")) {
       return fail(409, "\u8BF7\u5148\u5728\u300C\u670D\u52A1\u5668\u73AF\u5883\u300D\u914D\u7F6E\u670D\u52A1\u5668\u3002");
     }
     const change = changing.has(path);
-    const access2 = acquireAccess(state, change);
+    const access2 = acquireAccess(state, change || path === "/environment/remove");
     if (!access2) return inProgress();
     try {
       if (db.prepare("SELECT version FROM server WHERE id=1").get().version !== config.version) return conflict();
+      if (path === "/environment/plan") return { status: 200, data: await environments.plan(config, body, c.signal) };
+      if (path === "/environment/start") return { status: 200, data: environments.start(config, body) };
+      if (path === "/environment/remove") {
+        if (writing || !await idle(config, c.signal)) return busy();
+        return { status: 200, data: await environments.remove(config, body, c.signal) };
+      }
       if (change) return await switchTo(config, body, c.signal, path);
       return await online(config, input, c, send2);
     } catch (error2) {
-      const probing = path.startsWith("/setup/") || path === "/settings/check" || path === "/settings/connect";
+      const probing = path.startsWith("/setup/") || path.startsWith("/environment/") || path === "/settings/check" || path === "/settings/connect";
       if ((error2 instanceof SSHError || path === "/settings/reconnect" && error2 instanceof SetupError) && (!probing || connection.every((k) => config[k] === body[k]))) {
         observation = { revision: config.revision, error: error2.message };
         return { status: 422, data: { connection: "error", detail: error2.message } };
@@ -9534,7 +12930,10 @@ function createSession(actor, models) {
       }
       return history.read(config, input, c, send2);
     }
-    if (path === "/setup/inspect") return { status: 200, data: await site.inspect(body, false, c.signal) };
+    if (path === "/setup/inspect") {
+      const draft2 = { ...body, registered: environments.registered(body) };
+      return { status: 200, data: await inspectEnvironment(site, draft2, c.signal) };
+    }
     if (path.startsWith("/tune/") || path.startsWith("/l3/") || path.startsWith("/datasets/")) {
       if (method !== "GET") writing++;
       try {
@@ -9615,6 +13014,7 @@ function createSession(actor, models) {
   }
   return {
     settings,
+    environmentReview: (body, revision2) => environments.review(body, revision2),
     agent: () => agents.current(),
     datasetInfo: (id) => datasets.list().find((item) => item.id === id),
     async dispatch(input, c, send2) {
@@ -9630,6 +13030,7 @@ function createSession(actor, models) {
       closed = true;
       ai?.close();
       reviewJob?.controller.abort();
+      await environments?.close();
       await reviewJob?.done;
       db?.close();
       await Promise.all([runtime?.close(), history?.close(), interpreter?.close()]);
@@ -9661,10 +13062,10 @@ function template(key, output) {
   } };
 }
 function catalog2(...resources) {
-  const messages = /* @__PURE__ */ new Map(), patterns = /* @__PURE__ */ new Map();
+  const messages2 = /* @__PURE__ */ new Map(), patterns = /* @__PURE__ */ new Map();
   for (const [key, value] of Object.entries(Object.assign({}, ...resources))) {
     if (!/\{\d+\}/.test(key)) {
-      messages.set(normalize2(key), value);
+      messages2.set(normalize2(key), value);
       continue;
     }
     const rule = template(key, value);
@@ -9676,7 +13077,7 @@ function catalog2(...resources) {
   function english2(source, depth = 0) {
     const text2 = source.trim();
     if (!text2 || depth > 10) return source;
-    let output = messages.get(normalize2(text2));
+    let output = messages2.get(normalize2(text2));
     if (output === void 0 && (new RegExp("\\p{Script=Han}", "u").test(text2) || text2.includes("\uFF0C"))) {
       const nested = (part) => english2(part, depth + 1);
       for (const initial of [text2[0], ""]) {
@@ -9705,6 +13106,16 @@ function catalog2(...resources) {
 // src/locales/bridge.js
 var bridge_default = {
   // Approval titles
+  "\u53EA\u8BFB\u6838\u5BF9\u7248\u672C\u3001\u76EE\u6807\u76EE\u5F55\u3001\u53EF\u7528\u7A7A\u95F4\u548C\u5DF2\u6258\u7BA1\u73AF\u5883": "Check versions, destination, free space and managed environments (read-only)",
+  "\u5728\u670D\u52A1\u5668\u72EC\u7ACB\u76EE\u5F55\u51C6\u5907\u73AF\u5883\uFF0C\u4E0D\u5207\u6362\u914D\u7F6E\u3001\u4E0D\u542F\u52A8\u6A21\u578B": "Prepare an isolated server environment without switching settings or starting a model",
+  "\u6C38\u4E45\u5220\u9664\u6307\u5B9A\u7684\u672A\u4F7F\u7528\u6258\u7BA1\u73AF\u5883\u53CA\u5176\u4E0B\u8F7D\u7F13\u5B58": "Permanently remove the selected unused managed environment and its cached downloads",
+  "\u6570\u636E\u76D8\u76EE\u5F55": "Data volume directory",
+  "\u4E0B\u8F7D\u7AEF": "Download location",
+  "\u4F9D\u8D56\u955C\u50CF": "Package mirror",
+  "Git \u63D0\u4EA4": "Git commit",
+  "\u8FD0\u884C\u73AF\u5883\u4E0E\u4E3B\u8981\u7248\u672C": "Runtime and key versions",
+  "\u6587\u4EF6\u6765\u6E90": "Artifact sources",
+  "\u4F9D\u8D56\u9501\u6458\u8981\uFF08SHA-256\uFF09": "Package lock digest (SHA-256)",
   "\u65AD\u5F00 SSH \u8FDE\u63A5\u5E76\u4FDD\u7559\u914D\u7F6E": "Disconnect SSH and keep the settings",
   "\u53EA\u8BFB\u68C0\u67E5\u5E76\u91CD\u65B0\u8FDE\u63A5\u5DF2\u4FDD\u5B58\u7684 SSH \u670D\u52A1\u5668": "Run a read-only check and reconnect to the saved SSH server",
   "\u5220\u9664\u5F53\u524D\u7528\u6237\u7684 SSH \u914D\u7F6E\u5E76\u505C\u6B62\u8BBF\u95EE\u8BE5\u670D\u52A1\u5668": "Delete the current user\u2019s SSH settings and stop accessing this server",
@@ -10092,6 +13503,9 @@ var actions = {
   "/ai/remove": "\u79FB\u9664\u5F53\u524D AGH \u7528\u6237\u4FDD\u5B58\u7684 DeepSeek \u5BC6\u94A5",
   "/setup/inspect": "\u53EA\u8BFB\u68C0\u6D4B SSH \u4E3B\u673A\u3001SGLang\u3001\u6A21\u578B\u548C\u663E\u5361",
   "/setup/install": "\u90E8\u7F72\u9694\u79BB\u8FD0\u884C\u5668\u3001\u9A71\u52A8\u548C\u79BB\u7EBF\u516C\u5F00\u7ECF\u9A8C\u5E76\u5207\u6362\u670D\u52A1\u5668",
+  "/environment/plan": "\u53EA\u8BFB\u6838\u5BF9\u7248\u672C\u3001\u76EE\u6807\u76EE\u5F55\u3001\u53EF\u7528\u7A7A\u95F4\u548C\u5DF2\u6258\u7BA1\u73AF\u5883",
+  "/environment/start": "\u5728\u670D\u52A1\u5668\u72EC\u7ACB\u76EE\u5F55\u51C6\u5907\u73AF\u5883\uFF0C\u4E0D\u5207\u6362\u914D\u7F6E\u3001\u4E0D\u542F\u52A8\u6A21\u578B",
+  "/environment/remove": "\u6C38\u4E45\u5220\u9664\u6307\u5B9A\u7684\u672A\u4F7F\u7528\u6258\u7BA1\u73AF\u5883\u53CA\u5176\u4E0B\u8F7D\u7F13\u5B58",
   "/datasets/upload": "\u5C06\u8BC4\u6D4B\u8BF7\u6C42\u5BFC\u5165\u5F53\u524D\u7528\u6237\u7684\u672C\u5730\u6570\u636E\u96C6\uFF08\u4E0D\u53D1\u9001\u5230 GPU \u670D\u52A1\u5668\uFF09",
   "/datasets/remove": "\u79FB\u9664\u672C\u5730\u4E0A\u4F20\u7684\u6570\u636E\u96C6\uFF08\u4FDD\u7559\u670D\u52A1\u5668\u526F\u672C\u548C\u5386\u53F2\u5B9E\u9A8C\uFF09",
   "/datasets/deploy": "\u901A\u8FC7 SSH \u5C06\u5B8C\u6574\u8BC4\u6D4B\u6570\u636E\u96C6\u90E8\u7F72\u5230\u5F53\u524D\u7528\u6237\u7684\u8FDC\u7AEF\u5DE5\u4F5C\u533A",
@@ -10126,9 +13540,9 @@ function requireOperator(c) {
 function route({ path, method = "GET", key, body }) {
   const url = new URL(path, routeBase);
   if (url.origin !== routeBase || url.pathname + url.search !== path || url.hash) throw Error("PAA_INVALID_PATH");
-  const run2 = /^\/v1\/paa\/runs\/([^/]+)(?:\/(.+))?$/.exec(url.pathname);
+  const run4 = /^\/v1\/paa\/runs\/([^/]+)(?:\/(.+))?$/.exec(url.pathname);
   const task = /^\/v1\/tasks\/t_[a-f0-9]{12}(?:\/(report|approve))?$/.exec(url.pathname);
-  if (run2 && /[/\\\p{Cc}]/u.test(decodeURIComponent(run2[1]))) throw Error("PAA_INVALID_ID");
+  if (run4 && /[/\\\p{Cc}]/u.test(decodeURIComponent(run4[1]))) throw Error("PAA_INVALID_ID");
   if (method === "GET") {
     if (reads.has(path)) return;
     if (path === "/history" || path === "/upgrade/status") return;
@@ -10140,7 +13554,7 @@ function route({ path, method = "GET", key, body }) {
       }
       return route({ path: query });
     }
-    if (/^\/(?:ai|runtime)\/status\/[a-f0-9-]{36}$/.test(path)) return;
+    if (path === "/environment/current" || /^\/(?:ai|runtime|environment)\/status\/[a-f0-9-]{36}$/.test(path)) return;
     if (/^\/agent\/attempt\/\d{8}-api-[a-f0-9]{24}\/[1-5]$/.test(path)) return;
     if (/^\/tune\/(?:list(?:\?offset=[1-9]\d{0,8})?|resources|status\/[a-f0-9]{32})$/.test(path)) return;
     if (/^\/v1\/tasks\?limit=(?:[1-9]\d?|100)(?:&offset=[1-9]\d{0,8})?$/.test(path)) return;
@@ -10152,9 +13566,9 @@ function route({ path, method = "GET", key, body }) {
       throw Error("PAA_INVALID_PREFLIGHT");
     }
     if (!url.search && task && task[1] !== "approve") return;
-    if (!url.search && run2 && [void 0, "report", "s7/report", "s7/patch"].includes(run2[2])) return;
+    if (!url.search && run4 && [void 0, "report", "s7/report", "s7/patch"].includes(run4[2])) return;
   } else if (method === "DELETE" && !url.search && !key && body === void 0) {
-    if (run2 && !run2[2]) return "\u4ECE\u63A7\u5236\u53F0\u5220\u9664\u4EFB\u52A1\uFF08\u4FDD\u7559\u5B9E\u9A8C\u6587\u4EF6\uFF09";
+    if (run4 && !run4[2]) return "\u4ECE\u63A7\u5236\u53F0\u5220\u9664\u4EFB\u52A1\uFF08\u4FDD\u7559\u5B9E\u9A8C\u6587\u4EF6\uFF09";
     if (task && !task[1]) return "\u53D6\u6D88\u4EFB\u52A1";
   } else if (method === "POST") {
     if (path === "/runtime/install" && key === void 0 && body === void 0) return "\u51C6\u5907 AGH \u672C\u5730 Python \u8FD0\u884C\u65F6";
@@ -10176,8 +13590,8 @@ function route({ path, method = "GET", key, body }) {
       return "\u63D0\u4EA4\u63A8\u7406\u4F18\u5316\u4EFB\u52A1";
     }
     if (task?.[1] === "approve" && !key && !Object.keys(body ?? {}).length && url.searchParams.has("decision") && [...url.searchParams.keys()].every((k) => k === "decision" || k === "note")) return "\u767B\u8BB0\u4EBA\u5DE5\u51B3\u5B9A";
-    if (run2 && !url.search && !key && Object.hasOwn(stages, run2[2])) {
-      const [title, fields = []] = stages[run2[2]];
+    if (run4 && !url.search && !key && Object.hasOwn(stages, run4[2])) {
+      const [title, fields = []] = stages[run4[2]];
       if (Object.keys(body ?? {}).every((field) => fields.includes(field))) return title;
     }
   }
@@ -10263,6 +13677,14 @@ var labels = {
   reference: "\u53C2\u8003\u5B9E\u9A8C",
   runs: "\u8F93\u51FA\u76EE\u5F55",
   id: "\u76EE\u6807 ID",
+  base: "\u6570\u636E\u76D8\u76EE\u5F55",
+  target: "\u76EE\u6807\u76EE\u5F55",
+  delivery: "\u4E0B\u8F7D\u7AEF",
+  mirror: "\u4F9D\u8D56\u955C\u50CF",
+  commit: "Git \u63D0\u4EA4",
+  packages: "\u8FD0\u884C\u73AF\u5883\u4E0E\u4E3B\u8981\u7248\u672C",
+  origins: "\u6587\u4EF6\u6765\u6E90",
+  lock: "\u4F9D\u8D56\u9501\u6458\u8981\uFF08SHA-256\uFF09",
   gpus: "\u5B9E\u9A8C GPU \u7F16\u53F7",
   nsys: "Nsight Systems",
   datasetId: "\u8BC4\u6D4B\u6570\u636E SHA-256",
@@ -10335,14 +13757,14 @@ function approvalFields(fields) {
   }));
   return result;
 }
-function presentation(title, input, config, dataset) {
+function presentation(title, input, config, dataset, environment2) {
   const localData = input.path.startsWith("/ai/") || ["/agent/test", "/agent/save", "/datasets/upload", "/datasets/remove"].includes(input.path);
   const reviewFields = [
     { label: "\u5185\u7F6E PAA \u8BF7\u6C42", value: `${input.method} ${input.path}` },
     input.path === "/runtime/install" ? { label: "\u4FDD\u5B58\u4F4D\u7F6E", value: "AGH \u4E3B\u673A \xB7 \u63D2\u4EF6\u8FD0\u884C\u65F6\u7F13\u5B58" } : localData ? { label: "\u4FDD\u5B58\u4F4D\u7F6E", value: "AGH \u672C\u673A \xB7 \u5F53\u524D\u7528\u6237" } : (
       // AGH re-prepares pending approvals. A competing save must reach the revision
       // check, not change the approved presentation and trigger an operation ID conflict.
-      Object.hasOwn(settingsActions, input.path) || input.path.startsWith("/setup/") ? { label: "\u539F\u914D\u7F6E\u7248\u672C", value: input.revision.slice(0, 12) } : { label: "\u5F53\u524D\u670D\u52A1\u5668", value: targetName(config) }
+      Object.hasOwn(settingsActions, input.path) || input.path.startsWith("/setup/") || input.path.startsWith("/environment/") ? { label: "\u539F\u914D\u7F6E\u7248\u672C", value: input.revision.slice(0, 12) } : { label: "\u5F53\u524D\u670D\u52A1\u5668", value: targetName(config) }
     )
   ];
   if (input.path === "/runtime/install") {
@@ -10425,6 +13847,11 @@ function presentation(title, input, config, dataset) {
       title = "\u540C\u6B65\u5B8C\u6574\u6570\u636E\u96C6\u5E76\u5728\u6240\u9009\u5355\u5361\u56DE\u653E\u771F\u5B9E\u8BF7\u6C42\uFF08\u4E0D\u4FEE\u6539\u5728\u7EBF\u670D\u52A1\uFF09";
     }
   }
+  if (environment2) {
+    for (const [key, value] of Object.entries(environment2)) {
+      if (value !== "") reviewFields.push({ label: labels[key], value: String(value) });
+    }
+  }
   for (const [key, value] of Object.entries(input.body ?? {})) {
     if (key === "port" && input.path.startsWith("/l3/")) {
       reviewFields.push({ label: "\u5B9E\u9A8C\u670D\u52A1\u7AEF\u53E3\uFF08\u4EC5\u56DE\u73AF\uFF09", value: String(value) });
@@ -10475,7 +13902,8 @@ var main = {
         const prepared = { ...input, revision: input.revision ?? config.revision };
         const id = input.body?.datasetId;
         const item = id && input.path !== "/datasets/upload" ? session(c).datasetInfo(id) : void 0;
-        return { input: prepared, presentation: presentation(action, prepared, { ...config, agent: session(c).agent() }, item) };
+        const environment2 = input.path.startsWith("/environment/") && input.body.planHash ? session(c).environmentReview(input.body, prepared.revision) : void 0;
+        return { input: prepared, presentation: presentation(action, prepared, { ...config, agent: session(c).agent() }, item, environment2) };
       },
       async handler(_input, c) {
         requireOperator(c);

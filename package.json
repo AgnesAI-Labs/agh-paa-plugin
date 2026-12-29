@@ -1,6 +1,6 @@
 {
   "name": "@agh/paa-plugin",
-  "version": "0.25.1",
+  "version": "0.27.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -34,8 +34,8 @@
           "healthPath": "/health", "listeners": [], "startupTimeoutMs": 30000, "shutdownTimeoutMs": 5000,
           "apiVersion": "1.0.0", "requires": []
         }],
-        "network": ["127.0.0.1", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "registry.npmjs.org", "api.deepseek.com"],
-        "exec": ["tar", "python3.12", "git", "ssh", "node", "opencode", "tar.exe", "python.exe", "ssh.exe", "node.exe", "opencode.exe"],
+        "network": ["127.0.0.1", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "registry.npmjs.org", "api.deepseek.com", "files.pythonhosted.org", "pypi.tuna.tsinghua.edu.cn", "pypi.nvidia.com", "pypi.nvidia.cn"],
+        "exec": ["tar", "python3.12", "git", "ssh", "node", "opencode", "tar.exe", "python.exe", "git.exe", "ssh.exe", "node.exe", "opencode.exe"],
         "filesystem": { "read": ["data/paa/*"], "write": ["data/paa/*"] },
         "services": [
           {

@@ -65,7 +65,7 @@ def _archive_runs(run_dir, root, run_id, mode, limit):
                    '-o', 'ForwardAgent=no', '-p', os.getenv('PAA_SSH_PORT', '22')]
         if key := os.getenv('PAA_SSH_KEY'):
             command.extend(['-i', key])
-        command.extend(['--', target, 'python3 -I -S -B -'])
+        command.extend(['--', target, os.getenv('PAA_REMOTE_COMMAND', 'python3 -I -S -B') + ' -'])
     else:
         command = [sys.executable, '-I', '-S', '-B', '-X', 'utf8', '-']
     try:

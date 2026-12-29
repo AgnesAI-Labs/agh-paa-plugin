@@ -80,7 +80,10 @@ const hooks = [
   ]],
 ]
 
+export const remoteInterpreter = ['shlex.join(["python3", "-", *args])',
+  'os.getenv("PAA_REMOTE_COMMAND", "python3 -I -S -B") + " " + shlex.join(["-", *args])']
 const localSnapshot = ['paa.py', '7761a219d6c4fb577870e07a11ee270afb24379d0796922c6fb8ad3e25f21b61', [
+  remoteInterpreter,
   ['    return rows[0]', `    from .capture_history import local_history
     row = rows[0]
     if row.get('capture_policy') == 'on_demand' and row.get('s3'):

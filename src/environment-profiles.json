@@ -1,0 +1,20 @@
+[
+  {
+    "version": "0.5.22",
+    "commit": "baa9befa381511cd4d56f83980951e5a45fffc6d",
+    "python": "3.12",
+    "cuda": "13",
+    "glibc": "2.34",
+    "platform": "linux-x86_64",
+    "validation": "manifest",
+    "packages": { "torch": "2.14.1", "transformers": "5.19.0", "flashinfer-python": "0.7.1", "sglang-kernel": "0.4.9" }
+  },
+  {
+    "version": "0.5.19.dev20260901+g783af667fb",
+    "commit": "783af667fbfac46de4c3e914122e7f8daf0cb23d",
+    "python": "3.10",
+    "cuda": "13",
+    "validation": "dependencies",
+    "packages": { "torch": "2.13.0", "transformers": "5.12.1", "flashinfer-python": "0.6.18", "sglang-kernel": "0.4.6.post1" }
+  }
+]

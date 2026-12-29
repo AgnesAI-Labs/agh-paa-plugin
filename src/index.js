@@ -30,6 +30,9 @@ const actions = {
   '/ai/remove': '移除当前 AGH 用户保存的 DeepSeek 密钥',
   '/setup/inspect': '只读检测 SSH 主机、SGLang、模型和显卡',
   '/setup/install': '部署隔离运行器、驱动和离线公开经验并切换服务器',
+  '/environment/plan': '只读核对版本、目标目录、可用空间和已托管环境',
+  '/environment/start': '在服务器独立目录准备环境，不切换配置、不启动模型',
+  '/environment/remove': '永久删除指定的未使用托管环境及其下载缓存',
   '/datasets/upload': '将评测请求导入当前用户的本地数据集（不发送到 GPU 服务器）',
   '/datasets/remove': '移除本地上传的数据集（保留服务器副本和历史实验）',
   '/datasets/deploy': '通过 SSH 将完整评测数据集部署到当前用户的远端工作区',
@@ -75,7 +78,7 @@ function route({ path, method = 'GET', key, body }) {
       }
       return route({ path: query })
     }
-    if (/^\/(?:ai|runtime)\/status\/[a-f0-9-]{36}$/.test(path)) return
+    if (path === '/environment/current' || /^\/(?:ai|runtime|environment)\/status\/[a-f0-9-]{36}$/.test(path)) return
     if (/^\/agent\/attempt\/\d{8}-api-[a-f0-9]{24}\/[1-5]$/.test(path)) return
     if (/^\/tune\/(?:list(?:\?offset=[1-9]\d{0,8})?|resources|status\/[a-f0-9]{32})$/.test(path)) return
     if (/^\/v1\/tasks\?limit=(?:[1-9]\d?|100)(?:&offset=[1-9]\d{0,8})?$/.test(path)) return
@@ -187,6 +190,8 @@ const labels = {
   mode: '来源', host: '服务器', user: 'SSH 用户', port: 'SSH 端口', key: 'AGH 主机密钥路径',
   driver: '驱动入口', site: '站点配置', reference: '参考实验', runs: '输出目录',
   id: '目标 ID',
+  base: '数据盘目录', target: '目标目录', delivery: '下载端', mirror: '依赖镜像', commit: 'Git 提交',
+  packages: '运行环境与主要版本', origins: '文件来源', lock: '依赖锁摘要（SHA-256）',
   gpus: '实验 GPU 编号', nsys: 'Nsight Systems',
   datasetId: '评测数据 SHA-256', samples: '每轮回放前 N 条', name: '文件名', count: '请求总数',
   bytes: '规范化字节数', part: '当前分片', parts: '总分片数',
@@ -235,7 +240,7 @@ function approvalFields(fields) {
   return result
 }
 
-function presentation(title, input, config, dataset) {
+function presentation(title, input, config, dataset, environment) {
   const localData = input.path.startsWith('/ai/') || ['/agent/test', '/agent/save', '/datasets/upload', '/datasets/remove'].includes(input.path)
   const reviewFields = [
     { label: '内置 PAA 请求', value: `${input.method} ${input.path}` },
@@ -243,7 +248,7 @@ function presentation(title, input, config, dataset) {
     localData ? { label: '保存位置', value: 'AGH 本机 · 当前用户' } :
     // AGH re-prepares pending approvals. A competing save must reach the revision
     // check, not change the approved presentation and trigger an operation ID conflict.
-    Object.hasOwn(settingsActions, input.path) || input.path.startsWith('/setup/')
+    Object.hasOwn(settingsActions, input.path) || input.path.startsWith('/setup/') || input.path.startsWith('/environment/')
       ? { label: '原配置版本', value: input.revision.slice(0, 12) }
       : { label: '当前服务器', value: targetName(config) },
   ]
@@ -340,6 +345,11 @@ function presentation(title, input, config, dataset) {
       title = '同步完整数据集并在所选单卡回放真实请求（不修改在线服务）'
     }
   }
+  if (environment) {
+    for (const [key, value] of Object.entries(environment)) {
+      if (value !== '') reviewFields.push({ label: labels[key], value: String(value) })
+    }
+  }
   for (const [key, value] of Object.entries(input.body ?? {})) {
     if (key === 'port' && input.path.startsWith('/l3/')) {
       reviewFields.push({ label: '实验服务端口（仅回环）', value: String(value) })
@@ -388,7 +398,9 @@ export const main = {
         const prepared = { ...input, revision: input.revision ?? config.revision }
         const id = input.body?.datasetId
         const item = id && input.path !== '/datasets/upload' ? session(c).datasetInfo(id) : undefined
-        return { input: prepared, presentation: presentation(action, prepared, { ...config, agent: session(c).agent() }, item) }
+        const environment = input.path.startsWith('/environment/') && input.body.planHash
+          ? session(c).environmentReview(input.body, prepared.revision) : undefined
+        return { input: prepared, presentation: presentation(action, prepared, { ...config, agent: session(c).agent() }, item, environment) }
       },
       async handler(_input, c) {
         requireOperator(c)

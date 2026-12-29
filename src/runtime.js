@@ -1,3 +1,4 @@
+import { pythonCommand } from './controller.js'
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -77,6 +78,7 @@ async function prepare({ state, env: overrides, review, managed, archive }, pyth
   delete env.PYTHONHOME
   delete env.PYTHONPATH
   env.PAA_ARCHIVE = archive ? '1' : '0'
+  env.PAA_REMOTE_COMMAND = pythonCommand
   delete env.VIRTUAL_ENV
   delete env.PERF_AGENT_KB
   for (const name of Object.keys(env)) if (name.startsWith('PAA_AGH_')) delete env[name]

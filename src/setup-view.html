@@ -152,6 +152,7 @@
     </div>
   </form>
   <section data-pane="report" hidden>
+    <section data-environments></section>
     <div data-report hidden>
     <strong data-version></strong>
     <p class="muted" data-target></p>
@@ -204,8 +205,9 @@
         <button type="button" class="text-button" data-reload>刷新状态与资源</button>
       </div>
       <p data-message aria-live="polite" hidden></p>
+      <p class="muted">官方基线版本和其他 SGLang 提交都需通过 S0 冒烟并单独确认封存。切换提交后需重新验证，不能跨提交套用补丁。仍可离线检索公开经验，并针对当前提交用 AI 开发新补丁（SSH 使用 AGH 模型，同机 Linux 可用 OpenCode）。</p>
       <fieldset data-inputs hidden>
-        <p class="muted">在服务器准备干净的官方 SGLang v0.5.22 Git 源码（baa9befa3815）、对应虚拟环境和 Nsight Systems（nsys）。若未固定源码或解释器，请回到第 1 步填写源码目录和虚拟环境的 bin/python，重新检测并初始化。向导不会安装依赖。</p>
+        <p class="muted">第 2 步可复用推理环境、匹配干净的 Git 源码或新建隔离环境。更新路径后须重新初始化工作区。请在服务器安装 NVIDIA Nsight Systems，确认 nsys --version 可用；若未自动找到，请填写绝对路径。</p>
         <p data-environment></p>
         <div class="setup-fields">
           <label>服务器模型<select name="model" required></select></label>

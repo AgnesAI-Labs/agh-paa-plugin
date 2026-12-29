@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import stat
 import subprocess
@@ -94,7 +95,16 @@ def site_shape(site):
 
 def environment(site):
     python = absolute(site['python'])
-    return readable(python, os.X_OK) and readable(python.parent.parent / 'pyvenv.cfg')
+    root = python.parent.parent
+    if not readable(python, os.X_OK):
+        return False
+    if readable(root / 'pyvenv.cfg'):
+        return True
+    records = [p for p in (root / 'conda-meta').glob('python-3.*.json') if readable(p) and not p.is_symlink()]
+    if len(records) != 1 or records[0].stat().st_size > 4 * 1024 * 1024:
+        return False
+    record = json.loads(records[0].read_bytes())
+    return record.get('name') == 'python' and bool(re.fullmatch(r'3\.\d{1,2}\.\d+', record.get('version', '')))
 
 
 def dependencies(site):
@@ -108,8 +118,11 @@ def source(site, reference):
     root = absolute(sg['path'])
     package = absolute(sg['pythonpath']) / 'sglang'
     pinned = document(reference / 'sglang-source.json')['state']
-    return (readable(package / 'launch_server.py') and package.resolve().is_relative_to(root.resolve())
-            and str(root) == pinned['path'] and commit(root) == pinned['commit'] == 'baa9befa381511cd4d56f83980951e5a45fffc6d')
+    revision = pinned.get('commit')
+    return (isinstance(revision, str) and re.fullmatch('[a-f0-9]{40}', revision) is not None
+            and pinned.get('clean') is True and sg.get('commit', revision) == revision
+            and readable(package / 'launch_server.py') and package.resolve().is_relative_to(root.resolve())
+            and str(root) == pinned['path'] and commit(root) == revision)
 
 
 def model(site):
@@ -235,9 +248,9 @@ def main(encoded):
     if site:
         items.extend([
             ('站点参数', lambda: site_shape(site), 'GPU 数量、张量并行参数和 TPOT 目标已配置。', '请使用正式模板并检查 gpus、server.args、server.env 和 gates。'),
-            ('推理虚拟环境', lambda: environment(site), '解释器可执行且存在 pyvenv.cfg。', '请检查 python 绝对路径和虚拟环境。'),
+            ('推理虚拟环境', lambda: environment(site), '已识别可执行的虚拟环境解释器。', '请检查 python 绝对路径和虚拟环境。'),
             ('推理依赖', lambda: dependencies(site), '找到 PyTorch、NumPy、Transformers 包文件，未执行导入。', '请检查虚拟环境内的 PyTorch、NumPy 和 Transformers 安装。'),
-            ('SGLang', lambda: source(site, reference), '启动模块可读，源码路径及 v0.5.22 提交与参考记录一致。', '请检查 sglang.path、pythonpath、Git 提交及参考源码记录。'),
+            ('SGLang', lambda: source(site, reference), '启动模块可读，源码路径及 Git 提交与参考记录一致。', '请检查 sglang.path、pythonpath、Git 提交及参考源码记录。'),
             ('站点模型', lambda: model(site), '配置、权重或索引、分词器及对话模板可见。', '请检查 stack.model.path、配置、权重、分词器及对话模板。'),
             ('站点 GSM8K', lambda: quality(site), '题目、任务和评分程序可读。', '请检查 quality.inputs、tasks、grader 的绝对路径和读取权限。'),
             ('Nsight Systems', lambda: readable(absolute(site['nsys']), os.X_OK), 'nsys 具备执行权限，未启动采集。', '请检查 nsys 绝对路径与执行权限。'),

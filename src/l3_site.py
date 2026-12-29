@@ -1,6 +1,7 @@
 """L3 preflight and approved site materialization in the private job."""
 import fcntl
 import hashlib
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -59,8 +60,9 @@ def _site_clean(root, commit):
     names = git('config', '--local', '--includes', '--name-only', '--list', '-z').lower().split(b'\0')
     if any(k.startswith((b'filter.', b'diff.', b'core.fsmonitor', b'core.hookspath', b'core.worktree',
                          b'extensions.worktreeconfig')) for k in names):
-        raise _Problem('请使用没有自定义 Git 过滤器、钩子或工作树重定向的官方独立检出。')
-    if ((root / os.fsdecode(git('rev-parse', '--git-path', 'MERGE_HEAD').strip())).exists()
+        raise _Problem('请使用没有自定义 Git 过滤器、钩子或工作树重定向的独立检出。')
+    if (git('rev-parse', '--verify', 'HEAD^{commit}').strip() != commit.encode()
+            or (root / os.fsdecode(git('rev-parse', '--git-path', 'MERGE_HEAD').strip())).exists()
             or git('ls-files', '--others', '--exclude-standard', '-z')):
         return False
     tree = git('ls-tree', '-r', '-z', commit).split(b'\0')
@@ -95,7 +97,11 @@ def _site_clean(root, commit):
                 if mode != (b'100755' if info.st_mode & stat.S_IXUSR else b'100644'):
                     return False
                 blob = hashlib.sha1(b'blob %d\0' % info.st_size)
-                hashlib.file_digest(stream, lambda: blob)
+                if hasattr(hashlib, 'file_digest'):
+                    hashlib.file_digest(stream, lambda: blob)
+                else:  # Read-only inventory may run on Python 3.9 or 3.10.
+                    for chunk in iter(lambda: stream.read(131072), b''):
+                        blob.update(chunk)
         if blob.hexdigest().encode() != oid:
             return False
     return True
@@ -106,22 +112,75 @@ def _site_sglang(req, engine, blocked):
     if lock['commit'] != _SITE_REV or lock['tag'] != 'v0.5.22':
         raise _Problem('引擎版本锁不符，请重新初始化工作区。')
     if not req.get('sourcePath') or not req.get('sourceHash'):
-        raise _Problem('安装版不能作为 L3 原版。请检出官方 SGLang v0.5.22，填写源码路径并重新检测、确认指纹。')
+        raise _Problem('安装版不能作为 L3 原版。请填写干净的 SGLang Git 源码路径，重新检测并确认指纹。')
     path = _site_external(req['sourcePath'], blocked)
     grants = req.get('sharedPaths', '')
     source = sg_source(str(path), shared_paths=grants, blocked=blocked)
-    if not source or source['commit'] != _SITE_REV or source['dirty'] is not False:
-        raise _Problem('请检查系统 Git，并使用干净的官方 SGLang v0.5.22（baa9befa3815）检出，不能使用修改版或已安装包。')
+    if not source or not re.fullmatch('[a-f0-9]{40}', source['commit']) or source['dirty'] is not False:
+        raise _Problem('请检查系统 Git，并使用有完整提交记录的干净 SGLang 源码。')
     root = _site_external(source['root'], blocked)
     if (source['fingerprint'] != req['sourceHash'] or source['sharedPaths'] != grants or source['links']['external']
             or Path(source['pythonPath']) != root / 'python' or path not in (root, root / 'python')):
-        raise _Problem('源码指纹或导入路径不符。请使用独立官方检出，移除外部共享链接后重新检测、确认。')
-    if not _site_clean(root, _SITE_REV):
-        raise _Problem('请使用无暂存、未跟踪文件、未完成合并或工作树改动的官方 v0.5.22 检出。')
-    return dict(path=str(root), pythonpath=source['pythonPath'], commit=_SITE_REV, fingerprint=source['fingerprint'])
+        raise _Problem('源码指纹或导入路径不符。请使用独立检出，移除外部共享链接后重新检测、确认。')
+    if not _site_clean(root, source['commit']):
+        raise _Problem('请使用无暂存、未跟踪文件、未完成合并或工作树改动的 SGLang 检出。')
+    return dict(path=str(root), pythonpath=source['pythonPath'], commit=source['commit'], fingerprint=source['fingerprint'])
 
 
-def _site_python(req, blocked):
+_SITE_DISTRIBUTIONS = {'torch': 'torch', 'numpy': 'numpy', 'transformers': 'transformers',
+                       'flashinfer_python': 'flashinfer', 'sgl_kernel': 'sglang_kernel',
+                       'sglang_kernel': 'sglang_kernel'}
+
+
+def _site_distribution(name):
+    return _SITE_DISTRIBUTIONS.get(re.sub(r'[-_.]+', '_', name.lower()))
+
+
+def _site_unknown_version(name):
+    return _Problem(f'无法确认虚拟环境中的 {name} 版本，请检查安装和版本元数据。')
+
+
+class _SiteProblems(_Problem):
+    def __init__(self, issues):
+        self.issues = list(dict.fromkeys(issues))
+        super().__init__('\n'.join(self.issues))
+
+
+def _site_python_version(root):
+    cfg = root / 'pyvenv.cfg'
+    if cfg.exists():
+        text = _site_bytes(cfg, 16384).decode('utf8')
+        version = re.search(r'(?m)^version(?:_info)?[ \t]*=[ \t]*(3\.\d{1,2}(?:\.\d{1,3})?)(?:\.final\.0)?[ \t\r]*$', text)
+        if version:
+            return version[1]
+    else:
+        # Conda prefixes have no pyvenv.cfg. Use the one installed interpreter
+        # record, not a pkgs cache, a directory name, or a host Python.
+        metadata = root / 'conda-meta'
+        if metadata.is_dir() and not metadata.is_symlink():
+            records = []
+            for i, item in enumerate(islice(metadata.iterdir(), 8193)):
+                if i == 8192:
+                    raise _Problem('推理环境中的文件过多，无法完整检查版本。')
+                if re.fullmatch(r'python-3\.\d+\.\d+-.+\.json', item.name):
+                    records.append(item)
+            if len(records) == 1:
+                try:
+                    record = json.loads(_site_bytes(records[0], 2 << 20))
+                except (ValueError, RecursionError):
+                    record = None
+                version = record.get('version') if isinstance(record, dict) else None
+                if (isinstance(version, str) and re.fullmatch(r'3\.\d{1,2}\.\d{1,3}', version)
+                        and record.get('name') == 'python' and records[0].name.startswith(f'python-{version}-')):
+                    return version
+    raise _Problem('无法确认 Python 版本，请检查 pyvenv.cfg 或 Conda 的 Python 安装记录。')
+
+
+def _site_missing(name):
+    return f'推理环境缺少 {name}，请安装完整的包和版本元数据。'
+
+
+def _site_python(req, blocked, issues=None):
     if not req.get('python'):
         raise _Problem('请在服务器环境中指定已有 SGLang 虚拟环境的 bin/python 并重新检测。')
     python = _absolute(req['python'])
@@ -134,41 +193,249 @@ def _site_python(req, blocked):
     with _regular(binary) as stream:
         if stream.read(4) != b'\x7fELF':
             raise _Problem('请选择 Linux Python 二进制程序，不支持启动脚本。')
-    cfg = _site_bytes(root / 'pyvenv.cfg', 16384).decode('utf8')
-    version = re.search(r'(?m)^version(?:_info)?\s*=\s*(3\.\d+)\b', cfg)
-    if not version:
-        raise _Problem('请检查虚拟环境 pyvenv.cfg 中的 Python 版本。')
-    folder = root / 'lib' / ('python' + version[1]) / 'site-packages'
-    versions = dict(python=version[1])
-    distributions = {'torch': 'torch', 'numpy': 'numpy', 'transformers': 'transformers',
-                     'flashinfer_python': 'flashinfer', 'sgl_kernel': 'sglang_kernel'}
-    for item in folder.glob('*.dist-info'):
-        name = item.name.partition('-')[0].lower()
-        if name not in distributions or item.is_symlink():
+    version = _site_python_version(root)
+    abi = '.'.join(version.split('.')[:2])
+    folder = root / 'lib' / ('python' + abi) / 'site-packages'
+    if folder.resolve(strict=True) != folder or (re.fullmatch(r'python3\.\d+', binary.name) and binary.name != 'python' + abi):
+        raise _Problem('推理解释器与 site-packages 路径或版本不符。')
+    versions = dict(python=version)
+    for index, item in enumerate(islice(folder.iterdir(), 8193)):
+        if index == 8192:
+            raise _Problem('推理环境中的文件过多，无法完整检查版本。')
+        if not item.name.endswith('.dist-info'):
             continue
-        with _regular(item / 'METADATA') as stream:
-            header = stream.read(4096).decode('ascii', 'replace')
-        package = re.search(r'(?im)^Name: ([\w.-]+)\r?$', header)
-        value = re.search(rf'(?m)^Version: ({_SG_VERSION})\r?$', header)
-        if package and package[1].lower().replace('-', '_') == name and value:
-            versions[distributions[name]] = value[1]
-    missing = [p for p in ('torch', 'numpy', 'transformers') if p not in versions or not _sg_file(folder / p / '__init__.py', True)]
-    if missing:
-        raise _Problem('请在选定虚拟环境安装完整的包（含版本元数据）：' + '、'.join(missing))
+        name = item.name.partition('-')[0]
+        key = _site_distribution(name)
+        if not key:
+            continue
+        if key in versions or item.is_symlink():
+            versions[key] = ''
+            continue
+        try:
+            with _regular(item / 'METADATA') as stream:
+                header = stream.read(4096).decode('ascii', 'replace')
+        except (OSError, _Problem):
+            versions[key] = ''
+            continue
+        header = re.split(r'\r?\n\r?\n', header, maxsplit=1)[0]
+        package = re.findall(r'(?im)^Name: ([\w.-]+)\r?$', header)
+        value = re.findall(rf'(?im)^Version: ({_SG_VERSION})\r?$', header)
+        if len(package) != 1 or _site_distribution(package[0]) != key or len(value) != 1:
+            versions[key] = ''
+        else:
+            versions[key] = value[0]
+    modules = dict(torch='torch', numpy='numpy', transformers='transformers')
+    if 'flashinfer' in versions:
+        modules['flashinfer'] = 'flashinfer'
+    if 'sglang_kernel' in versions:
+        modules['sglang_kernel'] = 'sgl_kernel'
+    problems = []
+    for name, module in modules.items():
+        if name not in versions:
+            problems.append(_site_missing(name))
+        elif not versions[name] or (folder / module).is_symlink() or not _sg_file(folder / module / '__init__.py', True):
+            versions[name] = ''
+            problems.append(str(_site_unknown_version(name)))
     # Read the build literals without importing packages or running the interpreter.
-    text = _site_bytes(folder / 'torch/version.py', 65536).decode('utf8')
-    cuda = re.search(r'''(?m)^cuda(?:\s*:[^=\n]+)?\s*=\s*['"](\d+\.\d+)['"]''', text)
-    build = re.search(rf'''(?m)^__version__(?:\s*:[^=\n]+)?\s*=\s*['"]({_SG_VERSION})['"]''', text)
-    if build:
-        versions['torch'] = build[1]
-    if not cuda or '+cpu' in versions['torch']:
-        raise _Problem('请为所选虚拟环境安装与 NVIDIA 驱动兼容的 CUDA 版 PyTorch。')
-    versions['cuda'] = cuda[1]
+    if versions.get('torch'):
+        try:
+            text = _site_bytes(folder / 'torch/version.py', 65536).decode('utf8')
+        except (OSError, UnicodeError, _Problem):
+            text = ''
+        cuda = re.search(r'''(?m)^cuda(?:\s*:[^=\n]+)?\s*=\s*['"](\d+\.\d+)['"]''', text)
+        build = re.search(rf'''(?m)^__version__(?:\s*:[^=\n]+)?\s*=\s*['"]({_SG_VERSION})['"]''', text)
+        if build:
+            if versions['torch'] not in (build[1], build[1].partition('+')[0]):
+                problems.append(str(_site_unknown_version('torch')))
+                versions['torch'] = ''
+            else:
+                versions['torch'] = build[1]
+        if not cuda or '+cpu' in versions['torch']:
+            problems.append('请为所选虚拟环境安装与 NVIDIA 驱动兼容的 CUDA 版 PyTorch。')
+        else:
+            versions['cuda'] = cuda[1]
+    if issues is not None:
+        issues.extend(problems)
+    elif problems:
+        raise _SiteProblems(problems)
     return versions
 
 
+def _site_release(value):
+    # Only final and post releases. Never truncate an unknown pre/dev suffix to
+    # a stable release, or confuse a CUDA local label with a public version.
+    if not isinstance(value, str) or len(value) > 64:
+        return None
+    match = re.fullmatch(r'([0-9]+(?:\.[0-9]+){0,3})(?:\.post([0-9]+))?'
+                         r'(?:\+([a-z0-9]+(?:[-_.][a-z0-9]+)*))?', value.lower())
+    if not match:
+        return None
+    release = tuple(map(int, match[1].split('.')))
+    public = release + (0,) * (4 - len(release)) + (int(match[2] or -1),)
+    local = ()
+    if match[3]:
+        local = tuple(int(x) if x.isdigit() else x for x in re.split(r'[-_.]', match[3]))
+    return public, len(release), local
+
+
+def _site_unsupported(name):
+    return _Problem(f'SGLang 的 python/pyproject.toml 使用了暂不支持的 {name} 版本要求。')
+
+
+def _site_requirement(name, spec, installed):
+    if not isinstance(spec, str):
+        raise _site_unsupported(name)
+    if installed is None:
+        raise _Problem(_site_missing(name))
+    actual = _site_release(installed)
+    if not actual:
+        raise _site_unknown_version(name)
+    current, precision, local = actual
+    if not spec and name == 'numpy':
+        return
+    for clause in spec.split(','):
+        match = re.fullmatch(r'(==|!=|>=|<=|>|<|~=)\s*(\S+)', clause.strip())
+        if not match:
+            raise _site_unsupported(name)
+        op, raw = match.groups()
+        prefix = raw.endswith('.*')
+        target = _site_release(raw.removesuffix('.*'))
+        if not target:
+            raise _site_unsupported(name)
+        want, width, label = target
+        if ((prefix or label) and op not in ('==', '!=') or prefix and (label or want[-1] != -1)
+                or op == '~=' and width < 2):
+            raise _site_unsupported(name)
+        # Some venvs only record major.minor. Do not assume patch zero when
+        # the result could depend on the missing component.
+        if name == 'Python' and precision == 2 and current[:2] == want[:2]:
+            if (width > 2 and (prefix or current != want) or want[-1] != -1
+                    or not prefix and op not in ('>=', '<', '~=')):
+                raise _site_unsupported(name)
+        if op in ('==', '!='):
+            same = current[:width] == want[:width] if prefix else current == want and (not label or local == label)
+            ok = same == (op == '==')
+        elif op == '~=':
+            ok = current >= want and current[:width - 1] == want[:width - 1]
+        elif op == '>':
+            # PEP 440 excludes a post release of the same base from >X.
+            ok = current > want and (want[-1] != -1 or current[:-1] != want[:-1])
+        elif op == '>=':
+            ok = current >= want
+        elif op == '<=':
+            ok = current <= want
+        else:
+            ok = current < want
+        if not ok:
+            raise _Problem(f'SGLang 要求 {name}{op}{raw}，当前版本为 {installed}。请切换到匹配的虚拟环境。')
+
+
+def _site_project(source):
+    try:
+        import tomllib
+    except ImportError:
+        raise _Problem('当前 Python 无法解析依赖声明，请准备 Python 3.12 工作区后重新检测。') from None
+
+    # A clean checkout can still contain ignored files. Bind the exact bytes
+    # parsed here to the selected commit, not to HEAD or a generated manifest.
+    try:
+        root = Path(source['path'])
+        if not re.fullmatch(r'[0-9a-f]{40}', source['commit']) or (root / 'python').is_symlink():
+            raise ValueError
+        data = _site_bytes(root / 'python/pyproject.toml', 256 * 1024)
+        blob = hashlib.sha1(b'blob %d\0' % len(data))
+        blob.update(data)
+        if _sg_git(root, 'rev-parse', '--verify', source['commit'] + ':python/pyproject.toml') != blob.hexdigest():
+            raise ValueError
+        project = tomllib.loads(data.decode('utf8'))['project']
+        deps = project['dependencies']
+        dynamic = project.get('dynamic', [])
+        if (project['name'].lower() != 'sglang' or not isinstance(deps, list)
+                or not all(isinstance(dep, str) for dep in deps) or not isinstance(dynamic, list)
+                or 'dependencies' in dynamic or 'requires-python' in dynamic):
+            raise ValueError
+        return project
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
+        raise _Problem('无法读取 SGLang 的 python/pyproject.toml，请检查源码和项目依赖声明。') from None
+
+
+def _site_conflicts(project, versions):
+    issues = []
+
+    def check(name, spec, key):
+        if spec is None or (not spec and key != 'numpy'):
+            issues.append(f'SGLang 的 python/pyproject.toml 缺少 {name} 的版本要求。')
+            return
+        if versions.get(key) == '':
+            issues.append(str(_site_unknown_version(key)))
+            return
+        try:
+            _site_requirement(name, spec, versions.get(key))
+        except _Problem as exc:
+            issues.append(str(exc))
+
+    if len(project['dependencies']) > 1024:
+        return ['无法读取 SGLang 的 python/pyproject.toml，请检查源码和项目依赖声明。']
+    check('Python', project.get('requires-python'), 'python')
+    required = {'torch': 'torch', 'transformers': 'transformers', 'flashinfer': 'flashinfer-python',
+                'sglang_kernel': 'sglang-kernel'}
+    for dep in project['dependencies']:
+        dep = dep.strip()
+        name = re.match(r'[A-Za-z0-9_.-]+', dep)
+        key = _site_distribution(name[0]) if name else None
+        if not key:
+            continue
+        required.pop(key, None)
+        spec = dep[name.end():].strip()
+        if key == 'flashinfer':
+            extra = re.match(r'\[cu([0-9]{2})\]\s*', spec)
+            if extra:
+                check('CUDA', '==' + extra[1] + '.*', 'cuda')
+                spec = spec[extra.end():]
+        check(name[0].lower(), spec, key)
+    for name in required.values():
+        issues.append(f'SGLang 的 python/pyproject.toml 缺少 {name} 的版本要求。')
+    return list(dict.fromkeys(issues))
+
+
+def _site_dependencies(source, versions):
+    problems = _site_conflicts(_site_project(source), versions)
+    if problems:
+        raise _SiteProblems(problems)
+    return True
+
+
+def _site_verify_versions(req, blocked, site):
+    current = _site_python(req, blocked)
+    recorded = site['stack']['versions']
+    # Older official seals recorded only Python major.minor and did not
+    # recognize the renamed sglang-kernel distribution. Preserve their precision.
+    if site['sglang']['commit'] == _SITE_REV and req['action'] == 'verify':
+        if recorded['python'].count('.') == 1:
+            current['python'] = '.'.join(current['python'].split('.')[:2])
+        if 'sglang_kernel' not in recorded:
+            current.pop('sglang_kernel', None)
+    if any(current.get(k) != recorded.get(k) for k in current.keys() | {'flashinfer', 'sglang_kernel'}):
+        raise _Problem('推理环境依赖版本与原 S0 不一致。')
+
+
+def _site_nsight_path():
+    for parent in (Path('/opt/nvidia'), Path('/opt')):
+        try:
+            folders = sorted((p for p in islice(parent.iterdir(), 256)
+                              if p.name.startswith('nsight-systems')), reverse=True)
+        except OSError:
+            continue
+        for folder in folders:
+            for subdir in ('bin', 'target-linux-x64'):
+                path = folder / subdir / 'nsys'
+                if path.is_file() and os.access(path, os.X_OK):
+                    return str(path)
+    return ''
+
+
 def _site_nsys(req, blocked):
-    value = req.get('nsys') or shutil.which('nsys', path=_SYSTEM_PATH)
+    value = req.get('nsys') or shutil.which('nsys', path=_SYSTEM_PATH) or _site_nsight_path()
     if not value:
         raise _Problem('请安装 NVIDIA Nsight Systems，并填写 nsys 可执行文件的绝对路径。')
     path = _absolute(value)
@@ -183,7 +450,7 @@ def _site_executable(target):
     return str(target), info.st_dev, info.st_ino, info.st_size, info.st_ctime_ns
 
 
-def _ninja_version(binary, search):
+def _site_ninja_version(binary, search):
     env = dict(PATH=search, PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1')
     deadline = time.monotonic() + 3
     output = bytearray()
@@ -243,7 +510,7 @@ def _site_ninja(req, blocked):
         # Start and the worker rebuild the digest before trusting the executable.
         # Only the explicitly approved check may run the version probe.
         if req.get('action') == 'check':
-            version = _ninja_version(binary, search)
+            version = _site_ninja_version(binary, search)
             if Path(path).resolve(strict=True) != binary or _site_executable(binary) != identity:
                 raise _Problem('检查期间文件发生变化')
             detail = f'{path} · {version}'
@@ -396,6 +663,11 @@ def l3_plan(req, engine):
         try:
             value = operation()
             detail = success(value)
+        except _SiteProblems as exc:
+            for detail in exc.issues:
+                if not any(c['detail'] == detail for c in checks):
+                    checks.append(dict(label=label, ok=False, detail=detail))
+            return None
         except (ValueError, OSError, TypeError, KeyError, AttributeError, IndexError, RuntimeError,
                 OverflowError, subprocess.SubprocessError) as exc:
             # Do not return exception payloads from the filesystem or JSON parser.
@@ -411,12 +683,20 @@ def l3_plan(req, engine):
     checks.append(dict(label='实验主机', ok=linux, detail='Linux · Python 3.12' if linux else '需要 Linux 和 Python 3.12 工作区。'))
     blocked = (Path(req['workspace']), Path.home() / '.agh/paa')
     external = (*blocked, Path(req['model']))
-    source = check('官方 SGLang', lambda: _site_sglang(req, engine, external),
-                   lambda s: 'v0.5.22 · ' + s['path'], '请检查官方 Git 检出、工作树及读取权限。')
-    versions = check('推理虚拟环境', lambda: _site_python(req, external),
-                     lambda v: ' · '.join(f'{k} {x}' for k, x in v.items()) + '（只读检查）',
-                     '请检查 bin/python、pyvenv.cfg 及虚拟环境中的 CUDA 版 PyTorch、NumPy、Transformers。')
-    if versions:
+    source = check('SGLang 源码', lambda: _site_sglang(req, engine, external),
+                   lambda s: ' · '.join(('v0.5.22' if s['commit'] == _SITE_REV else 'Git', s['commit'][:12], s['path'])),
+                   '请检查 Git 检出、工作树及读取权限。')
+    problems = []
+    versions = check('推理虚拟环境', lambda: _site_python(req, external, problems),
+                     lambda v: ' · '.join(f'{k} {x}' for k, x in v.items() if x) + '（只读检查）',
+                     '请检查 bin/python、虚拟环境的版本记录及 CUDA 版 PyTorch、NumPy、Transformers。')
+    for detail in problems:
+        checks.append(dict(label='推理依赖', ok=False, detail=detail))
+    if source and versions:
+        check('依赖兼容性', lambda: _site_dependencies(source, versions),
+              lambda _: '关键依赖符合源码声明，实际启动由 S0 验证。',
+              '无法读取 SGLang 的 python/pyproject.toml，请检查源码和项目依赖声明。')
+    if versions and not problems:
         ninja = check('ninja', lambda: _site_ninja(req, external), lambda result: result[1],
                       '请在推理虚拟环境安装 ninja，并检查 bin/ninja 的执行权限。')
     nsys = check('Nsight Systems', lambda: _site_nsys(req, external), str, '请安装 Nsight Systems 并指定可执行的 nsys 路径。')
@@ -441,10 +721,14 @@ def l3_plan(req, engine):
     if not all(item['ok'] for item in checks):
         return dict(ready=False, checks=checks, preview={}, planHash='')
     site.update(sglang=source, nsys=nsys)
+    official = source['commit'] == _SITE_REV
+    if not official:
+        site['stack']['framework'] = dict(name='sglang', version='git ' + source['commit'])
     site['stack']['versions'].update(versions)
     site['executables_sha256'] = _site_executables(site)
     preview = dict(model=req['model'], quant=site['stack']['model']['quant'], gpus=req['gpus'], port=req['port'],
                    python=site['python'], sourcePath=source['path'], nsys=nsys, datasetId=_DATASET_GSM,
+                   sourceCommit=source['commit'], sourceOfficial=official,
                    benchmark='GSM8K (1319) · 512 tokens · 关闭思考模式', serverArgs=site['server']['args'])
     identity = dict(site=site, gsm=gsm, release=req['release'], runs=req['runs'], ninja=ninja[0])
     return dict(ready=True, checks=checks, planHash=_site_digest(identity), preview=preview,

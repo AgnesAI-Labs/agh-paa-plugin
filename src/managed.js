@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { diagnose } from './diagnostics.js'
 import { engineImage } from './runtime.js'
 import { remote, sha256, SetupError, SSHError } from './tools.js'
+import { inspection } from './environment-probe.js'
 import sourceProbe from './sg_source.py'
 import inferenceEnv from './inference_env.py'
 import ninjaInventory from './ninja_inventory.py'
@@ -63,7 +64,11 @@ async function parallel(requests) {
 }
 
 async function inspect(body, owner, install, signal) {
-  const scan = inventory(body, signal)
+  const scan = install ? inventory(body, signal) : remote(body, inspection, {
+    python: body.python, sourcePath: body.sourcePath, sharedPaths: body.sharedPaths,
+    modelPath: body.modelPath, site: body.site, reference: body.reference,
+    registered: body.registered,
+  }, signal)
   const [info, installed] = await parallel([scan, install
     ? scan.then(result => {
         if (!matchesSource(body, result)) throw new SetupError(sourceChanged)

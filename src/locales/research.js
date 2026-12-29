@@ -141,7 +141,7 @@ export default {
   '冻结的实测门槛无效。': 'The frozen test threshold is invalid.',
   '已有候选实验，不能重复开发。': 'A candidate experiment already exists. Development cannot be repeated.',
   '框架源码路径与冻结配置不一致。': 'The framework source path differs from the frozen settings.',
-  '官方源码指纹或工作树发生变化。': 'The upstream source fingerprint or working tree changed.',
+  'SGLang 源码提交、指纹或工作树发生变化。': 'The SGLang commit, source fingerprint or working tree changed.',
   '模型路径或开发环境不安全。': 'The model path or development environment is unsafe.',
   '模型文件或推理解释器发生变化。': 'The model files or inference interpreter changed.',
   '开发期间站点发生变化。': 'The environment changed during development.',

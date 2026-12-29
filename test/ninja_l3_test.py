@@ -52,7 +52,8 @@ class NinjaPreflightTests(unittest.TestCase):
         self.enterContext(patch.dict(runner, _SYSTEM_PATH=str(self.system),
                                      sys=SimpleNamespace(platform='linux', version_info=(3, 12)),
                                      l3_model_tools=lambda engine: tools,
-                                     _site_sglang=lambda *args: dict(path='/sglang'),
+                                     _site_sglang=lambda *args: dict(path='/sglang', commit=runner['_SITE_REV']),
+                                     _site_dependencies=lambda *_: True,
                                      _site_resources=lambda *args: [0], _site_devices=lambda *args: ([], profile),
                                      _site_model=lambda *args: (dict(python=str(python), server=dict(args=[]),
                                                                     stack=dict(model=dict(quant='FP16'), versions={})), 1, 4),
@@ -92,6 +93,34 @@ echo 1.12.1.git.kitware.jobserver-1''')
         with self.assertRaisesRegex(ValueError, '已经变化'):
             runner['l3_handle'](start)
         self.assertEqual(self.marker.read_text(), 'checked\n')
+
+    def test_switching_commits_invalidates_approval_and_relabels_framework(self):
+        self.script(self.ninja, 'echo 1.12.0')
+        plan = runner['l3_plan'](self.req, self.engine)
+        self.assertTrue(plan['preview']['sourceOfficial'])
+        nightly = '783af667fbfac46de4c3e914122e7f8daf0cb23d'
+        with patch.dict(runner, _site_sglang=lambda *_: dict(path='/sglang', commit=nightly)):
+            updated = runner['l3_plan'](self.req, self.engine)
+            self.assertFalse(updated['preview']['sourceOfficial'])
+            self.assertEqual(updated['preview']['sourceCommit'], nightly)
+            self.assertIn(nightly, updated['site']['stack']['framework']['version'])
+            with self.assertRaisesRegex(ValueError, '已经变化'):
+                runner['_l3_plan'](dict(self.req, action='start', planHash=plan['planHash']), self.engine)
+
+    def test_activate_and_reuse_reject_version_drift_but_respect_old_precision(self):
+        versions = runner['_site_python'](self.req, ())
+        site = dict(sglang=dict(commit=runner['_SITE_REV']), stack=dict(versions=versions))
+        verify = runner['_site_verify_versions']
+        req = dict(self.req, action='verify')
+        versions['python'] = '3.12'
+        verify(req, (), site)
+        with self.assertRaisesRegex(ValueError, '依赖版本'):
+            verify(dict(req, action='activate'), (), site)
+        versions['python'] = '3.12.7'
+        versions['sglang_kernel'] = '0.4.9'
+        for action in ('activate', 'verify'):
+            with self.assertRaisesRegex(ValueError, '依赖版本'):
+                verify(dict(req, action=action), (), site)
 
     def test_missing_denied_and_system_path_fallback(self):
         detail, _ = self.check(False)

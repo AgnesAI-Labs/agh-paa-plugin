@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { systemTool } from './host.js'
+import { pythonCommand } from './controller.js'
 import inferenceEnv from './inference_env.py'
 import ninjaInventory from './ninja_inventory.py'
 import diagnostics from './diagnostics.py'
@@ -36,7 +37,7 @@ export async function diagnose(config, full, signal) {
   signal?.throwIfAborted()
   const { driver, site, reference, runs } = config
   const hello = "printf 'PAA_SSH_OK\\n'"
-  const args = sshArgs(config, full ? `${hello}; exec python3 -I -S -B -` : hello)
+  const args = sshArgs(config, full ? `${hello}; ${pythonCommand} -` : hello)
   // Only the fixed command reaches a shell; paths travel as data over stdin.
   const input = full ? `${probe}\nmain('${Buffer.from(JSON.stringify({ driver, site, reference, runs })).toString('base64')}')\n` : ''
   const { error, stdout, stderr } = await new Promise(resolve => {

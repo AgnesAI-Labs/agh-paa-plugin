@@ -328,14 +328,16 @@ def _state(run, driver, runner, selected=None, *, preparing=False):
              and math.isfinite(ratio) and ratio > 0, '冻结的实测门槛无效。')
     _require(not state.get('current_cand') and not state.get('cands'), '已有候选实验，不能重复开发。')
     source = Path(site['sglang']['path'])
+    pinned = read(run / 'sglang-source.json')['state']
     _require(source.resolve() == source and Path(site['sglang']['pythonpath']) == source / 'python'
-             and Path(read(run / 'sglang-source.json')['state']['path']) == source,
+             and Path(pinned['path']) == source,
              '框架源码路径与冻结配置不一致。')
     # git status 之前拒绝过滤器、钩子、重定向和隐藏的工作树改动。
     info = runner['sg_source'](str(source))
     _require(info and info['dirty'] is False and not info['links']['external']
+             and pinned.get('clean') is True and info['commit'] == site['sglang']['commit'] == pinned['commit']
              and info['fingerprint'] == site['sglang']['fingerprint']
-             and runner['_site_clean'](source, info['commit']), '官方源码指纹或工作树发生变化。')
+             and runner['_site_clean'](source, info['commit']), 'SGLang 源码提交、指纹或工作树发生变化。')
     model = site['stack']['model']
     folder = Path(model['path'])
     _require(folder.resolve() == folder and not site.get('remote_env'), '模型路径或开发环境不安全。')

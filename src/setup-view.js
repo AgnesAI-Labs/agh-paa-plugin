@@ -1,5 +1,6 @@
 import template from './setup-view.html'
 import { mountDesk } from './setup-desk.js'
+import { frameworkVersion, mountEnvironment } from './environment-view.js'
 import { formatDate, raw, validity } from './i18n.js'
 import { keyError, keyHint, validPosixPath } from './local-path.js'
 import { mountL3 } from './l3-view.js'
@@ -113,15 +114,38 @@ export function mountSetup(panel, ctx) {
   let base, inspected, busy = false, changing = false, sharedPaths = ''
   let statusMessage = ''
   let operation, s0, available = false
+  let preparing
   const desk = mountDesk(panel, ctx, name => {
+    if (name === 'report') environment.watch()
     if (name === 'agent') ai.sync(ctx.settings(), busy || changing)
     if (name === 'l3' && available && !busy && !changing && !ai.pending) l3.show()
+  })
+  const environments = find('[data-environments]')
+  const environment = mountEnvironment(environments, ctx, {
+    fields,
+    open: () => desk.current === 'report' && !environments.inert,
+    manual: () => desk.open('login', fields.python),
+    use({ python, sourcePath }, mode) {
+      if (mode !== 'controller') {
+        fields.python.value = python
+        fields.sourcePath.value = sourcePath
+        invalidate('')
+      }
+      void perform(false)
+    },
+    activity(title) {
+      if (preparing?.title === title || (!preparing && !title)) return
+      preparing = title ? { pane: 'report', title } : null
+      refresh()
+    },
+    removed: () => invalidate('已删除托管目录，请重新检测环境。'),
   })
   const ai = mountAI(find('[data-ai]'), ctx, {
     refresh,
     saved(settings) {
       ctx.onSaved(settings)
       // AI changes rotate the revision but leave the SSH draft and inspection valid.
+      environment.clear()
       base = settings
     },
   })
@@ -138,6 +162,7 @@ export function mountSetup(panel, ctx) {
     activated(settings) {
       ctx.onSaved(settings)
       fill(settings)
+      environment.show(null)
       inspected = null
       notify('S0 已封存，站点与参考实验已保存。可直接选择实验资源。')
     },
@@ -181,8 +206,9 @@ export function mountSetup(panel, ctx) {
   function renderEquipment() {
     const config = ctx.settings()
     const changed = dirty() || base.revision !== config.revision
-    desk.equipment(config, inspected, changed, operation, s0)
-    const working = operation?.pane || (s0?.phase === 'running' ? 'l3' : '')
+    const task = operation || preparing
+    desk.equipment(config, inspected, changed, task, s0)
+    const working = task?.pane || (s0?.phase === 'running' ? 'l3' : '')
     for (const button of steps) button.classList.toggle('working', button.dataset.jump === working)
   }
 
@@ -288,11 +314,13 @@ export function mountSetup(panel, ctx) {
     find('[data-grants]').hidden = !sharedPaths
     find('[data-grants] code').textContent = sharedPaths
     report.inert = locked
+    environments.inert = locked || config.paused
     for (const link of panel.querySelectorAll('[data-go]')) link.disabled = locked
     find('[data-go="openServer"]').disabled = locked || config.paused
-    report.hidden = !inspected
-    const blocked = invalidSource()
-    install.disabled = nextWorkspace.disabled = locked || blocked || !inspected || config.paused
+    const controllerMissing = inspected?.controller?.ready === false
+    report.hidden = !inspected || controllerMissing
+    const blocked = controllerMissing || invalidSource()
+    install.disabled = nextWorkspace.disabled = locked || blocked || !inspected || config.paused || Boolean(preparing)
     nextWorkspace.hidden = !inspected
     inspect.hidden = Boolean(inspected && !blocked)
     find('[data-deploy]').hidden = !inspected
@@ -309,6 +337,8 @@ export function mountSetup(panel, ctx) {
     l3.sync(config, current, busy)
     find('[data-install-note]').textContent = config.paused ? '请先重新连接服务器。'
       : !inspected ? '请先检测环境。'
+      : controllerMissing ? '请先在第 2 步准备远端工作区 Python 3.12。'
+      : preparing ? '正在准备环境'
       : inspected.sourceIssue ? '源码检测未通过，请查看软链接详情。'
       : blocked ? '无法确认指定源码或 Python，请核对路径后重新检测。'
       : current ? '已生效，可重新初始化。' : '完成后将保存配置并切换到此服务器。'
@@ -319,6 +349,7 @@ export function mountSetup(panel, ctx) {
     else sharedPaths = ''
     validatePaths()
     inspected = null
+    environment.show(null)
     notify(message)
     refresh()
   }
@@ -371,7 +402,7 @@ export function mountSetup(panel, ctx) {
 
   function display(result) {
     const { deployment, gpus, services, models, source } = result
-    find('[data-version]').replaceChildren('SGLang · ', result.version ? raw(result.version) : '未识别版本')
+    find('[data-version]').replaceChildren('SGLang · ', frameworkVersion(result))
     find('[data-target]').replaceChildren('Python：', result.python ? raw(result.python) : '未识别',
       ' · ', '模型：', result.modelPath ? raw(result.modelPath) : '未选择')
     const detail = find('[data-source]')
@@ -402,10 +433,11 @@ export function mountSetup(panel, ctx) {
     find('[data-workspace]').textContent = deployment.workspace || '~/.agh/paa/'
     showChecks(find('[data-deploy-checks]'), deployment.checks)
     inspected = result
+    environment.show(result)
   }
 
   async function perform(save) {
-    if (changing || busy || ai.pending || signal.aborted || ctx.settings().paused || (save && (!inspected || invalidSource()))) return
+    if (changing || busy || ai.pending || signal.aborted || ctx.settings().paused || (save && install.disabled)) return
     validatePaths()
     const invalid = form.querySelector('input:invalid')
     if (invalid) {
@@ -425,6 +457,7 @@ export function mountSetup(panel, ctx) {
     }
     busy = true
     operation = save ? { pane: 'workspace', title: '初始化工作区' } : { pane: 'report', title: '环境检测' }
+    environment.show(null)
     desk.open(operation.pane)
     if (!save) inspected = null
     notify(save ? '正在等待授权或初始化工作区…' : '正在等待授权或检测服务器环境…')
@@ -437,7 +470,8 @@ export function mountSetup(panel, ctx) {
         fill(result.settings)
       }
       display(save ? result.inspection : result)
-      if (inspected.sourceIssue) notify('源码检测未通过，请查看软链接详情。', true)
+      if (inspected.controller?.ready === false) notify('请先在第 2 步准备远端工作区 Python 3.12。')
+      else if (inspected.sourceIssue) notify('源码检测未通过，请查看软链接详情。', true)
       else notify(save ? '配置已保存，请查看部署检查与调优条件。' : '检测完成，请核对路径与检查结果。')
     } catch (error) {
       if (signal.aborted) return
@@ -532,6 +566,7 @@ export function mountSetup(panel, ctx) {
       desk.open(ready ? 'workspace' : 'login', ready ? install : form.querySelector('[type=submit]'))
     } else if (target === 'login') desk.open('login')
     else if (desk.current === 'l3' && available) l3.show()
+    if (desk.current === 'report') environment.watch()
   }
   show.leave = () => {
     ai.leave()

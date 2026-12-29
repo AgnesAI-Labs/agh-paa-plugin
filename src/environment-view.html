@@ -1,0 +1,92 @@
+<fieldset data-env-options hidden>
+  <div class="env-summary">
+    <div class="setup-row"><h3 data-env-host translate="no"></h3><small>只读检测</small></div>
+    <div class="setup-row"><span data-env-tuning></span><span data-env-deep></span></div>
+    <div class="setup-row"><span>远端工作区 Python</span><strong data-env-controller></strong></div>
+    <details>
+      <summary>三套 Python 分别做什么？</summary>
+      <p class="muted">本地 Python 在 AGH 主机上运行插件。远端工作区用 Python 3.12 管理任务。推理 Python 运行 SGLang，版本由它的依赖决定，不必和前两者相同。</p>
+    </details>
+  </div>
+  <div data-env-inference>
+    <div class="setup-row"><h3>推理环境</h3><button type="button" class="text-button" data-env-manual>手动填写路径</button></div>
+    <div class="env-candidate" data-env-candidate>
+      <label class="setup-fields"><span data-env-count></span><select data-env-select></select></label>
+      <div class="setup-row">
+        <strong data-env-match></strong>
+        <span data-env-rank>优先复用</span>
+        <button type="button" class="text-button" data-env-recommended>查看推荐环境</button>
+      </div>
+      <code data-env-python translate="no"></code>
+      <p data-env-source></p>
+      <p data-env-commit></p>
+      <details data-env-diff>
+        <summary></summary>
+        <div class="muted" data-env-packages></div>
+        <ol class="env-issues" data-env-issues></ol>
+      </details>
+      <p class="muted" data-env-comparing>正在比较其他候选，尚未更改本次检测的路径。</p>
+      <button type="button" class="secondary" data-env-use></button>
+    </div>
+    <p class="muted" data-env-empty>未发现可复用的推理环境。可准备独立环境，或手动指定可信的推理 Python 和源码。</p>
+  </div>
+  <details data-env-prepare>
+    <summary></summary>
+    <div class="setup-fields">
+      <label data-env-method>准备方式<select data-env-mode>
+        <option value="source">保留推理环境，准备匹配源码</option>
+        <option value="fresh">新建隔离推理环境</option>
+        <option value="controller">准备远端工作区 Python 3.12</option>
+      </select></label>
+      <p class="muted" data-env-explain></p>
+      <details data-env-storage>
+        <summary>安装目录与下载方式</summary>
+        <div class="setup-fields">
+          <label>服务器数据盘目录<input data-env-base maxlength="512" spellcheck="false" autocomplete="off" placeholder="留空使用默认目录"></label>
+          <p class="muted field-hint">可指定已有、可写的 Linux 绝对路径。预览时检查该目录所在磁盘的可用空间。</p>
+          <label>下载方式<select data-env-delivery>
+            <option value="remote">GPU 服务器直接下载</option><option value="host">AGH 主机下载后通过 SSH 上传</option>
+          </select></label>
+          <label data-env-index>Python 包来源<select data-env-mirror>
+            <option value="pypi">PyPI</option><option value="tsinghua">清华大学镜像</option>
+          </select></label>
+        </div>
+      </details>
+      <button type="button" class="secondary" data-env-review>预览准备与清理计划</button>
+    </div>
+  </details>
+  <div class="env-preview" data-env-preview hidden>
+    <h3 tabindex="-1">核对准备计划</h3>
+    <dl data-env-facts></dl>
+    <details data-env-versions><summary></summary><ol translate="no"></ol></details>
+    <ol class="env-issues" data-env-blockers></ol>
+    <div data-env-approval>
+      <p class="muted">经 AGH 审批后写入目标目录，不替换现有仓库、虚拟环境或服务。完成后填入草稿并重新检测，初始化工作区后才生效。</p>
+      <button type="button" class="primary" data-env-start>确认准备并重新检测</button>
+    </div>
+    <details data-env-managed>
+      <summary>清理插件托管的目录</summary>
+      <p class="muted">仅列出当前安装位置下由插件创建的目录。请先确认没有其他任务使用它们。</p>
+      <div data-env-list></div>
+    </details>
+  </div>
+  <details data-env-guide>
+    <summary>GPU、CUDA 与 L3 验证</summary>
+    <p data-env-toolkit></p>
+    <p class="muted">nvidia-smi 显示的是驱动支持的最高 CUDA 版本，不是系统 CUDA Toolkit 或 PyTorch 的 CUDA 构建。缺少驱动或编译工具时，请联系管理员按 GPU 与推理环境要求安装。</p>
+    <p class="muted">L3 还需要 NVIDIA Nsight Systems。请按 NVIDIA 官方说明安装 Linux 版，确认 nsys --version 可用。第 4 步会自动查找，也可填写 nsys 绝对路径。</p>
+    <p class="muted">静态匹配不代表模型能启动。S0 冒烟验证启动和请求，确认封存后才启用 L3；完整性能测量和优化验证在实验中进行。L1 / L2 不要求 S0 或 nsys。</p>
+  </details>
+</fieldset>
+<div data-env-status aria-live="polite" hidden>
+  <strong data-env-state></strong>
+  <progress data-env-progress max="100" aria-label="环境准备进度"></progress>
+  <p data-env-detail></p>
+  <p data-env-result translate="no"></p>
+  <div class="setup-actions">
+    <button type="button" class="secondary" data-env-resume>刷新准备状态</button>
+    <button type="button" class="secondary" data-env-retry>重新预览计划</button>
+    <button type="button" class="text-button" data-env-dismiss>停止跟踪</button>
+  </div>
+</div>
+<button type="button" class="text-button" data-env-current>查看已有准备任务</button>

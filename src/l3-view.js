@@ -3,6 +3,15 @@ import { validModel } from './model.js'
 import { describeS0 } from './l3-state.js'
 import { raw, validity } from './i18n.js'
 
+function sourceEvidence({ sourceCommit, sourceOfficial }) {
+  if (!sourceCommit) return []
+  const parts = ['Git：', raw(sourceCommit)]
+  if (typeof sourceOfficial === 'boolean') {
+    parts.push(' · ', sourceOfficial ? '官方基线版本' : '其他提交 · 独立 S0 验证')
+  }
+  return parts
+}
+
 export function mountL3(panel, { request, settings, isVisible, signal }, { showChecks, lock, activated, activity }) {
   const find = selector => panel.querySelector(selector)
   const body = find('#l3-body'), inputs = find('[data-inputs]'), edit = find('[data-edit-resources]')
@@ -110,6 +119,7 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
       evidence.push(...parts)
     }
     if (data.model) line(raw(data.model), ` · GPU ${data.gpus} · `, `端口 ${data.port}`)
+    if (data.sourceCommit) line(...sourceEvidence(data))
     if (reviewed) line(`请求数：${requests ?? '未知'}`, ' · ', zeroErrors ? '零错误' : '错误检查未通过',
       ' · ', outputLengthsOk ? '输出长度通过' : '输出长度未通过')
     if (data.site) line('站点：', raw(data.site))
@@ -186,7 +196,8 @@ export function mountL3(panel, { request, settings, isVisible, signal }, { showC
     }
     find('[data-plan]').replaceChildren(
       '模型：', raw(`${data.model} · ${data.quant} · GPU ${data.gpus}`), ' · ', `端口 ${data.port}`,
-      '\n', 'Python：', raw(data.python), '\n', '源码：', raw(data.sourcePath), '\n', 'nsys：', raw(data.nsys),
+      '\n', 'Python：', raw(data.python), '\n', '源码：', raw(data.sourcePath),
+      '\n', ...sourceEvidence(data), ...(data.sourceCommit ? ['\n'] : []), 'nsys：', raw(data.nsys),
       '\n', '内置 GSM8K-1319 · SHA-256：', raw(selection.datasetId), '\n', '基准：', raw(data.benchmark),
       '\n', '启动参数：', raw(data.serverArgs.map(arg => JSON.stringify(arg)).join(' ')))
     plan = { ...selection, planHash }

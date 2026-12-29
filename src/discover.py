@@ -152,7 +152,7 @@ def path_lines(item):
             yield path
 
 
-def packages(python):
+def packages(python, distributions=None):
     """Inspect a single interpreter prefix, without evaluating .pth files or mixing ABIs."""
     path = Path(python)
     binary = Path(os.path.realpath(path))
@@ -166,8 +166,10 @@ def packages(python):
     editable, paths = [], []
     benchmark = ''
     folder = _site_packages(python, binary)
-    if folder:
-        for item in entries(folder, 8192):
+    if folder and not any(os.path.islink(p) for p in (folder, folder.parent, folder.parent.parent)):
+        for index, item in enumerate(entries(folder, 8193)):
+            if index == 8192:
+                return None  # Cannot rule out duplicate installations in a truncated site.
             if len(paths) < 64 and (item.suffix == '.pth' or item.name.lower() == 'sglang.egg-link'):
                 paths.extend(path_lines(item))
                 continue
@@ -177,26 +179,33 @@ def packages(python):
             if name == 'ninja':
                 versions[name] = _ninja_version(item)
                 continue
-            if name not in ('sglang', 'torch') or item.is_symlink():
+            if name == 'sglang' and distributions is not None:
+                distributions.append((item, ''))
+            if name not in ('sglang', 'torch') or os.path.islink(item):
                 continue
-            metadata = read_file(item / 'METADATA', 4096, prefix=True).decode('ascii', 'replace')
-            version = re.search(r'(?m)^Version: ([0-9][a-zA-Z0-9+_.!-]{0,63})\r?$', metadata)
-            if not re.search(r'(?im)^Name: ' + name + r'\r?$', metadata):
+            metadata = read_file(item / 'METADATA', 4096, prefix=True).replace(b'\r\n', b'\n').partition(b'\n\n')[0]
+            metadata = metadata.decode('ascii', 'replace')
+            names = re.findall(r'(?im)^Name: ([\w.-]+)$', metadata)
+            values = re.findall(rf'(?im)^Version: ({_SG_VERSION})$', metadata)
+            if len(names) != 1 or names[0].lower() != name or len(values) != 1:
                 continue
+            version = values[0]
             if name == 'sglang':
+                if distributions is not None:
+                    distributions[-1] = (item, version)
                 url = editable_url(item) if len(editable) < 16 else ''
                 if url:
-                    editable.append((url, version[1] if version else ''))
+                    editable.append((url, version))
                     continue
-            if version and regular(folder / name / '__init__.py'):
-                versions[name] = version[1]
+            if _sg_file(folder / name / '__init__.py', True):
+                versions[name] = version
                 if name == 'sglang':
                     benchmark = sg_benchmark(folder / name)
     return versions, benchmark, editable + [(p, '') for p in paths]
 
 
 def python_candidates(home):
-    for key in ('VIRTUAL_ENV', 'CONDA_PREFIX'):
+    for key in ('VIRTUAL_ENV', 'CONDA_PREFIX', 'UV_PROJECT_ENVIRONMENT'):
         prefix = absolute(os.environ.get(key))
         if prefix:
             yield str(Path(prefix) / 'bin/python')
@@ -208,14 +217,15 @@ def python_candidates(home):
         if absolute(line.strip()):
             yield str(Path(line.strip()) / 'bin/python')
     for base in (home / '.conda', home / 'miniconda3', home / 'anaconda3', home / 'miniforge3',
-                 Path('/opt/conda'), Path('/opt/miniconda3'), Path('/opt/anaconda3')):
+                 home / 'mambaforge', home / 'micromamba', Path('/opt/conda'), Path('/opt/miniconda3'),
+                 Path('/opt/anaconda3'), Path('/opt/miniforge3')):
         yield str(base / 'bin/python')
         for env in entries(base / 'envs', 24):
             if not env.name.startswith('.'):
                 yield str(env / 'bin/python')
 
 
-def choose_python(candidates, hints, resolve, explicit, shared_paths, home):
+def choose_python(candidates, hints, resolve, explicit, shared_paths, home, distributions=None):
     # A site, process or editable mapping belongs to its interpreter only.
     # Consult unrelated filesystem hints only after checking installed packages.
     fixed, fixed_issue = resolve(explicit, shared_paths) if explicit else (None, None)
@@ -224,7 +234,7 @@ def choose_python(candidates, hints, resolve, explicit, shared_paths, home):
     for python in dict.fromkeys(candidates):
         if not python:
             continue
-        inventory = packages(python)
+        inventory = packages(python, distributions)
         if inventory is None:
             continue
         versions, benchmark, editable = inventory
@@ -250,7 +260,8 @@ def choose_python(candidates, hints, resolve, explicit, shared_paths, home):
                         break
         if source or issue or explicit:
             benchmark = source['benchmark'] if source else ''
-            versions.pop('sglang', None)
+            if not source:
+                versions.pop('sglang', None)
         torch = versions.get('torch', '')
         rank = (bool(torch and '+cpu' not in torch), bool(benchmark), bool(source or issue or 'sglang' in versions))
         if rank > score:
@@ -259,7 +270,7 @@ def choose_python(candidates, hints, resolve, explicit, shared_paths, home):
             if rank[0] and benchmark:
                 break
     python, versions, source, benchmark, issue = best
-    if not explicit and not source and not benchmark and not issue:
+    if not explicit and not source and not benchmark and not issue and not distributions:
         paths = search_path(os.environ.get('PYTHONPATH', '')) + hints.get('', [])
         paths.extend(str(base / 'sglang') for base in (home, home / 'src', home / 'workspace',
                                                       Path('/data'), Path('/opt'), Path('/workspace'), Path('/sgl-workspace')))
@@ -472,20 +483,33 @@ def handle(req):
                 if row['python']:
                     hints.setdefault(row['python'], []).insert(0, row.get('sourcePath', path))
                 break
-    pythons = ([absolute(req['python'])] if req.get('python') else
-               [*(s['python'] for s in running), *hints, *python_candidates(home)])
-    python, versions, source, benchmark, issue = choose_python(pythons, hints, resolve, explicit, shared_paths, home)
+    preferred = absolute(req.get('python'))
+    environments = {}
+    if 'environment_scan' in globals():
+        # Reuse the exact discovery decision (including source grants and model
+        # exclusions) when rendering checks for the recommended interpreter.
+        scope = dict(hints=hints, resolve=resolve, blocked=blocked, services=running, choices={})
+        rows = environment_scan(req, scope)
+        environments['environments'] = rows
+        selected_python = preferred or (rows[0]['python'] if rows else '')
+        choice = scope['choices'].get(selected_python)
+        if not choice:
+            choice = choose_python([], hints, resolve, explicit, shared_paths, home)
+    else:
+        pythons = [preferred] if preferred else [*(s['python'] for s in running), *hints, *python_candidates(home)]
+        choice = choose_python(pythons, hints, resolve, explicit, shared_paths, home)
+    python, versions, source, benchmark, issue = choice
     python = python or absolute(req.get('python'))
     check('推理 Python', versions is not None, python if versions is not None else '请指定托管目录外可执行的 Linux Python。')
     if versions is not None:
         executable, detail = _ninja_inventory(python, versions.get('ninja', ''))
         checks.append(dict(label='ninja（JIT）', ok=executable, optional=True, detail=detail))
     versions = versions or {}
-    version = source['version'] if source else versions.get('sglang', '')
+    version = versions.get('sglang') or (source['version'] if source else '')
     torch = versions.get('torch', '')
     if source:
         kind = '可编辑安装' if source['kind'] == 'editable' else '源码'
-        check('SGLang', True, '%s：%s（%s）' % (kind, source['root'], version or '版本未知'))
+        check('SGLang', True, '%s：%s（%s）' % (kind, source['root'], source['version'] or '版本未知'))
     elif issue:
         check('SGLang', False, issue['message'])
     elif explicit:
@@ -517,6 +541,6 @@ def handle(req):
     check('NVIDIA GPU', idle, '按设备可见性限制检测到 %d 张，空闲 %d 张。占用不明或启用 MIG 时不调优。' % (len(cards), idle)
           if cards else '请检查 nvidia-smi、设备权限及 CUDA_VISIBLE_DEVICES / NVIDIA_VISIBLE_DEVICES。')
     return dict(framework='sglang', version=version, python=python, modelPath=selected or absolute(req.get('modelPath')),
-                checks=checks, services=running, models=candidates, gpus=cards,
+                checks=checks, services=running, models=candidates, gpus=cards, **environments,
                 source=source, sourceIssue=issue, benchmark=benchmark,
                 tunable=bool(linux and benchmark and torch and '+cpu' not in torch and selected and idle and cuda))

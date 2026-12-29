@@ -25,12 +25,12 @@ The **AGH host** runs the AGH daemon. It may be a different machine from the one
 | Machine | Requirements for SSH mode |
 | --- | --- |
 | AGH host | AGH Extension API `^5.33.0` (5.33.0 or later in 5.x), Node.js ≥ 24.10, `tar` and an OpenSSH client. Supported hosts: Apple silicon Macs, Linux x64 with glibc and Windows x64. |
-| GPU server | Linux, Git, Python 3.12 available as `python3` over non-interactive SSH, `nvidia-smi`, an idle NVIDIA GPU, CUDA-enabled PyTorch, a compatible SGLang installation and local `safetensors` weights with `config.json`. |
+| GPU server | Linux, Git, `nvidia-smi`, an idle NVIDIA GPU, compatible drivers and local `safetensors` weights with `config.json`. Reuse an existing SGLang environment or prepare one below. The workspace uses Python 3.12. |
 
 **Git installation** (requires Git). Run on the AGH host:
 
 ```sh
-agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.25.1'
+agh plugins add 'git:https://github.com/AgnesAI-Labs/agh-paa-plugin.git#v0.27.0'
 ```
 
 The first request that needs the local engine downloads only the host's [Python 3.12 runtime](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/tag/runtime-v1). The workbench shows progress. The plugin checks the size and SHA-256 against [pinned values](./runtime-lock.json) before extraction and checks the interpreter before use. The cache under `AGH_HOME/data/paa/python/` (`py/` on Windows) survives plugin upgrades with the same runtime digest. This does not install Python on your GPU server.
@@ -39,10 +39,10 @@ To prepare Python before connecting to a GPU server, open **Server setup → Loc
 
 If the download fails, check HTTPS access to `github.com`, `release-assets.githubusercontent.com` and `objects.githubusercontent.com`, then refresh the affected view. Only reads resume automatically. If a submission was blocked during setup, submit it again after setup completes.
 
-**Offline installation**. Download [the full plugin package](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.25.1/agh-paa-plugin-0.25.1.tgz) and compare its SHA-256 with `SHA256SUMS` on the same release. Transfer it to the AGH host. In **Plugins**, choose **Local file** (not **Folder or archive path**) or run:
+**Offline installation**. Download [the full plugin package](https://github.com/AgnesAI-Labs/agh-paa-plugin/releases/download/v0.27.0/agh-paa-plugin-0.27.0.tgz) and compare its SHA-256 with `SHA256SUMS` on the same release. Transfer it to the AGH host. In **Plugins**, choose **Local file** (not **Folder or archive path**) or run:
 
 ```sh
-agh plugins add ./agh-paa-plugin-0.25.1.tgz
+agh plugins add ./agh-paa-plugin-0.27.0.tgz
 ```
 
 The full package includes all three host runtimes. GitHub's automatic source archives and the individual runtime archives are not offline plugin packages. SSH, model calls and optional OpenCode installation still require access to their respective endpoints.
@@ -74,7 +74,15 @@ In **Server setup → SSH connection**, enter the host, port and username. Selec
 | Model directory | GPU server. Select the model directory or its parent. |
 | SGLang source directory (optional) | GPU server. For a source installation, use the checkout root or its `python/` directory. |
 
-Select **Check environment**. Verify the interpreter, model and GPU, then select **Initialize workspace → Initialize and use**. This creates an isolated runner under `~/.agh/paa/` on the server. It does not install GPU drivers, CUDA or SGLang. Skip the L3 wizard for now.
+Select **Check environment**. The check reads package metadata and Git revisions without starting the inference interpreter. Review the recommended Python and checkout or enter your own paths. The Python running AGH, the remote workspace controller and the inference Python have different roles. Only the controller must be 3.12.
+
+- **Missing controller:** On Linux x86_64 with a writable private home, `tar`, `flock` and `sha256sum`, approve a separate workspace Python under `~/.agh-paa-python-<digest>`. AGH transfers the verified Linux runtime. It does not change the system Python.
+- **Keep the inference environment:** For a known build, prepare its exact commit in an independent checkout. PAA uses a matching local Git object store if available, otherwise the official SGLang repository. It will not switch branches in your repository or guess from an ambiguous short hash.
+- **New isolated environment:** Requires Linux x86_64, glibc ≥ 2.34 and an NVIDIA driver supporting CUDA 13. Review the [version profiles](./src/environment-profiles.json) and [wheel lock](./src/environment-wheels.json). The plan includes SGLang 0.5.22, Python 3.12 with development headers, CUDA-enabled PyTorch, ninja and dependencies. The wheels alone are about 4.45 GB. Check space on the selected volume. This does not install drivers, the system CUDA Toolkit, Nsight Systems or models.
+
+For a GPU server without outbound access, choose **Download on the AGH host** and transfer over SSH. The host needs Git for source downloads, HTTPS access to GitHub releases, PyPI or the Tsinghua mirror, and NVIDIA's package index. Neither mode accepts arbitrary URLs. Downloads are verified before installation. Review the target and sources in AGH. If interrupted, preview the same plan again to resume downloads. Matching completed environments are rechecked, not overwritten. Only unused, owner-verified installations in the chosen directory can be removed from the plan.
+
+After preparation, verify the paths, model and GPU, then select **Initialize workspace → Initialize and use**. This separate approval deploys the runner under `~/.agh/paa/` and switches the configuration. Skip the L3 wizard for now.
 
 ### 3. Compare throughput
 
@@ -104,7 +112,9 @@ Use L3 to investigate a performance bottleneck and validate a patch. L3 uses **G
 
 In **Public knowledge**, each dot represents one entry. Select a cluster to filter by category, search by title, summary or ID, then open an entry to read its full summary.
 
-**On the GPU server**, prepare a separate, clean Git checkout of official SGLang `v0.5.22` (`baa9befa3815`). A wheel or modified checkout is not sufficient. The inference environment needs CUDA-enabled PyTorch, NumPy, Transformers and an executable `ninja`. Install NVIDIA Nsight Systems (`nsys`). The model directory must include a tokenizer and `chat_template.jinja`.
+**L3 requires a clean Git checkout**, not just a wheel. The reference is `v0.5.22` (`baa9befa3815`), but you can use a different trusted commit, including a nightly build's exact revision. The wizard checks key dependencies against `python/pyproject.toml`; it does not install packages. You also need CUDA-enabled PyTorch, `ninja`, [NVIDIA Nsight Systems](https://developer.nvidia.com/nsight-systems), a tokenizer and `chat_template.jinja`. If discovery misses `nsys`, enter its absolute path. A static match is not a GPU test: S0 verifies startup and requests, and only a completed experiment measures performance and quality.
+
+**Changing commits** requires a new environment check, workspace initialization and S0. Preflight does not guarantee startup or profiling support. S1 and S2 use the source sealed at S0. Public knowledge remains available, but patches from a different commit are not reused. The assistant develops against the selected checkout.
 
 1. **Set the reference.** In **Server setup → L3 setup wizard**, select the model and GPUs, sync GSM8K, check dependencies and launch settings, and run the 41-request smoke test. Once it passes, review the result and select **Seal S0 and enable L3**. The smoke test alone does not enable L3.
 2. **Select the assistant.** Open **Server setup → L3 assistant** to [select and test an AGH model](./docs/2026-12-24-agh-model-access.md#connect-an-account). This model analyzes the experiment. It is separate from the SGLang model being benchmarked. A new managed SSH experiment requires this account; sealing S0 does not.

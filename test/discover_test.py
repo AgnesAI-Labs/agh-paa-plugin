@@ -115,7 +115,8 @@ class SourceInventoryTest(unittest.TestCase):
         for path in (self.repo, self.package.parent):
             result = self.inventory(sourcePath=str(path))
             self.assertEqual(result['source']['root'], str(self.repo))
-            self.assertEqual(result['version'], '')
+            self.assertEqual(result['version'], '1.0')
+            self.assertEqual(result['source']['version'], '')
             self.assertTrue(result['tunable'])
         for bad in ('relative', str(self.home / 'missing'), str(self.repo / '../my checkout')):
             result = self.inventory(sourcePath=bad)

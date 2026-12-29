@@ -1,5 +1,15 @@
 export default {
   // Approval titles
+  '只读核对版本、目标目录、可用空间和已托管环境': 'Check versions, destination, free space and managed environments (read-only)',
+  '在服务器独立目录准备环境，不切换配置、不启动模型': 'Prepare an isolated server environment without switching settings or starting a model',
+  '永久删除指定的未使用托管环境及其下载缓存': 'Permanently remove the selected unused managed environment and its cached downloads',
+  '数据盘目录': 'Data volume directory',
+  '下载端': 'Download location',
+  '依赖镜像': 'Package mirror',
+  'Git 提交': 'Git commit',
+  '运行环境与主要版本': 'Runtime and key versions',
+  '文件来源': 'Artifact sources',
+  '依赖锁摘要（SHA-256）': 'Package lock digest (SHA-256)',
   '断开 SSH 连接并保留配置': 'Disconnect SSH and keep the settings',
   '只读检查并重新连接已保存的 SSH 服务器': 'Run a read-only check and reconnect to the saved SSH server',
   '删除当前用户的 SSH 配置并停止访问该服务器': 'Delete the current user’s SSH settings and stop accessing this server',

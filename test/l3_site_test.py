@@ -84,7 +84,7 @@ class SiteTests(unittest.TestCase):
         self.assertFalse(report['ready'])
         self.assertFalse(report['planHash'])
         failures = ' '.join(c['detail'] for c in report['checks'] if not c['ok'])
-        for hint in ('v0.5.22', 'Python', 'nsys', '同步', 'CUDA_VISIBLE_DEVICES'):
+        for hint in ('Git', 'Python', 'nsys', '同步', 'CUDA_VISIBLE_DEVICES'):
             self.assertIn(hint, failures)
         self.assertFalse(marker.exists())
         self.assertFalse(self.locks.exists())
@@ -233,6 +233,7 @@ class SiteTests(unittest.TestCase):
         git('read-tree', 'HEAD')
         commit = git('rev-parse', 'HEAD')
         self.assertTrue(runner['_site_clean'](repo, commit))
+        self.assertFalse(runner['_site_clean'](repo, '0' * 40))
         path.write_bytes(b'x=2')
         self.assertFalse(runner['_site_clean'](repo, commit))
         path.write_bytes(b'x=1')
